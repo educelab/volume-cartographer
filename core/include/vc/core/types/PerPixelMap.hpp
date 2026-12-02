@@ -41,6 +41,9 @@ namespace volcart
  * The position and normal vector are stored in a `cv::Vec6d`:
  * `{x, y, z, nx, ny, nz}`.
  *
+ * Alongside the map, a PPM file may store a pixel mask (`_mask.png`), a cell
+ * map (`_cellmap.tif`), and a surface clearance map (`_clearance.tif`).
+ *
  * The texturing::PPMGenerator class generates a PerPixelMap by mapping
  * pixels through the barycentric coordinates of the mesh's triangular faces.
  *
@@ -230,6 +233,25 @@ public:
      * @copydetails cellMap()
      */
     void setCellMap(const cv::Mat& m);
+
+    /**
+     * @brief Get the surface clearance map
+     *
+     * The clearance map holds, for each pixel, the distance along the
+     * negative and positive normal to the next surface: a 32-bit float,
+     * 2-channel image `{negative, positive}`. Infinity means no surface was
+     * found. This is an optional feature and is empty if not set.
+     */
+    [[nodiscard]] auto clearanceMap() const -> cv::Mat;
+
+    /**
+     * @brief Set the surface clearance map
+     *
+     * @copydetails clearanceMap()
+     * @throws std::invalid_argument if the image is not empty and is not
+     * 32-bit float, 2-channel, and the size of the map
+     */
+    void setClearanceMap(const cv::Mat& m);
     /**@}*/
 
     /**@{*/
@@ -238,6 +260,15 @@ public:
 
     /** @brief Read a PerPixelMap from disk */
     static auto ReadPPM(const filesystem::path& path) -> PerPixelMap;
+
+    /**
+     * @brief Write only the clearance map of a PerPixelMap
+     *
+     * Updates the clearance map stored alongside an existing PPM file without
+     * rewriting the PPM itself.
+     */
+    static void WriteClearanceMap(
+        const filesystem::path& ppmPath, const PerPixelMap& map);
     /**@}*/
 
     /** @brief Create a cropped PPM */
@@ -273,5 +304,8 @@ private:
 
     /** Cell map */
     cv::Mat cellMap_;
+
+    /** Surface clearance map */
+    cv::Mat clearance_;
 };
 }  // namespace volcart

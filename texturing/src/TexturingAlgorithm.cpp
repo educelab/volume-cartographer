@@ -16,12 +16,16 @@ void TexturingAlgorithm::setVolume(Volume::Pointer vol)
     vol_ = std::move(vol);
 }
 
-void TexturingAlgorithm::setClearanceMap(const cv::Mat& m)
+void TexturingAlgorithm::setAdaptiveNeighborhood(bool b) { adaptive_ = b; }
+
+void TexturingAlgorithm::load_clearance_(bool required)
 {
-    if (not m.empty() and m.type() != CV_32FC2) {
-        throw std::invalid_argument("Clearance map must be 32-bit, 2 channel");
+    clearance_ = ppm_->clearanceMap();
+    if (required and clearance_.empty()) {
+        throw std::runtime_error(
+            "PerPixelMap has no clearance map. Generate one with "
+            "SurfaceClearance.");
     }
-    clearance_ = m;
 }
 
 void TexturingAlgorithm::setClearanceMargin(double m) { clearanceMargin_ = m; }

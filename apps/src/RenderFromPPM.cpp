@@ -12,6 +12,7 @@
 #include "vc/apps/render/RenderTexturing.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
@@ -24,7 +25,9 @@
 #include "vc/texturing/CompositeTexture.hpp"
 #include "vc/texturing/IntegralTexture.hpp"
 #include "vc/texturing/IntersectionTexture.hpp"
+#include "vc/texturing/SurfaceClearance.hpp"
 #include "vc/texturing/ThicknessTexture.hpp"
+#include "vc/texturing/UnmixedTexture.hpp"
 
 using namespace volcart;
 namespace fs = volcart::filesystem;
@@ -65,6 +68,9 @@ auto main(int argc, char* argv[]) -> int
             "Output image file path.")
         ("output-ppm", po::value<std::string>(), "Save a new PPM to the given "
             "path.")
+        ("save-clearance", "Save the clearance map computed from "
+            "--clearance-mesh alongside the input PPM, replacing any existing "
+            "one.")
         ("tiff-floating-point", "When outputting to the TIFF format, save a "
             "floating-point image.");
 
@@ -73,6 +79,7 @@ auto main(int argc, char* argv[]) -> int
             .add(ioOpts)
             .add(GetTransformOpts())
             .add(GetFilteringOpts())
+            .add(GetTouchingSurfaceOpts())
             .add(GetCompositeOpts())
             .add(GetIntegralOpts())
             .add(GetThicknessOpts());
@@ -195,6 +202,25 @@ auto main(int argc, char* argv[]) -> int
     Logger()->info("Loading PPM...");
     auto ppm = PerPixelMap::New(std::move(PerPixelMap::ReadPPM(inputPPMPath)));
 
+    ///// Measure surface clearance /////
+    if (parsed.count("clearance-mesh") > 0) {
+        Logger()->info("Measuring surface clearance...");
+        vct::SurfaceClearance clearance;
+        clearance.setPerPixelMap(ppm);
+        clearance.setMaxDistance(parsed["clearance-max-distance"].as<double>());
+        for (const auto& path :
+             parsed["clearance-mesh"].as<std::vector<std::string>>()) {
+            clearance.addMesh(ReadMesh(path).mesh);
+        }
+        ppm->setClearanceMap(clearance.compute());
+        if (parsed.count("save-clearance") > 0) {
+            PerPixelMap::WriteClearanceMap(inputPPMPath, *ppm);
+        }
+    }
+    const auto adaptive = parsed.count("adaptive-neighborhood") > 0;
+    const auto clearanceMargin = parsed["clearance-margin"].as<double>();
+    const auto clearanceMinRadius = parsed["clearance-min-radius"].as<double>();
+
     ///// Transform the PPM /////
     if (parsed.count("transform") > 0) {
         // load the transform
@@ -279,6 +305,9 @@ auto main(int argc, char* argv[]) -> int
         composite->setVolume(volume);
         composite->setFilter(filter);
         composite->setGenerator(generator);
+        composite->setAdaptiveNeighborhood(adaptive);
+        composite->setClearanceMargin(clearanceMargin);
+        composite->setMinimumRadius(clearanceMinRadius);
         textureGen = composite;
     }
 
@@ -287,6 +316,9 @@ auto main(int argc, char* argv[]) -> int
         integral->setPerPixelMap(ppm);
         integral->setVolume(volume);
         integral->setGenerator(generator);
+        integral->setAdaptiveNeighborhood(adaptive);
+        integral->setClearanceMargin(clearanceMargin);
+        integral->setMinimumRadius(clearanceMinRadius);
         integral->setWeightMethod(weightType);
         integral->setLinearWeightDirection(weightDirection);
         integral->setExponentialDiffExponent(weightExponent);
@@ -297,6 +329,21 @@ auto main(int argc, char* argv[]) -> int
             integral->setClampMax(parsed["clamp-to-max"].as<std::uint16_t>());
         }
         textureGen = integral;
+    }
+
+    else if (method == Method::Unmixed) {
+        auto line = std::dynamic_pointer_cast<LineGenerator>(generator);
+        if (not line) {
+            Logger()->error("Unmixed texturing requires a linear neighborhood");
+            std::exit(EXIT_FAILURE);
+        }
+        auto unmixed = vct::UnmixedTexture::New();
+        unmixed->setPerPixelMap(ppm);
+        unmixed->setVolume(volume);
+        unmixed->setGenerator(line);
+        unmixed->setLayerSigma(parsed["layer-sigma"].as<double>());
+        unmixed->setSplitPenalty(parsed["split-penalty"].as<double>());
+        textureGen = unmixed;
     }
 
     else if (method == Method::Thickness) {

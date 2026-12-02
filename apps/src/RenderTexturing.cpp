@@ -16,7 +16,8 @@ auto GetFilteringOpts() -> po::options_description
                  "  0 = Composite\n"
                  "  1 = Intersection\n"
                  "  2 = Integral\n"
-                 "  3 = Thickness")
+                 "  3 = Thickness\n"
+                 "  5 = Unmixed (separates touching layers)")
         ("neighborhood-shape,n", po::value<int>()->default_value(0),
              "Neighborhood shape:\n"
                  "  0 = Linear\n"
@@ -35,6 +36,38 @@ auto GetFilteringOpts() -> po::options_description
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"
                 "  1 = Smooth");
+    // clang-format on
+
+    return opts;
+}
+
+auto GetTouchingSurfaceOpts() -> po::options_description
+{
+    // clang-format off
+    po::options_description opts("Touching Surface Options");
+    opts.add_options()
+        ("adaptive-neighborhood", "Limit each pixel's neighborhood to the "
+            "midpoint between its surface and the next surface along the "
+            "normal. Keeps touching layers from blending. Applies to the "
+            "Composite, Integral, and Layers methods.")
+        ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
+            "Surface to measure clearance against, in the same space as the "
+            "PPM. Replaces the PPM's clearance map. Include the PPM's own "
+            "mesh to find adjacent wraps. May be given multiple times.")
+        ("clearance-max-distance", po::value<double>()->default_value(50),
+            "Farthest distance at which to look for the next surface.")
+        ("clearance-margin", po::value<double>()->default_value(0.5),
+            "Adaptive neighborhood: gap left between the neighborhood and "
+            "the midpoint to the next surface.")
+        ("clearance-min-radius", po::value<double>()->default_value(1.0),
+            "Adaptive neighborhood: smallest distance a neighborhood is "
+            "limited to in each direction.")
+        ("layer-sigma", po::value<double>()->default_value(0),
+            "Unmixed texture: blur width of a single layer (Gaussian sigma "
+            "in voxels). Estimated from the data if not positive.")
+        ("split-penalty", po::value<double>()->default_value(1.0),
+            "Unmixed texture: how strongly unresolved layers are tied to an "
+            "even split of their combined intensity.");
     // clang-format on
 
     return opts;

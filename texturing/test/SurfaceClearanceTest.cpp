@@ -84,3 +84,49 @@ TEST(SurfaceClearance, SkipsUnmappedPixels)
     EXPECT_FLOAT_EQ(map.at<cv::Vec2f>(1, 2)[1], 4.F);
     EXPECT_FLOAT_EQ(map.at<cv::Vec2f>(0, 0)[1], 0.F);
 }
+
+TEST(SurfaceClearance, MergesWithExistingMap)
+{
+    auto ppm = MakePPM();
+
+    // First surface
+    vct::SurfaceClearance clearance;
+    clearance.setPerPixelMap(ppm);
+    clearance.addMesh(MakePlane(4));
+    ppm->setClearanceMap(clearance.compute());
+
+    // A nearer and a farther surface, added afterwards
+    clearance.clearMeshes();
+    clearance.addMesh(MakePlane(2));
+    clearance.addMesh(MakePlane(-6));
+    clearance.setMergeWithExisting(true);
+    ppm->setClearanceMap(clearance.compute());
+
+    const auto map = ppm->clearanceMap();
+    for (const auto [y, x] : vc::range2D(4, 4)) {
+        EXPECT_FLOAT_EQ(map.at<cv::Vec2f>(y, x)[0], 6.F);
+        EXPECT_FLOAT_EQ(map.at<cv::Vec2f>(y, x)[1], 2.F);
+    }
+}
+
+TEST(SurfaceClearance, ThreadCountDoesNotChangeResult)
+{
+    // Large enough for several blocks of work
+    auto ppm = vc::PerPixelMap::New(120, 120);
+    for (const auto [y, x] : vc::range2D(120, 120)) {
+        ppm->getMapping(y, x) = {0.5 + x / 40.0, 0, 0.5 + y / 40.0, 0, 1, 0};
+    }
+
+    cv::Mat results[2];
+    for (const auto threads : {1, 4}) {
+        vct::SurfaceClearance clearance;
+        clearance.setPerPixelMap(ppm);
+        clearance.addMesh(MakePlane(4));
+        clearance.addMesh(MakePlane(-3));
+        clearance.setThreads(threads);
+        results[threads == 1 ? 0 : 1] = clearance.compute();
+    }
+    EXPECT_EQ(cv::norm(results[0], results[1], cv::NORM_INF), 0);
+    EXPECT_FLOAT_EQ(results[1].at<cv::Vec2f>(119, 119)[0], 3.F);
+    EXPECT_FLOAT_EQ(results[1].at<cv::Vec2f>(119, 119)[1], 4.F);
+}

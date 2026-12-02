@@ -29,6 +29,10 @@ auto LayerTexture::compute() -> Texture
 {
     // Setup
     result_.clear();
+    clearance_ = cv::Mat{};
+    if (adaptive_) {
+        load_clearance_(true);
+    }
     std::size_t numCompleted{0};
     const auto height = static_cast<int>(ppm_->height());
     const auto width = static_cast<int>(ppm_->width());

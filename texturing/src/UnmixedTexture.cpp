@@ -130,6 +130,7 @@ auto UnmixedTexture::compute() -> Texture
 
     // Setup
     result_.clear();
+    load_clearance_(false);
     const auto height = static_cast<int>(ppm_->height());
     const auto width = static_cast<int>(ppm_->width());
     cv::Mat image = cv::Mat::zeros(height, width, CV_16UC1);

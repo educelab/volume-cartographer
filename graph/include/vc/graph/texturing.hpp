@@ -264,18 +264,30 @@ private:
     Algo clearanceGen_;
     /** Max search distance */
     double maxDistance_{50.0};
-    /** Output clearance map */
-    cv::Mat clearance_;
+    /** Merge with the input PPM's clearance map */
+    bool merge_{false};
+    /** PPM with clearance map */
+    PerPixelMap::Pointer ppm_;
 
 public:
-    /** @brief Input PerPixelMap */
+    /**
+     * @brief Input PerPixelMap
+     *
+     * The clearance map is set on this PPM in place.
+     */
     smgl::InputPort<PerPixelMap::Pointer> ppm;
-    /** @brief Surface to test against, usually the PPM's own mesh */
+    /** @brief Surface to test against, e.g. the PPM's own mesh */
     smgl::InputPort<ITKMesh::Pointer> mesh;
     /** @copydoc texturing::SurfaceClearance::setMaxDistance() */
     smgl::InputPort<double> maxDistance;
-    /** @brief Output clearance map */
-    smgl::OutputPort<cv::Mat> clearance;
+    /**
+     * @copydoc texturing::SurfaceClearance::setMergeWithExisting()
+     *
+     * Chain nodes with this enabled to test against several surfaces.
+     */
+    smgl::InputPort<bool> merge;
+    /** @brief The input PerPixelMap with its clearance map set */
+    smgl::OutputPort<PerPixelMap::Pointer> output;
 
     /** Constructor */
     SurfaceClearanceNode();
@@ -419,8 +431,12 @@ public:
     smgl::InputPort<Volume::Pointer> volume;
     /** @brief Neighborhood generator */
     smgl::InputPort<Generator> generator;
-    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
-    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setAdaptiveNeighborhood() */
+    smgl::InputPort<bool> adaptive;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMargin() */
+    smgl::InputPort<double> clearanceMargin;
+    /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
+    smgl::InputPort<double> minRadius;
     /** @brief Composite filter type */
     smgl::InputPort<Filter> filter;
     /** @brief Generated texture image */
@@ -515,8 +531,12 @@ public:
     smgl::InputPort<Volume::Pointer> volume;
     /** @brief Neighborhood generator */
     smgl::InputPort<Generator> generator;
-    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
-    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setAdaptiveNeighborhood() */
+    smgl::InputPort<bool> adaptive;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMargin() */
+    smgl::InputPort<double> clearanceMargin;
+    /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
+    smgl::InputPort<double> minRadius;
     /** @copybrief texturing::IntegralTexture::setClampValuesToMax() */
     smgl::InputPort<bool> clampValuesToMax;
     /** @copybrief texturing::IntegralTexture::setClampMax() */
@@ -624,8 +644,6 @@ public:
      * LineGenerator.
      */
     smgl::InputPort<Generator> generator;
-    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
-    smgl::InputPort<cv::Mat> clearance;
     /** @copydoc texturing::UnmixedTexture::setLayerSigma() */
     smgl::InputPort<double> layerSigma;
     /** @copydoc texturing::UnmixedTexture::setSplitPenalty() */
@@ -679,8 +697,12 @@ public:
      * LineGenerator.
      */
     smgl::InputPort<Generator> generator;
-    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
-    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setAdaptiveNeighborhood() */
+    smgl::InputPort<bool> adaptive;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMargin() */
+    smgl::InputPort<double> clearanceMargin;
+    /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
+    smgl::InputPort<double> minRadius;
 
     /**
      * @brief Enable or disable eager rendering mode

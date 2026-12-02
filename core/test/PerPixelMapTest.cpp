@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <string>
 
 #include "vc/core/types/PerPixelMap.hpp"
 
@@ -50,4 +54,57 @@ TEST(PerPixelMap, WriteRead)
     // Test the cell map
     diff = ppm.cellMap() != result.cellMap();
     EXPECT_EQ(cv::countNonZero(diff), 0);
+}
+
+TEST(PerPixelMap, ClearanceMapWriteReadCrop)
+{
+    // Build a PPM with a clearance map
+    PerPixelMap ppm(20, 30);
+    cv::Mat clearance(20, 30, CV_32FC2);
+    for (auto y = 0; y < 20; ++y) {
+        for (auto x = 0; x < 30; ++x) {
+            clearance.at<cv::Vec2f>(y, x) = {
+                static_cast<float>(y) + 0.5F,
+                x == 3 ? std::numeric_limits<float>::infinity()
+                       : static_cast<float>(x)};
+        }
+    }
+    ppm.setClearanceMap(clearance);
+
+    // Round trip
+    std::string path{"vc_core_PerPixelMap_Clearance.ppm"};
+    PerPixelMap::WritePPM(path, ppm);
+    auto result = PerPixelMap::ReadPPM(path);
+    ASSERT_EQ(result.clearanceMap().type(), CV_32FC2);
+    EXPECT_EQ(cv::norm(result.clearanceMap(), clearance, cv::NORM_INF), 0);
+    EXPECT_TRUE(std::isinf(result.clearanceMap().at<cv::Vec2f>(5, 3)[1]));
+
+    // Replace only the clearance map on disk
+    clearance.at<cv::Vec2f>(1, 1) = {42.F, 43.F};
+    ppm.setClearanceMap(clearance);
+    PerPixelMap::WriteClearanceMap(path, ppm);
+    result = PerPixelMap::ReadPPM(path);
+    EXPECT_EQ(result.clearanceMap().at<cv::Vec2f>(1, 1), cv::Vec2f(42.F, 43.F));
+
+    // Crop
+    auto crop = PerPixelMap::Crop(ppm, 4, 10, 5, 6);
+    ASSERT_EQ(crop.clearanceMap().size(), cv::Size(6, 5));
+    EXPECT_EQ(crop.clearanceMap().at<cv::Vec2f>(0, 0), cv::Vec2f(4.5F, 10.F));
+}
+
+TEST(PerPixelMap, ClearanceMapIsOptionalAndValidated)
+{
+    PerPixelMap ppm(20, 30);
+    EXPECT_TRUE(ppm.clearanceMap().empty());
+
+    // Wrong type, wrong size
+    EXPECT_THROW(
+        ppm.setClearanceMap(cv::Mat(20, 30, CV_32FC1)), std::invalid_argument);
+    EXPECT_THROW(
+        ppm.setClearanceMap(cv::Mat(30, 20, CV_32FC2)), std::invalid_argument);
+
+    // No file is written or expected without one
+    std::string path{"vc_core_PerPixelMap_NoClearance.ppm"};
+    PerPixelMap::WritePPM(path, ppm);
+    EXPECT_TRUE(PerPixelMap::ReadPPM(path).clearanceMap().empty());
 }

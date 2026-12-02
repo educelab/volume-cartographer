@@ -78,8 +78,10 @@ protected:
 };
 }  // namespace
 
-TEST_F(AdaptiveNeighborhood, CompositeUnchangedWithoutClearance)
+TEST_F(AdaptiveNeighborhood, CompositeUnchangedUnlessEnabled)
 {
+    // A clearance map on the PPM alone changes nothing
+    ppm->setClearanceMap(clearance);
     vct::CompositeTexture texture;
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
@@ -96,7 +98,8 @@ TEST_F(AdaptiveNeighborhood, CompositeStopsBeforeNextSurface)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
+    texture.setAdaptiveNeighborhood(true);
     auto image = texture.compute().at(0);
     for (const auto [y, x] : vc::range2D(8, 8)) {
         EXPECT_EQ(image.at<std::uint16_t>(y, x), x >= 4 ? OWN : OTHER);
@@ -112,7 +115,8 @@ TEST_F(AdaptiveNeighborhood, CompositeCuboid)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(cuboid);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
+    texture.setAdaptiveNeighborhood(true);
     auto image = texture.compute().at(0);
     for (const auto [y, x] : vc::range2D(8, 8)) {
         EXPECT_EQ(image.at<std::uint16_t>(y, x), x >= 4 ? OWN : OTHER);
@@ -128,7 +132,8 @@ TEST_F(AdaptiveNeighborhood, MinimumRadiusIsKept)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
+    texture.setAdaptiveNeighborhood(true);
     texture.setMinimumRadius(2);
     auto layers = texture.compute();
 
@@ -145,7 +150,8 @@ TEST_F(AdaptiveNeighborhood, LayersBeyondLimitAreEmpty)
         texture.setVolume(volume);
         texture.setPerPixelMap(ppm);
         texture.setGenerator(line);
-        texture.setClearanceMap(clearance);
+        ppm->setClearanceMap(clearance);
+        texture.setAdaptiveNeighborhood(true);
         texture.setEagerMode(eager);
         texture.setEagerCache(true);
         auto layers = texture.compute();
@@ -168,10 +174,21 @@ TEST_F(AdaptiveNeighborhood, IntegralExcludesNextSurface)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
+    texture.setAdaptiveNeighborhood(true);
     auto image = texture.compute().at(0);
 
     // Output is min-max normalized
     EXPECT_NEAR(image.at<float>(0, 0), 1.F, 1e-6);
     EXPECT_NEAR(image.at<float>(0, 7), 0.F, 1e-6);
+}
+
+TEST_F(AdaptiveNeighborhood, RequiresClearanceMap)
+{
+    vct::CompositeTexture texture;
+    texture.setVolume(volume);
+    texture.setPerPixelMap(ppm);
+    texture.setGenerator(line);
+    texture.setAdaptiveNeighborhood(true);
+    EXPECT_THROW(texture.compute(), std::runtime_error);
 }

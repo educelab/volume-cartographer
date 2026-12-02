@@ -35,16 +35,17 @@ public:
     void setVolume(Volume::Pointer vol);
 
     /**
-     * @brief Set the surface clearance map
+     * @brief Enable/Disable adaptive neighborhoods
      *
-     * Enables adaptive neighborhoods: each pixel only uses the samples which
-     * lie closer to its own surface than to the next surface along the
-     * normal. Unset (or empty) disables the feature. Algorithms which do not
-     * sample a neighborhood ignore this map.
+     * When enabled, each pixel only uses the samples which lie closer to its
+     * own surface than to the next surface along the normal, as given by the
+     * PerPixelMap's clearance map. Algorithms which do not sample a
+     * neighborhood ignore this setting. Default: disabled
      *
      * @see SurfaceClearance
+     * @see PerPixelMap::clearanceMap()
      */
-    void setClearanceMap(const cv::Mat& m);
+    void setAdaptiveNeighborhood(bool b);
 
     /**
      * @brief Set the gap left between the neighborhood and the midpoint to
@@ -88,7 +89,9 @@ protected:
     Volume::Pointer vol_;
     /** Result */
     Texture result_;
-    /** Surface clearance map */
+    /** Adaptive neighborhood flag */
+    bool adaptive_{false};
+    /** Surface clearance map in use by the current compute */
     cv::Mat clearance_;
     /** Gap between the neighborhood and the midpoint to the next surface */
     double clearanceMargin_{0.5};
@@ -99,9 +102,16 @@ protected:
     using IndexRange = std::pair<std::size_t, std::size_t>;
 
     /**
+     * @brief Load the PerPixelMap's clearance map for the current compute
+     *
+     * @throws std::runtime_error if required but the PPM has none
+     */
+    void load_clearance_(bool required);
+
+    /**
      * @brief Get the range of primary-axis sample indices a pixel may use
      *
-     * Returns the full range if there is no clearance map. Never empty: the
+     * Returns the full range if no clearance map is loaded. Never empty: the
      * sample nearest the surface is always kept.
      */
     [[nodiscard]] auto sample_range_(

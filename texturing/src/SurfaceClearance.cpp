@@ -1,7 +1,10 @@
 #include "vc/texturing/SurfaceClearance.hpp"
 
+#include <algorithm>
+#include <atomic>
 #include <limits>
 #include <stdexcept>
+#include <thread>
 
 #include <bvh/bvh.hpp>
 #include <bvh/primitive_intersectors.hpp>
@@ -24,6 +27,12 @@ using Bvh = bvh::Bvh<Scalar>;
 using Intersector = bvh::ClosestPrimitiveIntersector<Bvh, Triangle>;
 using Traverser = bvh::SingleRayTraverser<Bvh>;
 
+namespace
+{
+// Pixels claimed by a worker thread at a time
+constexpr std::size_t BLOCK_SIZE{4096};
+}  // namespace
+
 void SurfaceClearance::setPerPixelMap(PerPixelMap::Pointer ppm)
 {
     ppm_ = std::move(ppm);
@@ -39,6 +48,10 @@ void SurfaceClearance::clearMeshes() { meshes_.clear(); }
 void SurfaceClearance::setMaxDistance(double d) { maxDist_ = d; }
 
 void SurfaceClearance::setStartOffset(double d) { startOffset_ = d; }
+
+void SurfaceClearance::setThreads(std::size_t n) { threads_ = n; }
+
+void SurfaceClearance::setMergeWithExisting(bool b) { merge_ = b; }
 
 auto SurfaceClearance::getClearanceMap() const -> cv::Mat { return result_; }
 
@@ -79,8 +92,6 @@ auto SurfaceClearance::compute() -> cv::Mat
     auto bbox =
         bvh::compute_bounding_boxes_union(bboxes.get(), triangles.size());
     builder.build(bbox, bboxes.get(), centers.get(), triangles.size());
-    Intersector intersector(bvh, triangles.data());
-    Traverser traverser(bvh);
 
     // Setup output
     constexpr auto INF = std::numeric_limits<float>::infinity();
@@ -88,28 +99,60 @@ auto SurfaceClearance::compute() -> cv::Mat
     const auto width = static_cast<int>(ppm_->width());
     result_ = cv::Mat(height, width, CV_32FC2, cv::Scalar::all(0));
 
-    // Cast a ray in each normal direction
+    // Cast a ray in each normal direction. Workers claim blocks of pixels.
     const auto mappings = ppm_->getMappingCoords();
-    progressStarted();
-    for (const auto [idx, coord] : enumerate(mappings)) {
-        progressUpdated(idx);
-        const auto [y, x] = coord;
-        const auto& m = ppm_->getMapping(y, x);
-        const Vector3 pos(m[0], m[1], m[2]);
-        const auto normal = bvh::normalize(Vector3(m[3], m[4], m[5]));
+    std::atomic<std::size_t> next{0};
+    const auto worker = [&](bool reportProgress) {
+        Intersector intersector(bvh, triangles.data());
+        Traverser traverser(bvh);
+        while (true) {
+            const auto begin = next.fetch_add(BLOCK_SIZE);
+            if (begin >= mappings.size()) {
+                break;
+            }
+            const auto end = std::min(begin + BLOCK_SIZE, mappings.size());
+            for (auto idx = begin; idx < end; idx++) {
+                const auto [y, x] = mappings[idx];
+                const auto& m = ppm_->getMapping(y, x);
+                const Vector3 pos(m[0], m[1], m[2]);
+                const auto normal = bvh::normalize(Vector3(m[3], m[4], m[5]));
 
-        cv::Vec2f clearance{INF, INF};
-        for (const auto i : {0, 1}) {
-            const auto dir = (i == 0) ? -normal : normal;
-            Ray ray(pos, dir, startOffset_, maxDist_);
-            if (auto hit = traverser.traverse(ray, intersector)) {
-                clearance[i] = static_cast<float>(hit->intersection.t);
+                cv::Vec2f clearance{INF, INF};
+                for (const auto i : {0, 1}) {
+                    const auto dir = (i == 0) ? -normal : normal;
+                    Ray ray(pos, dir, startOffset_, maxDist_);
+                    if (auto hit = traverser.traverse(ray, intersector)) {
+                        clearance[i] = static_cast<float>(hit->intersection.t);
+                    }
+                }
+                result_.at<cv::Vec2f>(
+                    static_cast<int>(y), static_cast<int>(x)) = clearance;
+            }
+            // Progress is only reported from the calling thread
+            if (reportProgress) {
+                progressUpdated(std::min(end, mappings.size()) - 1);
             }
         }
-        result_.at<cv::Vec2f>(static_cast<int>(y), static_cast<int>(x)) =
-            clearance;
+    };
+
+    progressStarted();
+    auto threadCount =
+        threads_ > 0 ? threads_ : std::thread::hardware_concurrency();
+    threadCount = std::max<std::size_t>(threadCount, 1);
+    std::vector<std::thread> threads;
+    for (std::size_t t = 1; t < threadCount; t++) {
+        threads.emplace_back(worker, false);
+    }
+    worker(true);
+    for (auto& t : threads) {
+        t.join();
     }
     progressComplete();
+
+    // Keep the nearest surface from this and any earlier run
+    if (merge_ and not ppm_->clearanceMap().empty()) {
+        cv::min(result_, ppm_->clearanceMap(), result_);
+    }
 
     return result_;
 }

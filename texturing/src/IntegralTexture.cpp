@@ -21,6 +21,10 @@ auto IntegralTexture::compute() -> Texture
 {
     // Setup
     result_.clear();
+    clearance_ = cv::Mat{};
+    if (adaptive_) {
+        load_clearance_(true);
+    }
 
     auto height = static_cast<int>(ppm_->height());
     auto width = static_cast<int>(ppm_->width());

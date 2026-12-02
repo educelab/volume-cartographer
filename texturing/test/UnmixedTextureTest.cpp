@@ -85,7 +85,7 @@ TEST_F(UnmixedTexture, RecoversOwnLayerWhereResolvable)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
     texture.setLayerSigma(SIGMA);
     auto image = texture.compute().at(0);
 
@@ -104,7 +104,7 @@ TEST_F(UnmixedTexture, SplitsCoincidentLayersEvenly)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
     texture.setLayerSigma(SIGMA);
     auto image = texture.compute().at(0);
 
@@ -125,7 +125,7 @@ TEST_F(UnmixedTexture, BeatsFixedNeighborhood)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
     texture.setLayerSigma(SIGMA);
     auto image = texture.compute().at(0);
 
@@ -148,7 +148,7 @@ TEST_F(UnmixedTexture, EstimatesLayerSigma)
     texture.setVolume(volume);
     texture.setPerPixelMap(ppm);
     texture.setGenerator(line);
-    texture.setClearanceMap(clearance);
+    ppm->setClearanceMap(clearance);
     texture.compute();
 
     EXPECT_NEAR(texture.layerSigma(), SIGMA, 0.15);

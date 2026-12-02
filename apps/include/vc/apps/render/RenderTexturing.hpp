@@ -5,6 +5,9 @@
 /** Get the generic texture filtering options */
 auto GetFilteringOpts() -> boost::program_options::options_description;
 
+/** Get the options for keeping touching surfaces apart */
+auto GetTouchingSurfaceOpts() -> boost::program_options::options_description;
+
 /** Get the Composite Texture options */
 auto GetCompositeOpts() -> boost::program_options::options_description;
 
@@ -18,4 +21,10 @@ auto GetThicknessOpts() -> boost::program_options::options_description;
 enum class Shape { Line = 0, Cuboid };
 
 /** Available texturing algorithms */
-enum class Method { Composite = 0, Intersection, Integral, Thickness };
+enum class Method {
+    Composite = 0,
+    Intersection,
+    Integral,
+    Thickness,
+    Unmixed = 5
+};

@@ -16,7 +16,8 @@ namespace volcart::texturing
  * merge into a single ridge and no neighborhood can sample one without the
  * other. This algorithm instead fits the intensity profile along each pixel's
  * normal as a sum of blurred layers: the pixel's own layer, plus the next
- * surface on either side at the distance given by the clearance map. The
+ * surface on either side at the distance given by the PerPixelMap's clearance
+ * map. The
  * texture is the fitted intensity of the pixel's own layer.
  *
  * As two layers approach each other they become indistinguishable, and the
