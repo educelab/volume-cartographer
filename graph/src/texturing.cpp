@@ -333,6 +333,51 @@ void PPMGeneratorNode::deserialize_(
     }
 }
 
+SurfaceClearanceNode::SurfaceClearanceNode()
+    : Node{true}
+    , ppm{&clearanceGen_, &Algo::setPerPixelMap}
+    , mesh{[&](const auto& m) {
+        clearanceGen_.clearMeshes();
+        clearanceGen_.addMesh(m);
+    }}
+    , maxDistance{[&](const auto& d) {
+        maxDistance_ = d;
+        clearanceGen_.setMaxDistance(d);
+    }}
+    , clearance{&clearance_}
+{
+    registerInputPort("ppm", ppm);
+    registerInputPort("mesh", mesh);
+    registerInputPort("maxDistance", maxDistance);
+    registerOutputPort("clearance", clearance);
+    compute = [&]() {
+        Logger()->debug("[graph.texturing] measuring surface clearance");
+        clearance_ = clearanceGen_.compute();
+    };
+}
+
+auto SurfaceClearanceNode::serialize_(bool useCache, const fs::path& cacheDir)
+    -> smgl::Metadata
+{
+    smgl::Metadata meta{{"maxDistance", maxDistance_}};
+    if (useCache and not clearance_.empty()) {
+        WriteImage(cacheDir / "clearance.tif", clearance_);
+        meta["clearance"] = "clearance.tif";
+    }
+    return meta;
+}
+
+void SurfaceClearanceNode::deserialize_(
+    const smgl::Metadata& meta, const fs::path& cacheDir)
+{
+    maxDistance_ = meta["maxDistance"].get<double>();
+    clearanceGen_.setMaxDistance(maxDistance_);
+    if (meta.contains("clearance")) {
+        auto imgFile = meta["clearance"].get<std::string>();
+        clearance_ = ReadImage(cacheDir / imgFile);
+    }
+}
+
 CalculateNeighborhoodRadiusNode::CalculateNeighborhoodRadiusNode()
     : thickness{&thickness_}, voxelSize{&voxelSize_}, radius{&radius_}
 {
@@ -422,6 +467,7 @@ CompositeTextureNode::CompositeTextureNode()
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , generator{&textureGen_, &TAlgo::setGenerator}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , filter{[&](const auto& f) {
         filter_ = f;
         textureGen_.setFilter(filter_);
@@ -431,6 +477,7 @@ CompositeTextureNode::CompositeTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("filter", filter);
     registerOutputPort("texture", texture);
     compute = [&]() {
@@ -502,6 +549,7 @@ IntegralTextureNode::IntegralTextureNode()
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , generator{&textureGen_, &TAlgo::setGenerator}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , clampValuesToMax{&textureGen_, &TAlgo::setClampValuesToMax}
     , clampMax{&textureGen_, &TAlgo::setClampMax}
     , weightMethod{&textureGen_, &TAlgo::setWeightMethod}
@@ -515,6 +563,7 @@ IntegralTextureNode::IntegralTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("clampValuesToMax", clampValuesToMax);
     registerInputPort("clampMax", clampMax);
     registerInputPort("weightMethod", weightMethod);
@@ -622,6 +671,69 @@ void ThicknessTextureNode::deserialize_(
     }
 }
 
+UnmixedTextureNode::UnmixedTextureNode()
+    : Node{true}
+    , ppm{&textureGen_, &TAlgo::setPerPixelMap}
+    , volume{&textureGen_, &TAlgo::setVolume}
+    , generator{[&](const auto& ptr) {
+        auto derived = std::dynamic_pointer_cast<LineGenerator>(ptr);
+        if (not derived) {
+            throw std::runtime_error("Generator is not a LineGenerator");
+        }
+        textureGen_.setGenerator(derived);
+    }}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
+    , layerSigma{[&](const auto& s) {
+        layerSigma_ = s;
+        textureGen_.setLayerSigma(s);
+    }}
+    , splitPenalty{[&](const auto& p) {
+        splitPenalty_ = p;
+        textureGen_.setSplitPenalty(p);
+    }}
+    , texture{&texture_}
+{
+    registerInputPort("ppm", ppm);
+    registerInputPort("volume", volume);
+    registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
+    registerOutputPort("texture", texture);
+    compute = [&]() {
+        Logger()->debug("[graph.texturing] generating unmixed texture");
+        texture_ = textureGen_.compute().at(0);
+        Logger()->info(
+            "[graph.texturing] unmixed texture layer sigma: {}",
+            textureGen_.layerSigma());
+    };
+}
+
+auto UnmixedTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
+    -> smgl::Metadata
+{
+    smgl::Metadata meta{
+        {"layerSigma", layerSigma_}, {"splitPenalty", splitPenalty_}};
+    if (useCache and not texture_.empty()) {
+        WriteImage(cacheDir / "unmixed.tif", texture_);
+        meta["texture"] = "unmixed.tif";
+    }
+    return meta;
+}
+
+void UnmixedTextureNode::deserialize_(
+    const smgl::Metadata& meta, const fs::path& cacheDir)
+{
+    layerSigma_ = meta["layerSigma"].get<double>();
+    splitPenalty_ = meta["splitPenalty"].get<double>();
+    textureGen_.setLayerSigma(layerSigma_);
+    textureGen_.setSplitPenalty(splitPenalty_);
+    if (meta.contains("texture")) {
+        auto imgFile = meta["texture"].get<std::string>();
+        texture_ = ReadImage(cacheDir / imgFile);
+    }
+}
+
 LayerTextureNode::LayerTextureNode()
     : Node{true}
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
@@ -632,6 +744,7 @@ LayerTextureNode::LayerTextureNode()
         }
         textureGen_.setGenerator(derived);
     }}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , eagerMode{&textureGen_, &TAlgo::setEagerMode}
     , texture{&texture_}
@@ -639,6 +752,7 @@ LayerTextureNode::LayerTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("eagerMode", eagerMode);
     registerOutputPort("texture", texture);
 

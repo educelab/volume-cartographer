@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <functional>
+#include <iterator>
 #include <map>
+#include <numeric>
 #include <set>
 
 #include <opencv2/core.hpp>
@@ -38,6 +41,13 @@ auto IntegralTexture::compute() -> Texture
             return (*ppm_)(lhs.y, lhs.x)[2] < (*ppm_)(rhs.y, rhs.x)[2];
         });
 
+    // Samples per index of the neighborhood's primary axis
+    const auto offsets = gen_->offsets();
+    const auto extents = gen_->extents();
+    const auto stride = std::accumulate(
+        std::next(extents.begin()), extents.end(), std::size_t{1},
+        std::multiplies<>());
+
     // Iterate through the mappings
     progressStarted();
     for (const auto [idx, coord] : enumerate(mappings)) {
@@ -62,8 +72,14 @@ auto IntegralTexture::compute() -> Texture
             n.dims(), n.extents(), n.begin(), n.end());
         auto weighted = apply_weights_(neighborhoodD);
 
-        // Sum the neighborhood
-        auto value = std::accumulate(weighted.begin(), weighted.end(), 0.0);
+        // Sum the samples which belong to this surface, rescaled to the
+        // full neighborhood size so limited pixels aren't darkened
+        const auto [first, last] = sample_range_(y, x, offsets);
+        const auto begin = weighted.begin();
+        auto value =
+            std::accumulate(begin + first * stride, begin + last * stride, 0.0);
+        value *= static_cast<double>(offsets.size()) /
+                 static_cast<double>(last - first);
 
         // Assign the intensity value at the UV position
         const auto v = static_cast<int>(y);

@@ -28,6 +28,9 @@ public:
 
     /**@{*/
     Neighborhood::Extent extents() const override;
+
+    /** @copydoc NeighborhoodGenerator::offsets() */
+    [[nodiscard]] auto offsets() const -> std::vector<double> override;
     /**@}*/
 
     /**@{*/

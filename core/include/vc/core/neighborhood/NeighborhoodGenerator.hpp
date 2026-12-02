@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "vc/core/types/NDArray.hpp"
 #include "vc/core/types/Volume.hpp"
@@ -52,6 +53,14 @@ public:
      * parameters
      */
     virtual Neighborhood::Extent extents() const = 0;
+
+    /**
+     * @brief Get the sample offsets along the primary (first) axis
+     *
+     * One signed distance from the center point per index of the
+     * neighborhood's first dimension, in increasing order.
+     */
+    [[nodiscard]] virtual auto offsets() const -> std::vector<double> = 0;
     /**@}*/
 
     /**@{*/

@@ -56,12 +56,14 @@ auto RegisterNodesImpl() -> bool
         SMGL_NODE(volcart::FlatteningErrorNode),
         SMGL_NODE(volcart::PlotLStretchErrorNode),
         SMGL_NODE(volcart::PPMGeneratorNode),
+        SMGL_NODE(volcart::SurfaceClearanceNode),
         SMGL_NODE(volcart::CalculateNeighborhoodRadiusNode),
         SMGL_NODE(volcart::NeighborhoodGeneratorNode),
         SMGL_NODE(volcart::CompositeTextureNode),
         SMGL_NODE(volcart::IntersectionTextureNode),
         SMGL_NODE(volcart::IntegralTextureNode),
         SMGL_NODE(volcart::ThicknessTextureNode),
+        SMGL_NODE(volcart::UnmixedTextureNode),
         SMGL_NODE(volcart::LayerTextureNode));
     // clang-format on
 

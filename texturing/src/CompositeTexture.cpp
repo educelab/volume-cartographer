@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <iterator>
+#include <numeric>
+#include <vector>
 
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Iteration.hpp"
@@ -17,29 +21,31 @@ namespace
 {
 constexpr double MEDIAN_MEAN_PERCENT_RANGE{0.70};
 
-auto FilterMin(Neighborhood n) -> std::uint16_t
+using Samples = std::vector<std::uint16_t>;
+
+auto FilterMin(const Samples& n) -> std::uint16_t
 {
     return *std::min_element(n.begin(), n.end());
 }
 
-auto FilterMax(Neighborhood n) -> std::uint16_t
+auto FilterMax(const Samples& n) -> std::uint16_t
 {
     return *std::max_element(n.begin(), n.end());
 }
 
-auto FilterMedian(Neighborhood n) -> std::uint16_t
+auto FilterMedian(Samples n) -> std::uint16_t
 {
     std::nth_element(n.begin(), n.begin() + n.size() / 2, n.end());
-    return n(n.size() / 2);
+    return n[n.size() / 2];
 }
 
-auto FilterMean(Neighborhood n) -> std::uint16_t
+auto FilterMean(const Samples& n) -> std::uint16_t
 {
     auto sum = std::accumulate(std::begin(n), std::end(n), double{0});
     return static_cast<std::uint16_t>(std::round(sum / n.size()));
 }
 
-auto FilterMedianMean(Neighborhood n, double range) -> std::uint16_t
+auto FilterMedianMean(Samples n, double range) -> std::uint16_t
 {
     // If the range is 1.0, it's just a normal mean operation
     if (AlmostEqual<double>(range, 1.0)) {
@@ -66,7 +72,7 @@ auto FilterMedianMean(Neighborhood n, double range) -> std::uint16_t
     return static_cast<std::uint16_t>(std::round(sum / count));
 }
 
-auto ApplyFilter(const Neighborhood& n, Filter filter) -> std::uint16_t
+auto ApplyFilter(const Samples& n, Filter filter) -> std::uint16_t
 {
     switch (filter) {
         case Filter::Minimum:
@@ -120,6 +126,13 @@ auto CompositeTexture::compute() -> Texture
             return (*ppm_)(lhs.y, lhs.x)[2] < (*ppm_)(rhs.y, rhs.x)[2];
         });
 
+    // Samples per index of the neighborhood's primary axis
+    const auto offsets = gen_->offsets();
+    const auto extents = gen_->extents();
+    const auto stride = std::accumulate(
+        std::next(extents.begin()), extents.end(), std::size_t{1},
+        std::multiplies<>());
+
     // Iterate through the mappings
     progressStarted();
     for (const auto [idx, coord] : enumerate(mappings)) {
@@ -130,13 +143,17 @@ auto CompositeTexture::compute() -> Texture
         const auto& m = ppm_->getMapping(y, x);
         const cv::Vec3d pos{m[0], m[1], m[2]};
         const cv::Vec3d normal{m[3], m[4], m[5]};
-        auto neighborhood = gen_->compute(vol_, pos, {normal});
-        Neighborhood::Flatten(neighborhood, 1);
+        const auto neighborhood = gen_->compute(vol_, pos, {normal});
+
+        // Keep the samples which belong to this surface
+        const auto [first, last] = sample_range_(y, x, offsets);
+        const auto begin = neighborhood.begin();
+        const Samples samples(begin + first * stride, begin + last * stride);
 
         // Assign the intensity value at the UV position
         const auto v = static_cast<int>(y);
         const auto u = static_cast<int>(x);
-        image.at<std::uint16_t>(v, u) = ::ApplyFilter(neighborhood, filter_);
+        image.at<std::uint16_t>(v, u) = ::ApplyFilter(samples, filter_);
     }
     progressComplete();
 

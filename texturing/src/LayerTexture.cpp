@@ -43,12 +43,15 @@ auto LayerTexture::compute() -> Texture
             return (*ppm_)(lhs.y, lhs.x)[2] < (*ppm_)(rhs.y, rhs.x)[2];
         });
 
+    // Layers beyond a pixel's sample range belong to another surface and
+    // are left empty
+    const auto offsets = gen_->offsets();
+
     // Generate the images
     progressStarted();
     // Eager mode: Iterate the layer stack
     if (eager_) {
         Logger()->debug("[LayerTexture] Starting layer generation (eager)");
-        const auto offsets = gen_->offsets();
         // Iterate over the output offsets
         for (auto [it, offset] : enumerate(offsets)) {
             cv::Mat result = cv::Mat::zeros(height, width, CV_16UC1);
@@ -62,6 +65,10 @@ auto LayerTexture::compute() -> Texture
                 const auto& m = ppm_->getMapping(y, x);
                 const cv::Vec3d pos{m[0], m[1], m[2]};
                 const cv::Vec3d normal{m[3], m[4], m[5]};
+                const auto [first, last] = sample_range_(y, x, offsets);
+                if (it < first or it >= last) {
+                    continue;
+                }
 
                 // Interpolate the pixel
                 const auto yy = static_cast<int>(y);
@@ -97,7 +104,11 @@ auto LayerTexture::compute() -> Texture
             auto neighborhood = gen_->compute(vol_, pos, {normal});
 
             // Assign to the output images
+            const auto [first, last] = sample_range_(y, x, offsets);
             for (const auto [it, v] : enumerate(neighborhood)) {
+                if (it < first or it >= last) {
+                    continue;
+                }
                 const auto yy = static_cast<int>(y);
                 const auto xx = static_cast<int>(x);
                 result_.at(it).at<std::uint16_t>(yy, xx) = v;

@@ -45,7 +45,14 @@ enum class FlatteningAlgorithm {
 using FlatteningSolver = texturing::AngleBasedFlattening::Solver;
 
 // Available texturing algorithms
-enum class Method { Composite = 0, Intersection, Integral, Thickness, Layers };
+enum class Method {
+    Composite = 0,
+    Intersection,
+    Integral,
+    Thickness,
+    Layers,
+    Unmixed
+};
 
 // What to transform to the target volume
 enum class TransformInput { Raw = 0, Resampled, PerPixelMap };
@@ -214,7 +221,8 @@ auto GetFilteringOpts() -> po::options_description
                  "  1 = Intersection\n"
                  "  2 = Integral\n"
                  "  3 = Thickness\n"
-                 "  4 = Layers")
+                 "  4 = Layers\n"
+                 "  5 = Unmixed (separates touching layers)")
         ("neighborhood-shape,n", po::value<int>()->default_value(0),
              "Neighborhood shape:\n"
                  "  0 = Linear\n"
@@ -229,7 +237,14 @@ auto GetFilteringOpts() -> po::options_description
                 " -1 = Negative\n"
                 "  0 = Omni\n"
                 "  1 = Positive")
-        ("shading", po::value<int>()->default_value(1),
+("layer-sigma", po::value<double>()->default_value(0),
+            "Unmixed texture: blur width of a single layer (Gaussian sigma "
+            "in voxels). Estimated from the data if not positive.")
+        ("adaptive-neighborhood", "Limit each pixel's neighborhood to "
+            "the midpoint between its surface and the next surface along "
+            "the normal (e.g. an adjacent wrap of the input mesh). Keeps "
+            "touching layers from blending.")
+                ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"
                 "  1 = Smooth");
@@ -911,6 +926,22 @@ auto main(int argc, char* argv[]) -> int
         writerLInf->image = plotErr->lInfPlot;
     }
 
+    // Surface clearance for adaptive neighborhoods
+    const auto unmixed =
+        static_cast<Method>(parsed["method"].as<int>()) == Method::Unmixed;
+    if (unmixed or parsed.count("adaptive-neighborhood") > 0) {
+        Logger()->debug("Adding surface clearance node");
+        if (useTfm and tfmInputType == TransformInput::PerPixelMap) {
+            Logger()->warn(
+                "Adaptive neighborhood distances are measured before the PPM "
+                "transform and will be wrong if the transform is not rigid.");
+        }
+        auto clearance = graph->insertNode<SurfaceClearanceNode>();
+        clearance->ppm = ppmGen->ppm;
+        clearance->mesh = *results["mesh"];
+        results["clearance"] = &clearance->clearance;
+    }
+
     // Neighborhood generator
     const auto method = static_cast<Method>(parsed["method"].as<int>());
     Signal<std::size_t, std::size_t, cv::Mat>* imageGeneratedSignal{nullptr};
@@ -921,8 +952,10 @@ auto main(int argc, char* argv[]) -> int
         // Get shape
         using Shape = NeighborhoodGeneratorNode::Shape;
         auto shape = static_cast<Shape>(parsed["neighborhood-shape"].as<int>());
-        if (method == Method::Layers and shape != Shape::Line) {
-            Logger()->warn("Forcing linear neighborhood for layer texturing.");
+        const auto lineOnly =
+            method == Method::Layers or method == Method::Unmixed;
+        if (lineOnly and shape != Shape::Line) {
+            Logger()->warn("Forcing linear neighborhood for texturing method.");
             neighborGen->shape = Shape::Line;
         } else {
             neighborGen->shape = shape;
@@ -972,6 +1005,9 @@ auto main(int argc, char* argv[]) -> int
         auto filter = static_cast<Filter>(parsed["filter"].as<int>());
         auto t = graph->insertNode<CompositeTextureNode>();
         t->generator = *results["generator"];
+        if (results.count("clearance") > 0) {
+            t->clearance = *results["clearance"];
+        }
         t->filter = filter;
         texturing = t;
     }
@@ -993,6 +1029,9 @@ auto main(int argc, char* argv[]) -> int
 
         auto t = graph->insertNode<IntegralTextureNode>();
         t->generator = *results["generator"];
+        if (results.count("clearance") > 0) {
+            t->clearance = *results["clearance"];
+        }
         t->weightMethod = wType;
         t->linearWeightDirection = wDir;
         t->exponentialDiffExponent = wExponent;
@@ -1026,10 +1065,22 @@ auto main(int argc, char* argv[]) -> int
         texturing = t;
     }
 
+    else if (method == Method::Unmixed) {
+        Logger()->debug("Adding unmixed texture node");
+        auto t = graph->insertNode<UnmixedTextureNode>();
+        t->generator = *results["generator"];
+        t->clearance = *results["clearance"];
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        texturing = t;
+    }
+
     else if (method == Method::Layers) {
         Logger()->debug("Adding layer texture node");
         auto t = graph->insertNode<LayerTextureNode>();
         t->generator = *results["generator"];
+        if (results.count("clearance") > 0) {
+            t->clearance = *results["clearance"];
+        }
         t->eagerMode = eagerMode;
         if (eagerMode) {
             imageGeneratedSignal = t->imageComplete();
