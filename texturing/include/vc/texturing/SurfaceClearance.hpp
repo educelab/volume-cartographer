@@ -25,9 +25,10 @@ namespace volcart::texturing
  * `{negative clearance, positive clearance}`. A value is infinity where
  * nothing was hit within the maximum distance and 0 for unmapped pixels.
  *
- * Store the result on the PPM with PerPixelMap::setClearanceMap(). Texturing
- * algorithms use it to keep their neighborhoods from sampling an adjacent
- * surface.
+ * Pass the result to a texturing algorithm with
+ * TexturingAlgorithm::setClearanceMap(), or store it with the PPM using
+ * PerPixelMap::setClearanceMap(). Texturing algorithms use it to keep their
+ * neighborhoods from sampling an adjacent surface.
  *
  * @see TexturingAlgorithm::setAdaptiveNeighborhood()
  * @see UnmixedTexture
@@ -67,12 +68,12 @@ public:
     void setThreads(std::size_t n);
 
     /**
-     * @brief Keep the smaller of the new and the PPM's existing clearance
+     * @brief Set an existing clearance map to merge with
      *
+     * The result keeps the smaller of the new and the existing clearance.
      * Use to add surfaces to a clearance map computed earlier.
-     * Default: disabled
      */
-    void setMergeWithExisting(bool b);
+    void setExistingClearanceMap(cv::Mat m);
 
     /** @brief Compute the clearance map */
     auto compute() -> cv::Mat;
@@ -94,8 +95,8 @@ private:
     double startOffset_{0.25};
     /** Thread count */
     std::size_t threads_{0};
-    /** Merge with the PPM's clearance map */
-    bool merge_{false};
+    /** Clearance map to merge with */
+    cv::Mat existing_;
     /** Result */
     cv::Mat result_;
 };

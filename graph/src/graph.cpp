@@ -21,6 +21,7 @@ auto RegisterNodesImpl() -> bool
         SMGL_NODE(volcart::SegmentationPropertiesNode),
         SMGL_NODE(volcart::MeshPropertiesNode),
         SMGL_NODE(volcart::LoadMeshNode),
+        SMGL_NODE(volcart::LoadMeshesNode),
         SMGL_NODE(volcart::WriteMeshNode),
         SMGL_NODE(volcart::AlignUVMapToAxisNode),
         SMGL_NODE(volcart::RotateUVMapNode),
@@ -37,7 +38,9 @@ auto RegisterNodesImpl() -> bool
         SMGL_NODE(volcart::TransformSelectorNode),
         SMGL_NODE(volcart::InvertTransformNode),
         SMGL_NODE(volcart::TransformMeshNode),
-        SMGL_NODE(volcart::TransformPPMNode));
+        SMGL_NODE(volcart::TransformPPMNode),
+        SMGL_NODE(volcart::TransformClearanceNode),
+        SMGL_NODE(volcart::CollectMeshesNode));
 
     // Meshing
     registered &= smgl::RegisterNodes(

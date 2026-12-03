@@ -262,13 +262,13 @@ public:
     static auto ReadPPM(const filesystem::path& path) -> PerPixelMap;
 
     /**
-     * @brief Write only the clearance map of a PerPixelMap
+     * @brief Write a clearance map alongside a PPM file
      *
-     * Updates the clearance map stored alongside an existing PPM file without
-     * rewriting the PPM itself.
+     * Replaces the clearance map stored with the PPM at the given path
+     * without rewriting the PPM itself. An empty map removes the stored one.
      */
     static void WriteClearanceMap(
-        const filesystem::path& ppmPath, const PerPixelMap& map);
+        const filesystem::path& ppmPath, const cv::Mat& clearance);
     /**@}*/
 
     /** @brief Create a cropped PPM */

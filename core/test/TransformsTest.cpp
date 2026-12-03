@@ -684,6 +684,10 @@ TEST(Transforms, PerPixelMapClearanceIsRemeasured)
     // The input is untouched
     EXPECT_FLOAT_EQ(ppm.clearanceMap().at<cv::Vec2f>(0, 0)[1], 3.F);
 
+    // A separate clearance map gets the same result
+    const auto separate = TransformClearanceMap(clearance, ppm, tfm);
+    EXPECT_EQ(cv::norm(separate, out, cv::NORM_INF), 0);
+
     // In-plane scaling leaves the distances alone
     auto inPlane = AffineTransform::New();
     inPlane->scale(5, 7, 1);

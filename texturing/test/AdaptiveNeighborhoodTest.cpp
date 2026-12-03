@@ -106,6 +106,28 @@ TEST_F(AdaptiveNeighborhood, CompositeStopsBeforeNextSurface)
     }
 }
 
+TEST_F(AdaptiveNeighborhood, ClearanceMapSetOnAlgorithm)
+{
+    // The PPM carries no clearance map of its own
+    vct::CompositeTexture texture;
+    texture.setVolume(volume);
+    texture.setPerPixelMap(ppm);
+    texture.setGenerator(line);
+    texture.setAdaptiveNeighborhood(true);
+    EXPECT_THROW(texture.compute(), std::runtime_error);
+
+    texture.setClearanceMap(clearance);
+    auto image = texture.compute().at(0);
+    for (const auto [y, x] : vc::range2D(8, 8)) {
+        EXPECT_EQ(image.at<std::uint16_t>(y, x), x >= 4 ? OWN : OTHER);
+    }
+    EXPECT_TRUE(ppm->clearanceMap().empty());
+
+    // A map of the wrong size is rejected
+    texture.setClearanceMap(cv::Mat(2, 2, CV_32FC2, cv::Scalar::all(1)));
+    EXPECT_THROW(texture.compute(), std::runtime_error);
+}
+
 TEST_F(AdaptiveNeighborhood, CompositeCuboid)
 {
     auto cuboid = vc::CuboidGenerator::New();

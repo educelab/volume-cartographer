@@ -214,7 +214,7 @@ auto main(int argc, char* argv[]) -> int
         }
         ppm->setClearanceMap(clearance.compute());
         if (parsed.count("save-clearance") > 0) {
-            PerPixelMap::WriteClearanceMap(inputPPMPath, *ppm);
+            PerPixelMap::WriteClearanceMap(inputPPMPath, ppm->clearanceMap());
         }
     }
     const auto adaptive = parsed.count("adaptive-neighborhood") > 0;

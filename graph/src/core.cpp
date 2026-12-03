@@ -4,6 +4,7 @@
 #include <nlohmann/json.hpp>
 
 #include "vc/core/io/PointSetIO.hpp"
+#include "vc/core/io/TIFFIO.hpp"
 #include "vc/core/io/UVMapIO.hpp"
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
@@ -214,6 +215,54 @@ void LoadMeshNode::deserialize_(
     const smgl::Metadata& meta, const fs::path& /** cacheDir */)
 {
     path_ = meta["path"].get<std::string>();
+    cacheArgs_ = meta["cacheArgs"].get<bool>();
+}
+
+LoadMeshesNode::LoadMeshesNode()
+    : smgl::Node{true}, paths{&paths_}, cacheArgs{&cacheArgs_}, meshes{&meshes_}
+{
+    registerInputPort("paths", paths);
+    registerInputPort("cacheArgs", cacheArgs);
+    registerOutputPort("meshes", meshes);
+    compute = [&]() {
+        meshes_.clear();
+        for (const auto& path : paths_) {
+            Logger()->debug("[graph.core] loading mesh: {}", path.string());
+            meshes_.push_back(ReadMesh(path).mesh);
+        }
+    };
+    usesCacheDir = [&]() { return cacheArgs_; };
+}
+
+auto LoadMeshesNode::serialize_(bool useCache, const fs::path& cacheDir)
+    -> smgl::Metadata
+{
+    std::vector<std::string> paths;
+    for (const auto& path : paths_) {
+        paths.push_back(path.string());
+    }
+    smgl::Metadata meta{{"paths", paths}, {"cacheArgs", cacheArgs_}};
+    if (useCache and cacheArgs_ and meshes_.size() == paths_.size()) {
+        // Prefix with the index: file names may repeat across directories
+        std::vector<std::string> files;
+        for (std::size_t i = 0; i < meshes_.size(); i++) {
+            auto name = paths_[i].filename().replace_extension(".obj");
+            auto file = std::to_string(i) + "_" + name.string();
+            WriteMesh(cacheDir / file, meshes_[i]);
+            files.push_back(file);
+        }
+        meta["cachedFiles"] = files;
+    }
+    return meta;
+}
+
+void LoadMeshesNode::deserialize_(
+    const smgl::Metadata& meta, const fs::path& /** cacheDir */)
+{
+    paths_.clear();
+    for (const auto& path : meta["paths"]) {
+        paths_.emplace_back(path.get<std::string>());
+    }
     cacheArgs_ = meta["cacheArgs"].get<bool>();
 }
 
@@ -573,14 +622,22 @@ void LoadPPMNode::deserialize_(
 }
 
 WritePPMNode::WritePPMNode()
-    : smgl::Node{true}, path{&path_}, ppm{&ppm_}, cacheArgs{&cacheArgs_}
+    : smgl::Node{true}
+    , path{&path_}
+    , ppm{&ppm_}
+    , clearance{&clearance_}
+    , cacheArgs{&cacheArgs_}
 {
     registerInputPort("path", path);
     registerInputPort("ppm", ppm);
+    registerInputPort("clearance", clearance);
     registerInputPort("cacheArgs", cacheArgs);
     compute = [&]() {
         Logger()->debug("[graph.core] writing PPM: {}", path_.string());
         PerPixelMap::WritePPM(path_, *ppm_);
+        if (not clearance_.empty()) {
+            PerPixelMap::WriteClearanceMap(path_, clearance_);
+        }
     };
     usesCacheDir = [&]() { return cacheArgs_; };
 }
@@ -592,6 +649,9 @@ auto WritePPMNode::serialize_(bool useCache, const fs::path& cacheDir)
     if (useCache and cacheArgs_) {
         auto file = path_.filename().replace_extension(".ppm");
         PerPixelMap::WritePPM(cacheDir / file, *ppm_);
+        if (not clearance_.empty()) {
+            PerPixelMap::WriteClearanceMap(cacheDir / file, clearance_);
+        }
         meta["cachedFile"] = file.string();
     }
 
@@ -799,5 +859,39 @@ void TransformPPMNode::deserialize_(
     if (meta.contains("ppm")) {
         auto ppmFile = meta["ppm"].get<std::string>();
         output_ = PerPixelMap::New(PerPixelMap::ReadPPM(cacheDir / ppmFile));
+    }
+}
+
+TransformClearanceNode::TransformClearanceNode()
+    : Node{true}, ppm{&ppm_}, input{&input_}, transform{&tfm_}, output{&output_}
+{
+    registerInputPort("ppm", ppm);
+    registerInputPort("input", input);
+    registerInputPort("transform", transform);
+    registerOutputPort("output", output);
+    compute = [&]() {
+        if (tfm_) {
+            output_ = TransformClearanceMap(input_, *ppm_, tfm_);
+        }
+    };
+}
+
+auto TransformClearanceNode::serialize_(
+    bool useCache, const filesystem::path& cacheDir) -> smgl::Metadata
+{
+    smgl::Metadata meta;
+    if (useCache and not output_.empty()) {
+        tiffio::WriteTIFF(cacheDir / "clearance.tif", output_);
+        meta["clearance"] = "clearance.tif";
+    }
+    return meta;
+}
+
+void TransformClearanceNode::deserialize_(
+    const smgl::Metadata& meta, const filesystem::path& cacheDir)
+{
+    if (meta.contains("clearance")) {
+        auto file = meta["clearance"].get<std::string>();
+        output_ = tiffio::ReadTIFF(cacheDir / file);
     }
 }

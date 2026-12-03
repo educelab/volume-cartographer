@@ -93,16 +93,17 @@ TEST(SurfaceClearance, MergesWithExistingMap)
     vct::SurfaceClearance clearance;
     clearance.setPerPixelMap(ppm);
     clearance.addMesh(MakePlane(4));
-    ppm->setClearanceMap(clearance.compute());
+    const auto first = clearance.compute().clone();
 
     // A nearer and a farther surface, added afterwards
     clearance.clearMeshes();
     clearance.addMesh(MakePlane(2));
     clearance.addMesh(MakePlane(-6));
-    clearance.setMergeWithExisting(true);
-    ppm->setClearanceMap(clearance.compute());
+    clearance.setExistingClearanceMap(first);
+    const auto map = clearance.compute();
 
-    const auto map = ppm->clearanceMap();
+    // The PPM is left alone
+    EXPECT_TRUE(ppm->clearanceMap().empty());
     for (const auto [y, x] : vc::range2D(4, 4)) {
         EXPECT_FLOAT_EQ(map.at<cv::Vec2f>(y, x)[0], 6.F);
         EXPECT_FLOAT_EQ(map.at<cv::Vec2f>(y, x)[1], 2.F);

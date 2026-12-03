@@ -8,6 +8,7 @@
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
+#include "vc/core/io/TIFFIO.hpp"
 #include "vc/core/io/UVMapIO.hpp"
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
@@ -335,42 +336,37 @@ void PPMGeneratorNode::deserialize_(
 
 SurfaceClearanceNode::SurfaceClearanceNode()
     : Node{true}
-    , ppm{[&](const auto& p) {
-        ppm_ = p;
-        clearanceGen_.setPerPixelMap(p);
-    }}
-    , mesh{[&](const auto& m) {
-        clearanceGen_.clearMeshes();
-        clearanceGen_.addMesh(m);
-    }}
+    , ppm{&clearanceGen_, &Algo::setPerPixelMap}
+    , meshes{&meshes_}
     , maxDistance{[&](const auto& d) {
         maxDistance_ = d;
         clearanceGen_.setMaxDistance(d);
     }}
-    , merge{[&](const auto& b) {
-        merge_ = b;
-        clearanceGen_.setMergeWithExisting(b);
-    }}
-    , output{&ppm_}
+    , existing{&clearanceGen_, &Algo::setExistingClearanceMap}
+    , clearance{&clearance_}
 {
     registerInputPort("ppm", ppm);
-    registerInputPort("mesh", mesh);
+    registerInputPort("meshes", meshes);
     registerInputPort("maxDistance", maxDistance);
-    registerInputPort("merge", merge);
-    registerOutputPort("output", output);
+    registerInputPort("existing", existing);
+    registerOutputPort("clearance", clearance);
     compute = [&]() {
         Logger()->debug("[graph.texturing] measuring surface clearance");
-        ppm_->setClearanceMap(clearanceGen_.compute());
+        clearanceGen_.clearMeshes();
+        for (const auto& m : meshes_) {
+            clearanceGen_.addMesh(m);
+        }
+        clearance_ = clearanceGen_.compute();
     };
 }
 
 auto SurfaceClearanceNode::serialize_(bool useCache, const fs::path& cacheDir)
     -> smgl::Metadata
 {
-    smgl::Metadata meta{{"maxDistance", maxDistance_}, {"merge", merge_}};
-    if (useCache and ppm_ and ppm_->initialized()) {
-        PerPixelMap::WritePPM(cacheDir / "PerPixelMap.ppm", *ppm_);
-        meta["ppm"] = "PerPixelMap.ppm";
+    smgl::Metadata meta{{"maxDistance", maxDistance_}};
+    if (useCache and not clearance_.empty()) {
+        tiffio::WriteTIFF(cacheDir / "clearance.tif", clearance_);
+        meta["clearance"] = "clearance.tif";
     }
     return meta;
 }
@@ -379,12 +375,10 @@ void SurfaceClearanceNode::deserialize_(
     const smgl::Metadata& meta, const fs::path& cacheDir)
 {
     maxDistance_ = meta["maxDistance"].get<double>();
-    merge_ = meta["merge"].get<bool>();
     clearanceGen_.setMaxDistance(maxDistance_);
-    clearanceGen_.setMergeWithExisting(merge_);
-    if (meta.contains("ppm")) {
-        auto ppmFile = meta["ppm"].get<std::string>();
-        ppm_ = PerPixelMap::New(PerPixelMap::ReadPPM(cacheDir / ppmFile));
+    if (meta.contains("clearance")) {
+        auto file = meta["clearance"].get<std::string>();
+        clearance_ = tiffio::ReadTIFF(cacheDir / file);
     }
 }
 
@@ -477,6 +471,7 @@ CompositeTextureNode::CompositeTextureNode()
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , generator{&textureGen_, &TAlgo::setGenerator}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
     , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
     , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
@@ -489,6 +484,7 @@ CompositeTextureNode::CompositeTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("adaptive", adaptive);
     registerInputPort("clearanceMargin", clearanceMargin);
     registerInputPort("minRadius", minRadius);
@@ -563,6 +559,7 @@ IntegralTextureNode::IntegralTextureNode()
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , generator{&textureGen_, &TAlgo::setGenerator}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
     , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
     , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
@@ -579,6 +576,7 @@ IntegralTextureNode::IntegralTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("adaptive", adaptive);
     registerInputPort("clearanceMargin", clearanceMargin);
     registerInputPort("minRadius", minRadius);
@@ -700,6 +698,7 @@ UnmixedTextureNode::UnmixedTextureNode()
         }
         textureGen_.setGenerator(derived);
     }}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , layerSigma{[&](const auto& s) {
         layerSigma_ = s;
         textureGen_.setLayerSigma(s);
@@ -713,6 +712,7 @@ UnmixedTextureNode::UnmixedTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("layerSigma", layerSigma);
     registerInputPort("splitPenalty", splitPenalty);
     registerOutputPort("texture", texture);
@@ -760,6 +760,7 @@ LayerTextureNode::LayerTextureNode()
         }
         textureGen_.setGenerator(derived);
     }}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
     , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
     , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
     , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
@@ -770,6 +771,7 @@ LayerTextureNode::LayerTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
     registerInputPort("adaptive", adaptive);
     registerInputPort("clearanceMargin", clearanceMargin);
     registerInputPort("minRadius", minRadius);

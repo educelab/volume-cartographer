@@ -904,32 +904,42 @@ auto main(int argc, char* argv[]) -> int
         Logger()->debug("Adding surface clearance nodes");
         const auto maxDist = parsed["clearance-max-distance"].as<double>();
 
-        // The PPM's own mesh, for adjacent wraps of the same surface
-        auto clearance = graph->insertNode<SurfaceClearanceNode>();
-        clearance->ppm = *results["ppm"];
-        clearance->mesh = *results["mesh"];
-        clearance->maxDistance = maxDist;
-        results["ppm"] = &clearance->output;
+        // The PPM's own mesh finds adjacent wraps of the same surface
+        auto meshes = graph->insertNode<CollectMeshesNode>();
+        meshes->item = *results["mesh"];
 
         // Other surfaces
         if (parsed.count("clearance-mesh") > 0) {
+            std::vector<fs::path> paths;
             for (const auto& path :
                  parsed["clearance-mesh"].as<std::vector<std::string>>()) {
-                auto reader = graph->insertNode<LoadMeshNode>();
-                reader->path = path;
-                reader->cacheArgs = true;
-                auto other = graph->insertNode<SurfaceClearanceNode>();
-                other->ppm = *results["ppm"];
-                other->mesh = reader->mesh;
-                other->maxDistance = maxDist;
-                other->merge = true;
-                results["ppm"] = &other->output;
+                paths.emplace_back(path);
             }
+            auto reader = graph->insertNode<LoadMeshesNode>();
+            reader->paths = paths;
+            reader->cacheArgs = true;
+            meshes->list = reader->meshes;
         }
+
+        auto clearance = graph->insertNode<SurfaceClearanceNode>();
+        clearance->ppm = *results["ppm"];
+        clearance->meshes = meshes->output;
+        clearance->maxDistance = maxDist;
+        results["clearance"] = &clearance->clearance;
     }
 
     //// Transform resampled input ////
     if (useTfm and tfmInputType == TransformInput::PerPixelMap) {
+        // Clearance is re-measured from the PPM as it was before the transform
+        if (results.count("clearance") > 0) {
+            Logger()->debug("Adding transform clearance node");
+            auto tfmClearance = graph->insertNode<TransformClearanceNode>();
+            tfmClearance->ppm = *results["ppm"];
+            tfmClearance->input = *results["clearance"];
+            tfmClearance->transform = *results["transform"];
+            results["clearance"] = &tfmClearance->output;
+        }
+
         Logger()->debug("Adding transform PPM node");
         auto tfmNode = graph->insertNode<TransformPPMNode>();
         tfmNode->input = *results["ppm"];
@@ -943,6 +953,9 @@ auto main(int argc, char* argv[]) -> int
         auto writer = graph->insertNode<WritePPMNode>();
         writer->path = parsed["output-ppm"].as<std::string>();
         writer->ppm = *results["ppm"];
+        if (results.count("clearance") > 0) {
+            writer->clearance = *results["clearance"];
+        }
     }
 
     // Plot the UV error maps
@@ -1133,6 +1146,12 @@ auto main(int argc, char* argv[]) -> int
 
     // Set/get generic parameters
     texturing->getInputPort("ppm") = *results["ppm"];
+    const auto usesClearance =
+        method == Method::Composite or method == Method::Integral or
+        method == Method::Layers or method == Method::Unmixed;
+    if (usesClearance and results.count("clearance") > 0) {
+        texturing->getInputPort("clearance") = *results["clearance"];
+    }
     texturing->getInputPort("volume") = *results["volume"];
     results["texture"] = &texturing->getOutputPort("texture");
 

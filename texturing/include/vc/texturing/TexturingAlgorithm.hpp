@@ -39,13 +39,23 @@ public:
      *
      * When enabled, each pixel only uses the samples which lie closer to its
      * own surface than to the next surface along the normal, as given by the
-     * PerPixelMap's clearance map. Algorithms which do not sample a
-     * neighborhood ignore this setting. Default: disabled
+     * clearance map. Algorithms which do not sample a neighborhood ignore
+     * this setting. Default: disabled
      *
      * @see SurfaceClearance
-     * @see PerPixelMap::clearanceMap()
+     * @see setClearanceMap()
      */
     void setAdaptiveNeighborhood(bool b);
+
+    /**
+     * @brief Set the surface clearance map
+     *
+     * Used in place of the PerPixelMap's own clearance map. If empty
+     * (default), the PerPixelMap's is used.
+     *
+     * @see PerPixelMap::clearanceMap()
+     */
+    void setClearanceMap(cv::Mat m);
 
     /**
      * @brief Set the gap left between the neighborhood and the midpoint to
@@ -91,6 +101,8 @@ protected:
     Texture result_;
     /** Adaptive neighborhood flag */
     bool adaptive_{false};
+    /** Surface clearance map set by the user */
+    cv::Mat clearanceInput_;
     /** Surface clearance map in use by the current compute */
     cv::Mat clearance_;
     /** Gap between the neighborhood and the midpoint to the next surface */
@@ -102,9 +114,10 @@ protected:
     using IndexRange = std::pair<std::size_t, std::size_t>;
 
     /**
-     * @brief Load the PerPixelMap's clearance map for the current compute
+     * @brief Load the clearance map for the current compute
      *
-     * @throws std::runtime_error if required but the PPM has none
+     * @throws std::runtime_error if required but there is none, or if it
+     * does not match the PerPixelMap
      */
     void load_clearance_(bool required);
 

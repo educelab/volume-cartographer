@@ -122,14 +122,18 @@ void PerPixelMap::WritePPM(const fs::path& path, const PerPixelMap& map)
         tiffio::WriteTIFF(CellMapPath(path), map.cellMap_);
     }
 
-    WriteClearanceMap(path, map);
+    WriteClearanceMap(path, map.clearance_);
 }
 
 void PerPixelMap::WriteClearanceMap(
-    const fs::path& ppmPath, const PerPixelMap& map)
+    const fs::path& ppmPath, const cv::Mat& clearance)
 {
-    if (!map.clearance_.empty()) {
-        tiffio::WriteTIFF(ClearancePath(ppmPath), map.clearance_);
+    // Don't leave another PPM's clearance map next to this one
+    const auto path = ClearancePath(ppmPath);
+    if (clearance.empty()) {
+        fs::remove(path);
+    } else {
+        tiffio::WriteTIFF(path, clearance);
     }
 }
 

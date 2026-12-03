@@ -515,6 +515,19 @@ auto ApplyTransform(
     const Transform3D::Pointer& transform,
     bool normalize = true) -> PerPixelMap;
 
+/**
+ * @brief Apply a transform to a surface clearance map
+ *
+ * Re-measures each clearance in the transformed space. The PerPixelMap is
+ * the one the clearance map was measured from, before it is transformed.
+ *
+ * @see PerPixelMap::clearanceMap()
+ */
+auto TransformClearanceMap(
+    const cv::Mat& clearance,
+    const PerPixelMap& ppm,
+    const Transform3D::Pointer& transform) -> cv::Mat;
+
 /** @brief Apply a transform to a PerPixelMap::Pointer */
 auto ApplyTransform(
     const PerPixelMap::Pointer& ppm,

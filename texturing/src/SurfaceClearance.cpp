@@ -5,6 +5,7 @@
 #include <limits>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 
 #include <bvh/bvh.hpp>
 #include <bvh/primitive_intersectors.hpp>
@@ -51,7 +52,10 @@ void SurfaceClearance::setStartOffset(double d) { startOffset_ = d; }
 
 void SurfaceClearance::setThreads(std::size_t n) { threads_ = n; }
 
-void SurfaceClearance::setMergeWithExisting(bool b) { merge_ = b; }
+void SurfaceClearance::setExistingClearanceMap(cv::Mat m)
+{
+    existing_ = std::move(m);
+}
 
 auto SurfaceClearance::getClearanceMap() const -> cv::Mat { return result_; }
 
@@ -82,6 +86,13 @@ auto SurfaceClearance::compute() -> cv::Mat
     }
     if (triangles.empty()) {
         throw std::invalid_argument("No test surfaces provided");
+    }
+    if (not existing_.empty() and
+        (existing_.type() != CV_32FC2 or
+         existing_.rows != static_cast<int>(ppm_->height()) or
+         existing_.cols != static_cast<int>(ppm_->width()))) {
+        throw std::invalid_argument(
+            "Existing clearance map does not match the PerPixelMap");
     }
 
     // Build the BVH
@@ -150,8 +161,8 @@ auto SurfaceClearance::compute() -> cv::Mat
     progressComplete();
 
     // Keep the nearest surface from this and any earlier run
-    if (merge_ and not ppm_->clearanceMap().empty()) {
-        cv::min(result_, ppm_->clearanceMap(), result_);
+    if (not existing_.empty()) {
+        cv::min(result_, existing_, result_);
     }
 
     return result_;

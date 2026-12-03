@@ -82,9 +82,13 @@ TEST(PerPixelMap, ClearanceMapWriteReadCrop)
     // Replace only the clearance map on disk
     clearance.at<cv::Vec2f>(1, 1) = {42.F, 43.F};
     ppm.setClearanceMap(clearance);
-    PerPixelMap::WriteClearanceMap(path, ppm);
+    PerPixelMap::WriteClearanceMap(path, clearance);
     result = PerPixelMap::ReadPPM(path);
     EXPECT_EQ(result.clearanceMap().at<cv::Vec2f>(1, 1), cv::Vec2f(42.F, 43.F));
+
+    // Writing a PPM without a clearance map removes the stored one
+    PerPixelMap::WritePPM(path, PerPixelMap(ppm.height(), ppm.width()));
+    EXPECT_TRUE(PerPixelMap::ReadPPM(path).clearanceMap().empty());
 
     // Crop
     auto crop = PerPixelMap::Crop(ppm, 4, 10, 5, 6);

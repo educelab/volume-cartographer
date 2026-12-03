@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 using namespace volcart::texturing;
 
@@ -20,12 +21,29 @@ void TexturingAlgorithm::setAdaptiveNeighborhood(bool b) { adaptive_ = b; }
 
 void TexturingAlgorithm::load_clearance_(bool required)
 {
-    clearance_ = ppm_->clearanceMap();
-    if (required and clearance_.empty()) {
-        throw std::runtime_error(
-            "PerPixelMap has no clearance map. Generate one with "
-            "SurfaceClearance.");
+    clearance_ = clearanceInput_;
+    if (clearance_.empty()) {
+        clearance_ = ppm_->clearanceMap();
     }
+    if (clearance_.empty()) {
+        if (required) {
+            throw std::runtime_error(
+                "No clearance map provided. Generate one with "
+                "SurfaceClearance.");
+        }
+        return;
+    }
+    if (clearance_.type() != CV_32FC2 or
+        clearance_.rows != static_cast<int>(ppm_->height()) or
+        clearance_.cols != static_cast<int>(ppm_->width())) {
+        throw std::runtime_error(
+            "Clearance map does not match the PerPixelMap");
+    }
+}
+
+void TexturingAlgorithm::setClearanceMap(cv::Mat m)
+{
+    clearanceInput_ = std::move(m);
 }
 
 void TexturingAlgorithm::setClearanceMargin(double m) { clearanceMargin_ = m; }
