@@ -132,7 +132,6 @@ provide a `Brewfile` to simplify this process. This includes smgl and libcore,
 which are published on our `educelab/code` tap.
 ```shell
 cd volume-cartographer/
-./scripts/brew-pin-fmt.sh  # workaround for spdlog/fmt 12.2.0 incompatibility, see #147
 brew bundle
 ```
 
