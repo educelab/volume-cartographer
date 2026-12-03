@@ -1,9 +1,12 @@
 #include "vc/texturing/LayerTexture.hpp"
 
 #include <cstddef>
+#include <optional>
 
 #include <opencv2/core.hpp>
 
+#include "Clearance.hpp"
+#include "LayerModel.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
 
@@ -29,10 +32,11 @@ auto LayerTexture::compute() -> Texture
 {
     // Setup
     result_.clear();
-    clearance_ = cv::Mat{};
-    if (adaptive_) {
-        load_clearance_(true);
+    cv::Mat clearance;
+    if (adaptive_ or unmix_) {
+        clearance = detail::ResolveClearanceMap(clearance_, *ppm_, true);
     }
+    const auto limits = adaptive_ ? clearance : cv::Mat{};
     std::size_t numCompleted{0};
     const auto height = static_cast<int>(ppm_->height());
     const auto width = static_cast<int>(ppm_->width());
@@ -51,11 +55,39 @@ auto LayerTexture::compute() -> Texture
     // are left empty
     const auto offsets = gen_->offsets();
 
+    // Layer model for unmixing
+    std::optional<detail::LayerModel> layers;
+    if (unmix_) {
+        usedLayerSigma_ = layerSigma_ > 0 ? layerSigma_
+                                          : detail::EstimateLayerSigma(
+                                                *ppm_, vol_, gen_, clearance);
+        Logger()->debug("[LayerTexture] Layer sigma: {}", usedLayerSigma_);
+        layers.emplace(offsets, usedLayerSigma_, splitPenalty_);
+    }
+
     // Generate the images
     progressStarted();
     // Eager mode: Iterate the layer stack
     if (eager_) {
         Logger()->debug("[LayerTexture] Starting layer generation (eager)");
+        // Unmixing needs each pixel's whole profile: fit the neighbors first
+        cv::Mat neighbors;
+        if (layers) {
+            neighbors = cv::Mat(height, width, CV_32FC2, cv::Scalar::all(0));
+            for (const auto [y, x] : mappings) {
+                const auto yy = static_cast<int>(y);
+                const auto xx = static_cast<int>(x);
+                const auto& c = clearance.at<cv::Vec2f>(yy, xx);
+                if (not layers->hasNeighbors(c)) {
+                    continue;
+                }
+                const auto& m = ppm_->getMapping(y, x);
+                const auto n = gen_->compute(
+                    vol_, {m[0], m[1], m[2]}, {cv::Vec3d{m[3], m[4], m[5]}});
+                const auto f = layers->fit(detail::SliceMeans(n, 1), c);
+                neighbors.at<cv::Vec2f>(yy, xx) = cv::Vec2d{f[1], f[2]};
+            }
+        }
         // Iterate over the output offsets
         for (auto [it, offset] : enumerate(offsets)) {
             cv::Mat result = cv::Mat::zeros(height, width, CV_16UC1);
@@ -69,7 +101,8 @@ auto LayerTexture::compute() -> Texture
                 const auto& m = ppm_->getMapping(y, x);
                 const cv::Vec3d pos{m[0], m[1], m[2]};
                 const cv::Vec3d normal{m[3], m[4], m[5]};
-                const auto [first, last] = sample_range_(y, x, offsets);
+                const auto [first, last] = detail::SampleRange(
+                    limits, y, x, offsets, clearanceMargin_, minRadius_);
                 if (it < first or it >= last) {
                     continue;
                 }
@@ -77,7 +110,13 @@ auto LayerTexture::compute() -> Texture
                 // Interpolate the pixel
                 const auto yy = static_cast<int>(y);
                 const auto xx = static_cast<int>(x);
-                const auto v = vol_->interpolateAt(pos + normal * offset);
+                auto v = vol_->interpolateAt(pos + normal * offset);
+                if (layers) {
+                    v = detail::LayerModel::Subtract(
+                        v, layers->neighbors(
+                               neighbors.at<cv::Vec2f>(yy, xx),
+                               clearance.at<cv::Vec2f>(yy, xx), it));
+                }
                 result.at<std::uint16_t>(yy, xx) = v;
             }
 
@@ -106,15 +145,21 @@ auto LayerTexture::compute() -> Texture
             const cv::Vec3d pos{m[0], m[1], m[2]};
             const cv::Vec3d normal{m[3], m[4], m[5]};
             auto neighborhood = gen_->compute(vol_, pos, {normal});
+            const auto yy = static_cast<int>(y);
+            const auto xx = static_cast<int>(x);
+
+            // Remove the neighboring layers
+            if (layers) {
+                layers->unmix(neighborhood, 1, clearance.at<cv::Vec2f>(yy, xx));
+            }
 
             // Assign to the output images
-            const auto [first, last] = sample_range_(y, x, offsets);
+            const auto [first, last] = detail::SampleRange(
+                limits, y, x, offsets, clearanceMargin_, minRadius_);
             for (const auto [it, v] : enumerate(neighborhood)) {
                 if (it < first or it >= last) {
                     continue;
                 }
-                const auto yy = static_cast<int>(y);
-                const auto xx = static_cast<int>(x);
                 result_.at(it).at<std::uint16_t>(yy, xx) = v;
             }
         }

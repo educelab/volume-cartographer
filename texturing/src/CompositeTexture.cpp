@@ -6,10 +6,14 @@
 #include <functional>
 #include <iterator>
 #include <numeric>
+#include <optional>
 #include <vector>
 
+#include "Clearance.hpp"
+#include "LayerModel.hpp"
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Iteration.hpp"
+#include "vc/core/util/Logging.hpp"
 
 using namespace volcart;
 using namespace volcart::texturing;
@@ -110,10 +114,11 @@ auto CompositeTexture::compute() -> Texture
 
     // Setup
     result_.clear();
-    clearance_ = cv::Mat{};
-    if (adaptive_) {
-        load_clearance_(true);
+    cv::Mat clearance;
+    if (adaptive_ or unmix_) {
+        clearance = detail::ResolveClearanceMap(clearance_, *ppm_, true);
     }
+    const auto limits = adaptive_ ? clearance : cv::Mat{};
     auto height = static_cast<int>(ppm_->height());
     auto width = static_cast<int>(ppm_->width());
 
@@ -137,6 +142,16 @@ auto CompositeTexture::compute() -> Texture
         std::next(extents.begin()), extents.end(), std::size_t{1},
         std::multiplies<>());
 
+    // Layer model for unmixing
+    std::optional<detail::LayerModel> layers;
+    if (unmix_) {
+        usedLayerSigma_ = layerSigma_ > 0 ? layerSigma_
+                                          : detail::EstimateLayerSigma(
+                                                *ppm_, vol_, gen_, clearance);
+        Logger()->debug("[CompositeTexture] Layer sigma: {}", usedLayerSigma_);
+        layers.emplace(offsets, usedLayerSigma_, splitPenalty_);
+    }
+
     // Iterate through the mappings
     progressStarted();
     for (const auto [idx, coord] : enumerate(mappings)) {
@@ -147,16 +162,22 @@ auto CompositeTexture::compute() -> Texture
         const auto& m = ppm_->getMapping(y, x);
         const cv::Vec3d pos{m[0], m[1], m[2]};
         const cv::Vec3d normal{m[3], m[4], m[5]};
-        const auto neighborhood = gen_->compute(vol_, pos, {normal});
+        auto neighborhood = gen_->compute(vol_, pos, {normal});
+
+        // Remove the neighboring layers
+        const auto v = static_cast<int>(y);
+        const auto u = static_cast<int>(x);
+        if (layers) {
+            layers->unmix(neighborhood, stride, clearance.at<cv::Vec2f>(v, u));
+        }
 
         // Keep the samples which belong to this surface
-        const auto [first, last] = sample_range_(y, x, offsets);
+        const auto [first, last] = detail::SampleRange(
+            limits, y, x, offsets, clearanceMargin_, minRadius_);
         const auto begin = neighborhood.begin();
         const Samples samples(begin + first * stride, begin + last * stride);
 
         // Assign the intensity value at the UV position
-        const auto v = static_cast<int>(y);
-        const auto u = static_cast<int>(x);
         image.at<std::uint16_t>(v, u) = ::ApplyFilter(samples, filter_);
     }
     progressComplete();

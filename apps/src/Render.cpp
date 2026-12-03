@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
@@ -246,15 +247,19 @@ auto GetFilteringOpts() -> po::options_description
     return opts;
 }
 
-auto GetTouchingSurfaceOpts() -> po::options_description
+auto GetAdaptiveNeighborhoodOpts() -> po::options_description
 {
     // clang-format off
-    po::options_description opts("Touching Surface Options");
+    po::options_description opts("Adaptive Neighborhood Options");
     opts.add_options()
         ("adaptive-neighborhood", "Limit each pixel's neighborhood to the "
             "midpoint between its surface and the next surface along the "
             "normal. Keeps touching layers from blending. Applies to the "
             "Composite, Integral, and Layers methods.")
+        ("unmix-neighborhood", "Fit each pixel's profile along the normal "
+            "as its own layer plus the next surface on each side, and "
+            "subtract the neighbors from the neighborhood before it is used. "
+            "Applies to the Composite, Integral, and Layers methods.")
         ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
             "Additional surface which neighborhoods must not sample, in the "
             "same space as the mesh the PPM was generated from. May be given "
@@ -268,10 +273,10 @@ auto GetTouchingSurfaceOpts() -> po::options_description
             "Adaptive neighborhood: smallest distance a neighborhood is "
             "limited to in each direction.")
         ("layer-sigma", po::value<double>()->default_value(0),
-            "Unmixed texture: blur width of a single layer (Gaussian sigma "
+            "Unmixing: blur width of a single layer (Gaussian sigma "
             "in voxels). Estimated from the data if not positive.")
         ("split-penalty", po::value<double>()->default_value(1.0),
-            "Unmixed texture: how strongly unresolved layers are tied to an "
+            "Unmixing: how strongly unresolved layers are tied to an "
             "even split of their combined intensity.");
     // clang-format on
 
@@ -351,7 +356,7 @@ auto main(int argc, char* argv[]) -> int
         .add(::GetMeshingOpts())
         .add(::GetUVOpts())
         .add(::GetFilteringOpts())
-        .add(::GetTouchingSurfaceOpts())
+        .add(::GetAdaptiveNeighborhoodOpts())
         .add(::GetCompositeOpts())
         .add(::GetIntegralOpts())
         .add(::GetThicknessOpts());
@@ -898,9 +903,10 @@ auto main(int argc, char* argv[]) -> int
 
     // Measure the clearance to the next surface along each pixel's normal
     const auto adaptive = parsed.count("adaptive-neighborhood") > 0;
+    const auto unmix = parsed.count("unmix-neighborhood") > 0;
     const auto unmixed =
         static_cast<Method>(parsed["method"].as<int>()) == Method::Unmixed;
-    if (adaptive or unmixed or parsed.count("clearance-mesh") > 0) {
+    if (adaptive or unmix or unmixed or parsed.count("clearance-mesh") > 0) {
         Logger()->debug("Adding surface clearance nodes");
         const auto maxDist = parsed["clearance-max-distance"].as<double>();
 
@@ -925,6 +931,8 @@ auto main(int argc, char* argv[]) -> int
         clearance->ppm = *results["ppm"];
         clearance->meshes = meshes->output;
         clearance->maxDistance = maxDist;
+        clearance->threads =
+            static_cast<std::size_t>(std::max(parsed["threads"].as<int>(), 0));
         results["clearance"] = &clearance->clearance;
     }
 
@@ -1063,6 +1071,9 @@ auto main(int argc, char* argv[]) -> int
         t->adaptive = adaptive;
         t->clearanceMargin = parsed["clearance-margin"].as<double>();
         t->minRadius = parsed["clearance-min-radius"].as<double>();
+        t->unmix = unmix;
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
         t->filter = filter;
         texturing = t;
     }
@@ -1087,6 +1098,9 @@ auto main(int argc, char* argv[]) -> int
         t->adaptive = adaptive;
         t->clearanceMargin = parsed["clearance-margin"].as<double>();
         t->minRadius = parsed["clearance-min-radius"].as<double>();
+        t->unmix = unmix;
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
         t->weightMethod = wType;
         t->linearWeightDirection = wDir;
         t->exponentialDiffExponent = wExponent;
@@ -1136,6 +1150,9 @@ auto main(int argc, char* argv[]) -> int
         t->adaptive = adaptive;
         t->clearanceMargin = parsed["clearance-margin"].as<double>();
         t->minRadius = parsed["clearance-min-radius"].as<double>();
+        t->unmix = unmix;
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
         t->eagerMode = eagerMode;
         if (eagerMode) {
             imageGeneratedSignal = t->imageComplete();
@@ -1160,11 +1177,15 @@ auto main(int argc, char* argv[]) -> int
             "--adaptive-neighborhood has no effect with this texturing "
             "method.");
     } else if (
-        parsed.count("clearance-mesh") > 0 and not adaptive and
+        parsed.count("clearance-mesh") > 0 and not adaptive and not unmix and
         method != Method::Unmixed and parsed.count("output-ppm") == 0) {
         Logger()->warn(
             "--clearance-mesh has no effect without --adaptive-neighborhood, "
-            "the Unmixed method, or --output-ppm.");
+            "--unmix-neighborhood, the Unmixed method, or --output-ppm.");
+    }
+    if (unmix and (not usesClearance or method == Method::Unmixed)) {
+        Logger()->warn(
+            "--unmix-neighborhood has no effect with this texturing method.");
     }
     if (usesClearance and results.count("clearance") > 0) {
         texturing->getInputPort("clearance") = *results["clearance"];

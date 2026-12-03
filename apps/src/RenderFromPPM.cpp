@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -75,11 +76,15 @@ auto main(int argc, char* argv[]) -> int
             "floating-point image.");
 
     po::options_description all("Usage");
-    all.add(GetGeneralOpts())
+    auto generalOpts = GetGeneralOpts();
+    generalOpts.add_options()
+        ("threads", po::value<int>()->default_value(0),
+            "Maximum number of threads. 0 uses all available.");
+    all.add(generalOpts)
             .add(ioOpts)
             .add(GetTransformOpts())
             .add(GetFilteringOpts())
-            .add(GetTouchingSurfaceOpts())
+            .add(GetAdaptiveNeighborhoodOpts())
             .add(GetCompositeOpts())
             .add(GetIntegralOpts())
             .add(GetThicknessOpts());
@@ -208,6 +213,8 @@ auto main(int argc, char* argv[]) -> int
         vct::SurfaceClearance clearance;
         clearance.setPerPixelMap(ppm);
         clearance.setMaxDistance(parsed["clearance-max-distance"].as<double>());
+        clearance.setThreads(
+            static_cast<std::size_t>(std::max(parsed["threads"].as<int>(), 0)));
         for (const auto& path :
              parsed["clearance-mesh"].as<std::vector<std::string>>()) {
             clearance.addMesh(ReadMesh(path).mesh);
@@ -226,6 +233,11 @@ auto main(int argc, char* argv[]) -> int
         Logger()->warn(
             "--adaptive-neighborhood has no effect with this texturing "
             "method.");
+    }
+    const auto unmix = parsed.count("unmix-neighborhood") > 0;
+    if (unmix and method != Method::Composite and method != Method::Integral) {
+        Logger()->warn(
+            "--unmix-neighborhood has no effect with this texturing method.");
     }
     const auto clearanceMargin = parsed["clearance-margin"].as<double>();
     const auto clearanceMinRadius = parsed["clearance-min-radius"].as<double>();
@@ -317,6 +329,9 @@ auto main(int argc, char* argv[]) -> int
         composite->setAdaptiveNeighborhood(adaptive);
         composite->setClearanceMargin(clearanceMargin);
         composite->setMinimumRadius(clearanceMinRadius);
+        composite->setUnmixNeighborhood(unmix);
+        composite->setLayerSigma(parsed["layer-sigma"].as<double>());
+        composite->setSplitPenalty(parsed["split-penalty"].as<double>());
         textureGen = composite;
     }
 
@@ -328,6 +343,9 @@ auto main(int argc, char* argv[]) -> int
         integral->setAdaptiveNeighborhood(adaptive);
         integral->setClearanceMargin(clearanceMargin);
         integral->setMinimumRadius(clearanceMinRadius);
+        integral->setUnmixNeighborhood(unmix);
+        integral->setLayerSigma(parsed["layer-sigma"].as<double>());
+        integral->setSplitPenalty(parsed["split-penalty"].as<double>());
         integral->setWeightMethod(weightType);
         integral->setLinearWeightDirection(weightDirection);
         integral->setExponentialDiffExponent(weightExponent);

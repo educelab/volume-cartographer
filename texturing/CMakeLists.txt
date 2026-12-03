@@ -16,6 +16,8 @@ set(srcs
     src/ThicknessTexture.cpp
     src/FlatteningError.cpp
     src/SurfaceClearance.cpp
+    src/Clearance.cpp
+    src/LayerModel.cpp
     src/UnmixedTexture.cpp
 )
 set(public_deps

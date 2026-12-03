@@ -86,12 +86,15 @@ NLOHMANN_JSON_SERIALIZE_ENUM(ExpoDiffBaseMethod, {
 
 namespace
 {
-// Save a texturing algorithm's adaptive neighborhood settings
+// Save a texturing algorithm's adaptive neighborhood and unmixing settings
 void SaveAdaptiveSettings(smgl::Metadata& meta, const TexturingAlgorithm& t)
 {
     meta["adaptive"] = t.adaptiveNeighborhood();
     meta["clearanceMargin"] = t.clearanceMargin();
     meta["minRadius"] = t.minimumRadius();
+    meta["unmix"] = t.unmixNeighborhood();
+    meta["layerSigma"] = t.layerSigma();
+    meta["splitPenalty"] = t.splitPenalty();
 }
 
 // Graphs saved before these settings existed keep the defaults
@@ -105,6 +108,15 @@ void LoadAdaptiveSettings(const smgl::Metadata& meta, TexturingAlgorithm& t)
     }
     if (meta.contains("minRadius")) {
         t.setMinimumRadius(meta["minRadius"].get<double>());
+    }
+    if (meta.contains("unmix")) {
+        t.setUnmixNeighborhood(meta["unmix"].get<bool>());
+    }
+    if (meta.contains("layerSigma")) {
+        t.setLayerSigma(meta["layerSigma"].get<double>());
+    }
+    if (meta.contains("splitPenalty")) {
+        t.setSplitPenalty(meta["splitPenalty"].get<double>());
     }
 }
 }  // namespace
@@ -368,12 +380,14 @@ SurfaceClearanceNode::SurfaceClearanceNode()
         clearanceGen_.setMaxDistance(d);
     }}
     , existing{&clearanceGen_, &Algo::setExistingClearanceMap}
+    , threads{&clearanceGen_, &Algo::setThreads}
     , clearance{&clearance_}
 {
     registerInputPort("ppm", ppm);
     registerInputPort("meshes", meshes);
     registerInputPort("maxDistance", maxDistance);
     registerInputPort("existing", existing);
+    registerInputPort("threads", threads);
     registerOutputPort("clearance", clearance);
     compute = [&]() {
         Logger()->debug("[graph.texturing] measuring surface clearance");
@@ -500,6 +514,9 @@ CompositeTextureNode::CompositeTextureNode()
     , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
     , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
     , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
+    , unmix{&textureGen_, &TAlgo::setUnmixNeighborhood}
+    , layerSigma{&textureGen_, &TAlgo::setLayerSigma}
+    , splitPenalty{&textureGen_, &TAlgo::setSplitPenalty}
     , filter{[&](const auto& f) {
         filter_ = f;
         textureGen_.setFilter(filter_);
@@ -513,6 +530,9 @@ CompositeTextureNode::CompositeTextureNode()
     registerInputPort("adaptive", adaptive);
     registerInputPort("clearanceMargin", clearanceMargin);
     registerInputPort("minRadius", minRadius);
+    registerInputPort("unmix", unmix);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
     registerInputPort("filter", filter);
     registerOutputPort("texture", texture);
     compute = [&]() {
@@ -590,6 +610,9 @@ IntegralTextureNode::IntegralTextureNode()
     , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
     , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
     , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
+    , unmix{&textureGen_, &TAlgo::setUnmixNeighborhood}
+    , layerSigma{&textureGen_, &TAlgo::setLayerSigma}
+    , splitPenalty{&textureGen_, &TAlgo::setSplitPenalty}
     , clampValuesToMax{&textureGen_, &TAlgo::setClampValuesToMax}
     , clampMax{&textureGen_, &TAlgo::setClampMax}
     , weightMethod{&textureGen_, &TAlgo::setWeightMethod}
@@ -607,6 +630,9 @@ IntegralTextureNode::IntegralTextureNode()
     registerInputPort("adaptive", adaptive);
     registerInputPort("clearanceMargin", clearanceMargin);
     registerInputPort("minRadius", minRadius);
+    registerInputPort("unmix", unmix);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
     registerInputPort("clampValuesToMax", clampValuesToMax);
     registerInputPort("clampMax", clampMax);
     registerInputPort("weightMethod", weightMethod);
@@ -750,7 +776,7 @@ UnmixedTextureNode::UnmixedTextureNode()
         texture_ = textureGen_.compute().at(0);
         Logger()->info(
             "[graph.texturing] unmixed texture layer sigma: {}",
-            textureGen_.layerSigma());
+            textureGen_.usedLayerSigma());
     };
 }
 
@@ -793,6 +819,9 @@ LayerTextureNode::LayerTextureNode()
     , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
     , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
     , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
+    , unmix{&textureGen_, &TAlgo::setUnmixNeighborhood}
+    , layerSigma{&textureGen_, &TAlgo::setLayerSigma}
+    , splitPenalty{&textureGen_, &TAlgo::setSplitPenalty}
     , volume{&textureGen_, &TAlgo::setVolume}
     , eagerMode{&textureGen_, &TAlgo::setEagerMode}
     , texture{&texture_}
@@ -804,6 +833,9 @@ LayerTextureNode::LayerTextureNode()
     registerInputPort("adaptive", adaptive);
     registerInputPort("clearanceMargin", clearanceMargin);
     registerInputPort("minRadius", minRadius);
+    registerInputPort("unmix", unmix);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
     registerInputPort("eagerMode", eagerMode);
     registerOutputPort("texture", texture);
 

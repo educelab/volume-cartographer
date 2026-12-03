@@ -287,6 +287,8 @@ public:
      * Optional, e.g. the clearance map stored with a PPM.
      */
     smgl::InputPort<cv::Mat> existing;
+    /** @copydoc texturing::SurfaceClearance::setThreads() */
+    smgl::InputPort<std::size_t> threads;
     /** @brief Surface clearance map */
     smgl::OutputPort<cv::Mat> clearance;
 
@@ -440,6 +442,12 @@ public:
     smgl::InputPort<double> clearanceMargin;
     /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
     smgl::InputPort<double> minRadius;
+    /** @copydoc texturing::TexturingAlgorithm::setUnmixNeighborhood() */
+    smgl::InputPort<bool> unmix;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
     /** @brief Composite filter type */
     smgl::InputPort<Filter> filter;
     /** @brief Generated texture image */
@@ -542,6 +550,12 @@ public:
     smgl::InputPort<double> clearanceMargin;
     /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
     smgl::InputPort<double> minRadius;
+    /** @copydoc texturing::TexturingAlgorithm::setUnmixNeighborhood() */
+    smgl::InputPort<bool> unmix;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
     /** @copybrief texturing::IntegralTexture::setClampValuesToMax() */
     smgl::InputPort<bool> clampValuesToMax;
     /** @copybrief texturing::IntegralTexture::setClampMax() */
@@ -651,9 +665,9 @@ public:
     smgl::InputPort<Generator> generator;
     /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
     smgl::InputPort<cv::Mat> clearance;
-    /** @copydoc texturing::UnmixedTexture::setLayerSigma() */
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
     smgl::InputPort<double> layerSigma;
-    /** @copydoc texturing::UnmixedTexture::setSplitPenalty() */
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
     smgl::InputPort<double> splitPenalty;
     /** @brief Generated texture image */
     smgl::OutputPort<cv::Mat> texture;
@@ -712,6 +726,12 @@ public:
     smgl::InputPort<double> clearanceMargin;
     /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
     smgl::InputPort<double> minRadius;
+    /** @copydoc texturing::TexturingAlgorithm::setUnmixNeighborhood() */
+    smgl::InputPort<bool> unmix;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
 
     /**
      * @brief Enable or disable eager rendering mode

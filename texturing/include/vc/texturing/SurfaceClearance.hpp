@@ -66,7 +66,7 @@ public:
     /**
      * @brief Set the number of threads used to cast rays
      *
-     * Default: 0 (all available)
+     * 0 uses all available. Default: 1
      */
     void setThreads(std::size_t n);
 
@@ -97,7 +97,7 @@ private:
     /** Ray start offset */
     double startOffset_{0.1};
     /** Thread count */
-    std::size_t threads_{0};
+    std::size_t threads_{1};
     /** Clearance map to merge with */
     cv::Mat existing_;
     /** Result */

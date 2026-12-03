@@ -5,8 +5,9 @@
 /** Get the generic texture filtering options */
 auto GetFilteringOpts() -> boost::program_options::options_description;
 
-/** Get the options for keeping touching surfaces apart */
-auto GetTouchingSurfaceOpts() -> boost::program_options::options_description;
+/** Get the options for adapting neighborhoods to nearby surfaces */
+auto GetAdaptiveNeighborhoodOpts()
+    -> boost::program_options::options_description;
 
 /** Get the Composite Texture options */
 auto GetCompositeOpts() -> boost::program_options::options_description;

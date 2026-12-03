@@ -41,15 +41,19 @@ auto GetFilteringOpts() -> po::options_description
     return opts;
 }
 
-auto GetTouchingSurfaceOpts() -> po::options_description
+auto GetAdaptiveNeighborhoodOpts() -> po::options_description
 {
     // clang-format off
-    po::options_description opts("Touching Surface Options");
+    po::options_description opts("Adaptive Neighborhood Options");
     opts.add_options()
         ("adaptive-neighborhood", "Limit each pixel's neighborhood to the "
             "midpoint between its surface and the next surface along the "
             "normal. Keeps touching layers from blending. Applies to the "
             "Composite and Integral methods.")
+        ("unmix-neighborhood", "Fit each pixel's profile along the normal "
+            "as its own layer plus the next surface on each side, and "
+            "subtract the neighbors from the neighborhood before it is used. "
+            "Applies to the Composite and Integral methods.")
         ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
             "Surface to measure clearance against, in the same space as the "
             "PPM. Replaces the PPM's clearance map. To find adjacent wraps, "
@@ -64,10 +68,10 @@ auto GetTouchingSurfaceOpts() -> po::options_description
             "Adaptive neighborhood: smallest distance a neighborhood is "
             "limited to in each direction.")
         ("layer-sigma", po::value<double>()->default_value(0),
-            "Unmixed texture: blur width of a single layer (Gaussian sigma "
+            "Unmixing: blur width of a single layer (Gaussian sigma "
             "in voxels). Estimated from the data if not positive.")
         ("split-penalty", po::value<double>()->default_value(1.0),
-            "Unmixed texture: how strongly unresolved layers are tied to an "
+            "Unmixing: how strongly unresolved layers are tied to an "
             "even split of their combined intensity.");
     // clang-format on
 

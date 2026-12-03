@@ -6,11 +6,15 @@
 #include <iterator>
 #include <map>
 #include <numeric>
+#include <optional>
 #include <set>
 
 #include <opencv2/core.hpp>
 
+#include "Clearance.hpp"
+#include "LayerModel.hpp"
 #include "vc/core/util/Iteration.hpp"
+#include "vc/core/util/Logging.hpp"
 
 using namespace volcart;
 using namespace volcart::texturing;
@@ -21,10 +25,11 @@ auto IntegralTexture::compute() -> Texture
 {
     // Setup
     result_.clear();
-    clearance_ = cv::Mat{};
-    if (adaptive_) {
-        load_clearance_(true);
+    cv::Mat clearance;
+    if (adaptive_ or unmix_) {
+        clearance = detail::ResolveClearanceMap(clearance_, *ppm_, true);
     }
+    const auto limits = adaptive_ ? clearance : cv::Mat{};
 
     auto height = static_cast<int>(ppm_->height());
     auto width = static_cast<int>(ppm_->width());
@@ -52,6 +57,16 @@ auto IntegralTexture::compute() -> Texture
         std::next(extents.begin()), extents.end(), std::size_t{1},
         std::multiplies<>());
 
+    // Layer model for unmixing
+    std::optional<detail::LayerModel> layers;
+    if (unmix_) {
+        usedLayerSigma_ = layerSigma_ > 0 ? layerSigma_
+                                          : detail::EstimateLayerSigma(
+                                                *ppm_, vol_, gen_, clearance);
+        Logger()->debug("[IntegralTexture] Layer sigma: {}", usedLayerSigma_);
+        layers.emplace(offsets, usedLayerSigma_, splitPenalty_);
+    }
+
     // Iterate through the mappings
     progressStarted();
     for (const auto [idx, coord] : enumerate(mappings)) {
@@ -63,6 +78,13 @@ auto IntegralTexture::compute() -> Texture
         const cv::Vec3d pos{m[0], m[1], m[2]};
         const cv::Vec3d normal{m[3], m[4], m[5]};
         auto n = gen_->compute(vol_, pos, {normal});
+
+        // Remove the neighboring layers
+        const auto v = static_cast<int>(y);
+        const auto u = static_cast<int>(x);
+        if (layers) {
+            layers->unmix(n, stride, clearance.at<cv::Vec2f>(v, u));
+        }
 
         // Clamp values
         if (clampToMax_) {
@@ -78,7 +100,8 @@ auto IntegralTexture::compute() -> Texture
 
         // Sum the samples which belong to this surface, rescaled to the
         // full neighborhood size so limited pixels aren't darkened
-        const auto [first, last] = sample_range_(y, x, offsets);
+        const auto [first, last] = detail::SampleRange(
+            limits, y, x, offsets, clearanceMargin_, minRadius_);
         const auto begin = weighted.begin();
         auto value =
             std::accumulate(begin + first * stride, begin + last * stride, 0.0);
@@ -86,8 +109,6 @@ auto IntegralTexture::compute() -> Texture
                  static_cast<double>(last - first);
 
         // Assign the intensity value at the UV position
-        const auto v = static_cast<int>(y);
-        const auto u = static_cast<int>(x);
         image.at<float>(v, u) = static_cast<float>(value);
     }
     progressComplete();

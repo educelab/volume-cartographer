@@ -81,6 +81,49 @@ public:
     /** @brief Get the smallest distance a neighborhood is limited to */
     [[nodiscard]] auto minimumRadius() const -> double;
 
+    /**
+     * @brief Enable/Disable neighborhood unmixing
+     *
+     * When enabled, the intensity profile along each pixel's normal is fit
+     * as a sum of blurred layers: the pixel's own layer plus the next surface
+     * on each side, as given by the clearance map. The neighboring layers
+     * are subtracted from the neighborhood before it is used. Algorithms
+     * which do not sample a neighborhood ignore this setting.
+     * Default: disabled
+     *
+     * @see SurfaceClearance
+     * @see setClearanceMap()
+     */
+    void setUnmixNeighborhood(bool b);
+
+    /** @brief Whether neighborhood unmixing is enabled */
+    [[nodiscard]] auto unmixNeighborhood() const -> bool;
+
+    /**
+     * @brief Set the blur width of a single layer (Gaussian sigma, in voxels)
+     *
+     * Used when unmixing. If not positive, the width is estimated from the
+     * pixels which have no other surface nearby. Default: 0 (estimate)
+     */
+    void setLayerSigma(double s);
+
+    /** @brief Get the layer width setting */
+    [[nodiscard]] auto layerSigma() const -> double;
+
+    /** @brief Get the layer width used by the last compute() */
+    [[nodiscard]] auto usedLayerSigma() const -> double;
+
+    /**
+     * @brief Set how strongly unresolved layers are tied to an even split
+     *
+     * Used when unmixing. 0 disables the tie and overcorrects where layers
+     * nearly coincide. Default: 1
+     */
+    void setSplitPenalty(double p);
+
+    /** @brief Get the even-split penalty */
+    [[nodiscard]] auto splitPenalty() const -> double;
+
     /** @brief Compute the Texture */
     virtual auto compute() -> Texture = 0;
 
@@ -110,34 +153,19 @@ protected:
     Texture result_;
     /** Adaptive neighborhood flag */
     bool adaptive_{false};
-    /** Surface clearance map set by the user */
-    cv::Mat clearanceInput_;
-    /** Surface clearance map in use by the current compute */
+    /** Surface clearance map */
     cv::Mat clearance_;
     /** Gap between the neighborhood and the midpoint to the next surface */
     double clearanceMargin_{0.5};
     /** Smallest per-direction neighborhood limit */
     double minRadius_{1.0};
-
-    /** Half-open range of neighborhood indices */
-    using IndexRange = std::pair<std::size_t, std::size_t>;
-
-    /**
-     * @brief Load the clearance map for the current compute
-     *
-     * @throws std::runtime_error if required but there is none, or if it
-     * does not match the PerPixelMap
-     */
-    void load_clearance_(bool required);
-
-    /**
-     * @brief Get the range of primary-axis sample indices a pixel may use
-     *
-     * Returns the full range if no clearance map is loaded. Never empty: the
-     * sample nearest the surface is always kept.
-     */
-    [[nodiscard]] auto sample_range_(
-        std::size_t y, std::size_t x, const std::vector<double>& offsets) const
-        -> IndexRange;
+    /** Neighborhood unmixing flag */
+    bool unmix_{false};
+    /** Layer width */
+    double layerSigma_{0};
+    /** Layer width used by the last compute */
+    double usedLayerSigma_{0};
+    /** Even-split penalty */
+    double splitPenalty_{1.0};
 };
 }  // namespace volcart::texturing

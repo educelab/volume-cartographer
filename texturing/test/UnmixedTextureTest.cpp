@@ -10,6 +10,7 @@
 #include "vc/core/types/Volume.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/texturing/CompositeTexture.hpp"
+#include "vc/texturing/LayerTexture.hpp"
 #include "vc/texturing/UnmixedTexture.hpp"
 
 namespace vc = volcart;
@@ -151,7 +152,7 @@ TEST_F(UnmixedTexture, EstimatesLayerSigma)
     ppm->setClearanceMap(clearance);
     texture.compute();
 
-    EXPECT_NEAR(texture.layerSigma(), SIGMA, 0.15);
+    EXPECT_NEAR(texture.usedLayerSigma(), SIGMA, 0.15);
 }
 
 TEST_F(UnmixedTexture, SingleLayerWithoutClearance)
@@ -169,4 +170,74 @@ TEST_F(UnmixedTexture, SingleLayerWithoutClearance)
     auto image = texture.compute().at(0);
 
     EXPECT_NEAR(image.at<std::uint16_t>(0, 0), OWN + BACKGROUND, 500);
+}
+
+TEST_F(UnmixedTexture, UnmixNeighborhoodRemovesNeighbor)
+{
+    vct::CompositeTexture composite;
+    composite.setVolume(volume);
+    composite.setPerPixelMap(ppm);
+    composite.setGenerator(line);
+    composite.setUnmixNeighborhood(true);
+    composite.setLayerSigma(SIGMA);
+
+    // Needs a clearance map
+    EXPECT_THROW(composite.compute(), std::runtime_error);
+
+    composite.setClearanceMap(clearance);
+    auto image = composite.compute().at(0);
+
+    // Down to a gap of three sigmas, the max filter finds the own layer
+    for (int x = 0; x < SIZE; x++) {
+        if (Gap(x) >= 3 * SIGMA) {
+            EXPECT_NEAR(image.at<std::uint16_t>(0, x), OWN + BACKGROUND, 1500)
+                << "gap " << Gap(x);
+        }
+    }
+}
+
+TEST_F(UnmixedTexture, UnmixNeighborhoodEstimatesLayerSigma)
+{
+    // Isolated pixels to estimate from
+    for (int x = 0; x < 5; x++) {
+        clearance.at<cv::Vec2f>(0, x)[1] = INF;
+    }
+    vct::CompositeTexture composite;
+    composite.setVolume(volume);
+    composite.setPerPixelMap(ppm);
+    composite.setGenerator(line);
+    composite.setClearanceMap(clearance);
+    composite.setUnmixNeighborhood(true);
+    composite.compute();
+    EXPECT_GT(composite.usedLayerSigma(), 0);
+    EXPECT_EQ(composite.layerSigma(), 0);
+}
+
+TEST_F(UnmixedTexture, UnmixNeighborhoodLayers)
+{
+    vct::LayerTexture::Texture results[2];
+    for (const auto eager : {false, true}) {
+        vct::LayerTexture layers;
+        layers.setVolume(volume);
+        layers.setPerPixelMap(ppm);
+        layers.setGenerator(line);
+        layers.setClearanceMap(clearance);
+        layers.setUnmixNeighborhood(true);
+        layers.setLayerSigma(SIGMA);
+        layers.setEagerMode(eager);
+        layers.setEagerCache(true);
+        results[eager ? 1 : 0] = layers.compute();
+    }
+
+    // Both modes give the same stack
+    ASSERT_EQ(results[0].size(), results[1].size());
+    for (std::size_t i = 0; i < results[0].size(); i++) {
+        EXPECT_EQ(cv::norm(results[0][i], results[1][i], cv::NORM_INF), 0);
+    }
+
+    // Gap of 4.5 voxels: the bright layer is gone from the whole stack
+    const int x = 25;
+    for (const auto& layer : results[0]) {
+        EXPECT_LT(layer.at<std::uint16_t>(0, x), 1.15 * (OWN + BACKGROUND));
+    }
 }
