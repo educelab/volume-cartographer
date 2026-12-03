@@ -136,6 +136,9 @@ cd volume-cartographer/
 brew bundle
 ```
 
+Homebrew does not link `opencv@4` into its prefix, so add
+`-DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"` when configuring with CMake.
+
 #### Compilation
 This project is built and installed using the CMake build system. If you have
 already installed the dependencies listed above, compilation should be as simple

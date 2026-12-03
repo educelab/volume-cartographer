@@ -99,7 +99,9 @@ jobs:
 
       - name: Build volume-cartographer
         run: |
-          cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS
+          # opencv@4 is keg-only, so CMake needs to be told where it is
+          cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"
           cmake --build build/
 
       - name: Run tests
