@@ -84,6 +84,31 @@ NLOHMANN_JSON_SERIALIZE_ENUM(ExpoDiffBaseMethod, {
 // clang-format on
 }  // namespace volcart::texturing
 
+namespace
+{
+// Save a texturing algorithm's adaptive neighborhood settings
+void SaveAdaptiveSettings(smgl::Metadata& meta, const TexturingAlgorithm& t)
+{
+    meta["adaptive"] = t.adaptiveNeighborhood();
+    meta["clearanceMargin"] = t.clearanceMargin();
+    meta["minRadius"] = t.minimumRadius();
+}
+
+// Graphs saved before these settings existed keep the defaults
+void LoadAdaptiveSettings(const smgl::Metadata& meta, TexturingAlgorithm& t)
+{
+    if (meta.contains("adaptive")) {
+        t.setAdaptiveNeighborhood(meta["adaptive"].get<bool>());
+    }
+    if (meta.contains("clearanceMargin")) {
+        t.setClearanceMargin(meta["clearanceMargin"].get<double>());
+    }
+    if (meta.contains("minRadius")) {
+        t.setMinimumRadius(meta["minRadius"].get<double>());
+    }
+}
+}  // namespace
+
 ABFNode::ABFNode()
     : Node{true}
     , input{&abf_, &ABF::setMesh}
@@ -410,7 +435,7 @@ void CalculateNeighborhoodRadiusNode::deserialize_(
     meta["radius"].get_to(r);
     radius_[0] = r[0];
     radius_[1] = r[1];
-    radius_[1] = r[2];
+    radius_[2] = r[2];
 }
 
 NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
@@ -501,6 +526,7 @@ auto CompositeTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
 {
     smgl::Metadata meta;
     meta["filter"] = filter_;
+    SaveAdaptiveSettings(meta, textureGen_);
     if (useCache and not texture_.empty()) {
         WriteImage(cacheDir / "composite.tif", texture_);
         meta["texture"] = "composite.tif";
@@ -513,6 +539,7 @@ void CompositeTextureNode::deserialize_(
 {
     filter_ = meta["filter"].get<Filter>();
     textureGen_.setFilter(filter_);
+    LoadAdaptiveSettings(meta, textureGen_);
     if (meta.contains("texture")) {
         auto imgFile = meta["texture"].get<std::string>();
         texture_ = ReadImage(cacheDir / imgFile);
@@ -610,6 +637,7 @@ auto IntegralTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
         {"diffBaseVal", textureGen_.exponentialDiffBaseValue()},
         {"diffSuppressBelowBase",
          textureGen_.exponentialDiffSuppressBelowBase()}};
+    SaveAdaptiveSettings(meta, textureGen_);
     if (useCache and not texture_.empty()) {
         WriteImage(cacheDir / "integral.tif", texture_);
         meta["texture"] = "integral.tif";
@@ -631,6 +659,7 @@ void IntegralTextureNode::deserialize_(
     textureGen_.setExponentialDiffBaseValue(meta["diffBaseVal"].get<double>());
     textureGen_.setExponentialDiffSuppressBelowBase(
         meta["diffSuppressBelowBase"].get<bool>());
+    LoadAdaptiveSettings(meta, textureGen_);
     if (meta.contains("texture")) {
         auto imgFile = meta["texture"].get<std::string>();
         texture_ = ReadImage(cacheDir / imgFile);
@@ -794,6 +823,7 @@ auto LayerTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
     -> smgl::Metadata
 {
     smgl::Metadata meta;
+    SaveAdaptiveSettings(meta, textureGen_);
     if (useCache and not texture_.empty()) {
         WriteImageSequence(cacheDir / "layers_{}.tif", texture_);
         meta["texture"] = "layers_{}.tif";
@@ -804,6 +834,7 @@ auto LayerTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
 void LayerTextureNode::deserialize_(
     const smgl::Metadata& meta, const fs::path& cacheDir)
 {
+    LoadAdaptiveSettings(meta, textureGen_);
     // TODO: Load textures
     if (meta.contains("texture")) {
         auto imgFile = meta["texture"].get<std::string>();

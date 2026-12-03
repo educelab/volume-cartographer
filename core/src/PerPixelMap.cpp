@@ -161,10 +161,16 @@ auto PerPixelMap::ReadPPM(const fs::path& path) -> PerPixelMap
             "Failed to read cell map: {}", CellMapPath(path).string());
     }
 
-    // Clearance map is optional
+    // Clearance map is optional. One left behind by another PPM is ignored.
     auto clearancePath = ClearancePath(path);
     if (fs::exists(clearancePath)) {
-        ppm.setClearanceMap(tiffio::ReadTIFF(clearancePath));
+        try {
+            ppm.setClearanceMap(tiffio::ReadTIFF(clearancePath));
+        } catch (const std::exception& e) {
+            Logger()->warn(
+                "Ignoring clearance map: {}: {}", clearancePath.string(),
+                e.what());
+        }
     }
 
     return ppm;

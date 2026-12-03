@@ -49,11 +49,12 @@ auto GetTouchingSurfaceOpts() -> po::options_description
         ("adaptive-neighborhood", "Limit each pixel's neighborhood to the "
             "midpoint between its surface and the next surface along the "
             "normal. Keeps touching layers from blending. Applies to the "
-            "Composite, Integral, and Layers methods.")
+            "Composite and Integral methods.")
         ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
             "Surface to measure clearance against, in the same space as the "
-            "PPM. Replaces the PPM's clearance map. Include the PPM's own "
-            "mesh to find adjacent wraps. May be given multiple times.")
+            "PPM. Replaces the PPM's clearance map. To find adjacent wraps, "
+            "include the exact mesh the PPM was generated from (e.g. the "
+            "--intermediate-mesh of vc_render). May be given multiple times.")
         ("clearance-max-distance", po::value<double>()->default_value(50),
             "Farthest distance at which to look for the next surface.")
         ("clearance-margin", po::value<double>()->default_value(0.5),

@@ -237,7 +237,7 @@ auto GetFilteringOpts() -> po::options_description
                 " -1 = Negative\n"
                 "  0 = Omni\n"
                 "  1 = Positive")
-("shading", po::value<int>()->default_value(1),
+        ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"
                 "  1 = Smooth");
@@ -1144,11 +1144,28 @@ auto main(int argc, char* argv[]) -> int
         textureIsSeq = true;
     }
 
+    else {
+        Logger()->error(
+            "Unrecognized texturing method: {}", parsed["method"].as<int>());
+        return EXIT_FAILURE;
+    }
+
     // Set/get generic parameters
     texturing->getInputPort("ppm") = *results["ppm"];
     const auto usesClearance =
         method == Method::Composite or method == Method::Integral or
         method == Method::Layers or method == Method::Unmixed;
+    if (adaptive and (not usesClearance or method == Method::Unmixed)) {
+        Logger()->warn(
+            "--adaptive-neighborhood has no effect with this texturing "
+            "method.");
+    } else if (
+        parsed.count("clearance-mesh") > 0 and not adaptive and
+        method != Method::Unmixed and parsed.count("output-ppm") == 0) {
+        Logger()->warn(
+            "--clearance-mesh has no effect without --adaptive-neighborhood, "
+            "the Unmixed method, or --output-ppm.");
+    }
     if (usesClearance and results.count("clearance") > 0) {
         texturing->getInputPort("clearance") = *results["clearance"];
     }

@@ -47,6 +47,9 @@ public:
      */
     void setAdaptiveNeighborhood(bool b);
 
+    /** @brief Whether adaptive neighborhoods are enabled */
+    [[nodiscard]] auto adaptiveNeighborhood() const -> bool;
+
     /**
      * @brief Set the surface clearance map
      *
@@ -65,12 +68,18 @@ public:
      */
     void setClearanceMargin(double m);
 
+    /** @brief Get the gap left before the midpoint to the next surface */
+    [[nodiscard]] auto clearanceMargin() const -> double;
+
     /**
      * @brief Set the smallest distance a neighborhood is limited to
      *
      * Applies in each normal direction. Default: 1.0
      */
     void setMinimumRadius(double r);
+
+    /** @brief Get the smallest distance a neighborhood is limited to */
+    [[nodiscard]] auto minimumRadius() const -> double;
 
     /** @brief Compute the Texture */
     virtual auto compute() -> Texture = 0;

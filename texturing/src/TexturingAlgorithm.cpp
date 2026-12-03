@@ -19,6 +19,11 @@ void TexturingAlgorithm::setVolume(Volume::Pointer vol)
 
 void TexturingAlgorithm::setAdaptiveNeighborhood(bool b) { adaptive_ = b; }
 
+auto TexturingAlgorithm::adaptiveNeighborhood() const -> bool
+{
+    return adaptive_;
+}
+
 void TexturingAlgorithm::load_clearance_(bool required)
 {
     clearance_ = clearanceInput_;
@@ -48,7 +53,14 @@ void TexturingAlgorithm::setClearanceMap(cv::Mat m)
 
 void TexturingAlgorithm::setClearanceMargin(double m) { clearanceMargin_ = m; }
 
+auto TexturingAlgorithm::clearanceMargin() const -> double
+{
+    return clearanceMargin_;
+}
+
 void TexturingAlgorithm::setMinimumRadius(double r) { minRadius_ = r; }
+
+auto TexturingAlgorithm::minimumRadius() const -> double { return minRadius_; }
 
 auto TexturingAlgorithm::sample_range_(
     std::size_t y, std::size_t x, const std::vector<double>& offsets) const

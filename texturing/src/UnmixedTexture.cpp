@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
 #include <Eigen/Dense>
 
@@ -85,23 +87,31 @@ auto UnmixedTexture::estimate_sigma_(const std::vector<double>& offsets) const
             "manually.");
     }
 
-    // Mean profile over an even subset
+    // Even subset, sorted by Z-value to keep the volume's slice cache warm
     const auto step =
         std::max<std::size_t>(isolated.size() / MAX_SIGMA_SAMPLES, 1);
-    std::vector<double> mean(offsets.size(), 0);
-    std::size_t count{0};
+    std::vector<std::pair<std::size_t, std::size_t>> subset;
     for (std::size_t i = 0; i < isolated.size(); i += step) {
-        const auto [y, x] = isolated[i];
+        subset.push_back(isolated[i]);
+    }
+    std::sort(
+        subset.begin(), subset.end(), [&](const auto& lhs, const auto& rhs) {
+            return (*ppm_)(lhs.first, lhs.second)[2] <
+                   (*ppm_)(rhs.first, rhs.second)[2];
+        });
+
+    // Mean profile
+    std::vector<double> mean(offsets.size(), 0);
+    for (const auto& [y, x] : subset) {
         const auto& m = ppm_->getMapping(y, x);
         const auto n = gen_->compute(
             vol_, {m[0], m[1], m[2]}, {cv::Vec3d{m[3], m[4], m[5]}});
         for (const auto [it, v] : enumerate(n)) {
             mean[it] += v;
         }
-        count++;
     }
     for (auto& v : mean) {
-        v /= static_cast<double>(count);
+        v /= static_cast<double>(subset.size());
     }
 
     // Search the widths the sampling can resolve

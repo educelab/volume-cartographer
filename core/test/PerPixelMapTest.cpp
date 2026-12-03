@@ -111,4 +111,9 @@ TEST(PerPixelMap, ClearanceMapIsOptionalAndValidated)
     std::string path{"vc_core_PerPixelMap_NoClearance.ppm"};
     PerPixelMap::WritePPM(path, ppm);
     EXPECT_TRUE(PerPixelMap::ReadPPM(path).clearanceMap().empty());
+
+    // A stored map which doesn't fit the PPM is ignored
+    PerPixelMap::WriteClearanceMap(
+        path, cv::Mat(5, 5, CV_32FC2, cv::Scalar::all(1)));
+    EXPECT_TRUE(PerPixelMap::ReadPPM(path).clearanceMap().empty());
 }

@@ -20,6 +20,8 @@ namespace volcart::texturing
  * positive normal directions and records the distance to the first surface
  * hit. The surfaces tested are the provided meshes, which normally include the
  * mesh the PPM was generated from (to find adjacent wraps of the same surface).
+ * This must be that exact mesh: a surface which deviates from the PPM by more
+ * than the start offset is itself measured as the next surface.
  *
  * The result is a 2-channel, 32-bit float image the size of the PPM:
  * `{negative clearance, positive clearance}`. A value is infinity where
@@ -56,7 +58,8 @@ public:
     /**
      * @brief Set the distance from the surface at which rays start
      *
-     * Keeps a ray from hitting the face it starts on. Default: 0.25
+     * Keeps a ray from hitting the surface it starts on. The default covers
+     * the vertex rounding of a mesh loaded from a text file. Default: 0.1
      */
     void setStartOffset(double d);
 
@@ -92,7 +95,7 @@ private:
     /** Max search distance */
     double maxDist_{50.0};
     /** Ray start offset */
-    double startOffset_{0.25};
+    double startOffset_{0.1};
     /** Thread count */
     std::size_t threads_{0};
     /** Clearance map to merge with */

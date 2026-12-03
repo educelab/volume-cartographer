@@ -167,8 +167,8 @@ auto main(int argc, char* argv[]) -> int
         }
     } else {
         radius = vpkg->materialThickness() / 2 / volume->voxelSize();
+        radius[1] = radius[2] = std::abs(std::sqrt(radius[0]));
     }
-    radius[1] = radius[2] = std::abs(std::sqrt(radius[0]));
 
     auto interval = parsed["interval"].as<double>();
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
@@ -216,8 +216,17 @@ auto main(int argc, char* argv[]) -> int
         if (parsed.count("save-clearance") > 0) {
             PerPixelMap::WriteClearanceMap(inputPPMPath, ppm->clearanceMap());
         }
+    } else if (parsed.count("save-clearance") > 0) {
+        Logger()->warn(
+            "--save-clearance has no effect without --clearance-mesh");
     }
     const auto adaptive = parsed.count("adaptive-neighborhood") > 0;
+    if (adaptive and method != Method::Composite and
+        method != Method::Integral) {
+        Logger()->warn(
+            "--adaptive-neighborhood has no effect with this texturing "
+            "method.");
+    }
     const auto clearanceMargin = parsed["clearance-margin"].as<double>();
     const auto clearanceMinRadius = parsed["clearance-min-radius"].as<double>();
 
@@ -363,6 +372,12 @@ auto main(int argc, char* argv[]) -> int
         thickness->setVolumetricMask(mask);
         thickness->setNormalizeOutput(normalize);
         textureGen = thickness;
+    }
+
+    else {
+        Logger()->error(
+            "Unrecognized texturing method: {}", parsed["method"].as<int>());
+        return EXIT_FAILURE;
     }
 
     if (parsed["progress"].as<bool>()) {
