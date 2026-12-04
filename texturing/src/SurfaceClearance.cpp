@@ -1,11 +1,14 @@
 #include "vc/texturing/SurfaceClearance.hpp"
 
 #include <algorithm>
-#include <atomic>
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
-#include <thread>
 #include <utility>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #include <bvh/bvh.hpp>
 #include <bvh/primitive_intersectors.hpp>
@@ -30,8 +33,28 @@ using Traverser = bvh::SingleRayTraverser<Bvh>;
 
 namespace
 {
-// Pixels claimed by a worker thread at a time
-constexpr std::size_t BLOCK_SIZE{4096};
+// Pixels claimed by a thread at a time
+constexpr int BLOCK_SIZE{4096};
+
+// Threads used when the count is not set
+auto MaxThreads() -> int
+{
+#ifdef _OPENMP
+    return omp_get_max_threads();
+#else
+    return 1;
+#endif
+}
+
+// Index of the calling thread
+auto ThreadNum() -> int
+{
+#ifdef _OPENMP
+    return omp_get_thread_num();
+#else
+    return 0;
+#endif
+}
 }  // namespace
 
 void SurfaceClearance::setPerPixelMap(PerPixelMap::Pointer ppm)
@@ -110,53 +133,39 @@ auto SurfaceClearance::compute() -> cv::Mat
     const auto width = static_cast<int>(ppm_->width());
     result_ = cv::Mat(height, width, CV_32FC2, cv::Scalar::all(0));
 
-    // Cast a ray in each normal direction. Workers claim blocks of pixels.
+    // Cast a ray in each normal direction
     const auto mappings = ppm_->getMappingCoords();
-    std::atomic<std::size_t> next{0};
-    const auto worker = [&](bool reportProgress) {
+    const auto count = static_cast<std::int64_t>(mappings.size());
+    const auto threadCount =
+        threads_ > 0 ? static_cast<int>(threads_) : ::MaxThreads();
+    progressStarted();
+#pragma omp parallel num_threads(threadCount)
+    {
         Intersector intersector(bvh, triangles.data());
         Traverser traverser(bvh);
-        while (true) {
-            const auto begin = next.fetch_add(BLOCK_SIZE);
-            if (begin >= mappings.size()) {
-                break;
-            }
-            const auto end = std::min(begin + BLOCK_SIZE, mappings.size());
-            for (auto idx = begin; idx < end; idx++) {
-                const auto [y, x] = mappings[idx];
-                const auto& m = ppm_->getMapping(y, x);
-                const Vector3 pos(m[0], m[1], m[2]);
-                const auto normal = bvh::normalize(Vector3(m[3], m[4], m[5]));
+#pragma omp for schedule(dynamic, BLOCK_SIZE)
+        for (std::int64_t idx = 0; idx < count; idx++) {
+            const auto [y, x] = mappings[idx];
+            const auto& m = ppm_->getMapping(y, x);
+            const Vector3 pos(m[0], m[1], m[2]);
+            const auto normal = bvh::normalize(Vector3(m[3], m[4], m[5]));
 
-                cv::Vec2f clearance{INF, INF};
-                for (const auto i : {0, 1}) {
-                    const auto dir = (i == 0) ? -normal : normal;
-                    Ray ray(pos, dir, startOffset_, maxDist_);
-                    if (auto hit = traverser.traverse(ray, intersector)) {
-                        clearance[i] = static_cast<float>(hit->intersection.t);
-                    }
+            cv::Vec2f clearance{INF, INF};
+            for (const auto i : {0, 1}) {
+                const auto dir = (i == 0) ? -normal : normal;
+                Ray ray(pos, dir, startOffset_, maxDist_);
+                if (auto hit = traverser.traverse(ray, intersector)) {
+                    clearance[i] = static_cast<float>(hit->intersection.t);
                 }
-                result_.at<cv::Vec2f>(
-                    static_cast<int>(y), static_cast<int>(x)) = clearance;
             }
-            // Progress is only reported from the calling thread
-            if (reportProgress) {
-                progressUpdated(std::min(end, mappings.size()) - 1);
+            result_.at<cv::Vec2f>(static_cast<int>(y), static_cast<int>(x)) =
+                clearance;
+
+            // Progress is only reported from the first thread
+            if (idx % BLOCK_SIZE == 0 and ::ThreadNum() == 0) {
+                progressUpdated(static_cast<std::size_t>(idx));
             }
         }
-    };
-
-    progressStarted();
-    auto threadCount =
-        threads_ > 0 ? threads_ : std::thread::hardware_concurrency();
-    threadCount = std::max<std::size_t>(threadCount, 1);
-    std::vector<std::thread> threads;
-    for (std::size_t t = 1; t < threadCount; t++) {
-        threads.emplace_back(worker, false);
-    }
-    worker(true);
-    for (auto& t : threads) {
-        t.join();
     }
     progressComplete();
 

@@ -73,7 +73,7 @@ auto LayerTexture::compute() -> Texture
         // Unmixing needs each pixel's whole profile: fit the neighbors first
         cv::Mat neighbors;
         if (layers) {
-            neighbors = cv::Mat(height, width, CV_32FC2, cv::Scalar::all(0));
+            neighbors = cv::Mat(height, width, CV_64FC2, cv::Scalar::all(0));
             for (const auto [y, x] : mappings) {
                 const auto yy = static_cast<int>(y);
                 const auto xx = static_cast<int>(x);
@@ -85,7 +85,7 @@ auto LayerTexture::compute() -> Texture
                 const auto n = gen_->compute(
                     vol_, {m[0], m[1], m[2]}, {cv::Vec3d{m[3], m[4], m[5]}});
                 const auto f = layers->fit(detail::SliceMeans(n, 1), c);
-                neighbors.at<cv::Vec2f>(yy, xx) = cv::Vec2d{f[1], f[2]};
+                neighbors.at<cv::Vec2d>(yy, xx) = cv::Vec2d{f[1], f[2]};
             }
         }
         // Iterate over the output offsets
@@ -114,7 +114,7 @@ auto LayerTexture::compute() -> Texture
                 if (layers) {
                     v = detail::LayerModel::Subtract(
                         v, layers->neighbors(
-                               neighbors.at<cv::Vec2f>(yy, xx),
+                               neighbors.at<cv::Vec2d>(yy, xx),
                                clearance.at<cv::Vec2f>(yy, xx), it));
                 }
                 result.at<std::uint16_t>(yy, xx) = v;

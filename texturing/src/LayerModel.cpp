@@ -129,8 +129,8 @@ LayerModel::LayerModel(
         own_.push_back(Gaussian(t, sigma_));
         ownNorm_ += own_.back() * own_.back();
     }
-    reach_ = std::max(-offsets_.front(), offsets_.back()) +
-             REACH_SIGMAS * sigma_;
+    reach_ =
+        std::max(-offsets_.front(), offsets_.back()) + REACH_SIGMAS * sigma_;
 }
 
 auto LayerModel::hasNeighbors(const cv::Vec2f& clearance) const -> bool
@@ -188,8 +188,8 @@ auto LayerModel::neighbors(
     double value{0};
     for (const auto i : {0, 1}) {
         if (std::abs(positions[i]) <= reach_ and intensities[i] > 0) {
-            value += intensities[i] *
-                     Gaussian(offsets_[idx] - positions[i], sigma_);
+            value +=
+                intensities[i] * Gaussian(offsets_[idx] - positions[i], sigma_);
         }
     }
     return value;

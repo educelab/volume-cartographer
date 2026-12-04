@@ -902,11 +902,22 @@ auto main(int argc, char* argv[]) -> int
     results["ppm"] = &ppmGen->ppm;
 
     // Measure the clearance to the next surface along each pixel's normal
+    const auto method = static_cast<Method>(parsed["method"].as<int>());
     const auto adaptive = parsed.count("adaptive-neighborhood") > 0;
     const auto unmix = parsed.count("unmix-neighborhood") > 0;
-    const auto unmixed =
-        static_cast<Method>(parsed["method"].as<int>()) == Method::Unmixed;
-    if (adaptive or unmix or unmixed or parsed.count("clearance-mesh") > 0) {
+    const auto unmixed = method == Method::Unmixed;
+    const auto hasClearanceMeshes = parsed.count("clearance-mesh") > 0;
+
+    // Skip the measurement when nothing will use or save the result
+    const auto limitsNeighborhood = method == Method::Composite or
+                                    method == Method::Integral or
+                                    method == Method::Layers;
+    const auto clearanceUsed =
+        unmixed or ((adaptive or unmix) and limitsNeighborhood);
+    const auto clearanceSaved =
+        parsed.count("output-ppm") > 0 and
+        (adaptive or unmix or unmixed or hasClearanceMeshes);
+    if (clearanceUsed or clearanceSaved) {
         Logger()->debug("Adding surface clearance nodes");
         const auto maxDist = parsed["clearance-max-distance"].as<double>();
 
@@ -915,7 +926,18 @@ auto main(int argc, char* argv[]) -> int
         meshes->item = *results["mesh"];
 
         // Other surfaces
-        if (parsed.count("clearance-mesh") > 0) {
+        if (hasClearanceMeshes) {
+            // These are used as given, unlike the input mesh
+            const auto meshMoved =
+                parsed.count("scale-mesh") > 0 or
+                (useTfm and tfmInputType != TransformInput::PerPixelMap);
+            if (meshMoved) {
+                Logger()->warn(
+                    "--clearance-mesh surfaces are not scaled or transformed "
+                    "with the input mesh. They must already be in the space "
+                    "of the scaled and transformed mesh.");
+            }
+
             std::vector<fs::path> paths;
             for (const auto& path :
                  parsed["clearance-mesh"].as<std::vector<std::string>>()) {
@@ -1006,7 +1028,6 @@ auto main(int argc, char* argv[]) -> int
     }
 
     // Neighborhood generator
-    const auto method = static_cast<Method>(parsed["method"].as<int>());
     Signal<std::size_t, std::size_t, cv::Mat>* imageGeneratedSignal{nullptr};
     if (method != Method::Intersection and method != Method::Thickness) {
         Logger()->debug("Adding neighborhood generator node");
@@ -1033,6 +1054,12 @@ auto main(int argc, char* argv[]) -> int
         if (parsed.count("radius") > 0) {
             cv::Vec3d radius;
             auto parsedRadius = parsed["radius"].as<std::vector<double>>();
+            if (std::any_of(
+                    parsedRadius.begin(), parsedRadius.end(),
+                    [](double r) { return r < 0; })) {
+                Logger()->error("--radius cannot be negative");
+                return EXIT_FAILURE;
+            }
             radius[0] = parsedRadius[0];
             radius[1] = radius[2] = std::sqrt(std::abs(radius[0]));
             if (parsedRadius.size() >= 2) {

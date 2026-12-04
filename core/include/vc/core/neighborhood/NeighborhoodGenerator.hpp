@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "vc/core/types/NDArray.hpp"
@@ -64,20 +65,37 @@ public:
     /**@}*/
 
     /**@{*/
-    /** @brief Set the sampling search radius by axis */
+    /**
+     * @brief Set the sampling search radius by axis
+     *
+     * @throws std::invalid_argument if the radius is negative
+     */
     void setSamplingRadius(double r, std::size_t axis = 0)
     {
+        if (r < 0) {
+            throw std::invalid_argument("Sampling radius cannot be negative");
+        }
         radius_[axis] = r;
     }
 
-    /** @brief Set the sampling search radius for all axes */
+    /**
+     * @brief Set the sampling search radius for all axes
+     *
+     * @throws std::invalid_argument if a radius is negative
+     */
     void setSamplingRadius(double r0, double r1, double r2)
     {
-        radius_ = {r0, r1, r2};
+        setSamplingRadius(cv::Vec3d{r0, r1, r2});
     }
 
     /** @overload setSamplingRadius(double, double, double) */
-    void setSamplingRadius(const cv::Vec3d& radii) { radius_ = radii; }
+    void setSamplingRadius(const cv::Vec3d& radii)
+    {
+        if (radii[0] < 0 or radii[1] < 0 or radii[2] < 0) {
+            throw std::invalid_argument("Sampling radius cannot be negative");
+        }
+        radius_ = radii;
+    }
 
     /**
      * @brief Set the sampling interval: how frequently along the radius (in

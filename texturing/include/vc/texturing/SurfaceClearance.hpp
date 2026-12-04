@@ -66,7 +66,8 @@ public:
     /**
      * @brief Set the number of threads used to cast rays
      *
-     * 0 uses all available. Default: 1
+     * 0 uses all available. Has no effect when built without OpenMP.
+     * Default: 1
      */
     void setThreads(std::size_t n);
 

@@ -35,3 +35,13 @@ TEST(NeighborhoodOffsets, Cuboid)
     ExpectOffsets<CuboidGenerator>(Direction::Positive, 0, 4);
     ExpectOffsets<CuboidGenerator>(Direction::Negative, -4, 0);
 }
+
+TEST(NeighborhoodOffsets, RejectsNegativeRadius)
+{
+    volcart::LineGenerator gen;
+    EXPECT_THROW(gen.setSamplingRadius(-1), std::invalid_argument);
+    EXPECT_THROW(gen.setSamplingRadius(1, -1, 1), std::invalid_argument);
+    EXPECT_THROW(
+        gen.setSamplingRadius(cv::Vec3d{1, 1, -1}), std::invalid_argument);
+    EXPECT_NO_THROW(gen.setSamplingRadius(0));
+}

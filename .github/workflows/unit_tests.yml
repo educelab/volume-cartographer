@@ -85,9 +85,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          # Trust required for Homebrew to load this third-party tap non-interactively.
           # Runner images carry different Homebrew snapshots; use current formulae
           brew update
+          # Trust required for Homebrew to load this third-party tap non-interactively.
           brew tap educelab/code
           brew trust educelab/code
           brew bundle

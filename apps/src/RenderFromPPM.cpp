@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <sstream>
 
@@ -162,6 +163,12 @@ auto main(int argc, char* argv[]) -> int
     cv::Vec3d radius{0, 0, 0};
     if (parsed.count("radius") > 0) {
         auto parsedRadius = parsed["radius"].as<std::vector<double>>();
+        if (std::any_of(parsedRadius.begin(), parsedRadius.end(), [](double r) {
+                return r < 0;
+            })) {
+            Logger()->error("--radius cannot be negative");
+            return EXIT_FAILURE;
+        }
         radius[0] = parsedRadius[0];
         radius[1] = radius[2] = std::sqrt(std::abs(radius[0]));
         if (parsedRadius.size() >= 2) {
@@ -238,6 +245,22 @@ auto main(int argc, char* argv[]) -> int
     if (unmix and method != Method::Composite and method != Method::Integral) {
         Logger()->warn(
             "--unmix-neighborhood has no effect with this texturing method.");
+    }
+
+    // Report a missing clearance map before any texturing work is done
+    const auto limitsNeighborhood =
+        method == Method::Composite or method == Method::Integral;
+    if ((adaptive or unmix) and limitsNeighborhood and
+        ppm->clearanceMap().empty()) {
+        Logger()->error(
+            "--adaptive-neighborhood and --unmix-neighborhood require a "
+            "clearance map. Provide --clearance-mesh or a PPM saved with one.");
+        return EXIT_FAILURE;
+    }
+    if (method == Method::Unmixed and ppm->clearanceMap().empty()) {
+        Logger()->warn(
+            "PPM has no clearance map: every pixel is fit as a single layer. "
+            "Provide --clearance-mesh to separate touching layers.");
     }
     const auto clearanceMargin = parsed["clearance-margin"].as<double>();
     const auto clearanceMinRadius = parsed["clearance-min-radius"].as<double>();
@@ -411,7 +434,13 @@ auto main(int argc, char* argv[]) -> int
     }
 
     Logger()->debug("Starting texturing algorithm...");
-    auto texture = textureGen->compute();
+    vct::TexturingAlgorithm::Texture texture;
+    try {
+        texture = textureGen->compute();
+    } catch (const std::exception& e) {
+        Logger()->error("Texturing failed: {}", e.what());
+        return EXIT_FAILURE;
+    }
 
     // Write the output
     Logger()->info("Writing output image...");
