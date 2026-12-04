@@ -29,7 +29,7 @@ Shared by the cleanup and the ABF pre-check.
 
 - [ ] Task 2.1: Write failing tests for the cleanup: each fixture comes out manifold, single-component, consistently oriented, with no unreferenced vertices; the clean disk is unchanged; removed-face count is reported
 - [ ] Task 2.2: Implement `meshing::` cleanup class: drop degenerate faces, iterate removal of offending faces until stable, keep the largest component, re-orient by BFS over face adjacency, compact vertices
-- [ ] Task 2.3: Regression test on a reduced copy of the real ACVD output (`crop_o4_acvd.obj`): result flattens with ABF
+- [ ] Task 2.3: Regression test on a reduced copy of the real ACVD output (to be added as a fixture): result flattens with ABF
 
 ### Verification
 
@@ -46,7 +46,7 @@ Shared by the cleanup and the ABF pre-check.
 
 ### Verification
 
-- [ ] `vc_render --enable-mesh-resampling` on `fit_o4/s00.obj` (factor 50) completes in one pass
+- [ ] `vc_render --enable-mesh-resampling` on the crop mesh (factor 50) completes in one pass
 - [ ] `--intermediate-mesh` output is manifold
 
 ## Phase 4: Fail Cleanly in ABF
@@ -60,7 +60,7 @@ Shared by the cleanup and the ABF pre-check.
 
 ### Verification
 
-- [ ] `vc_flatten_mesh` on `crop_o4_acvd.obj` exits with a clear message, no abort
+- [ ] `vc_flatten_mesh` on the ACVD crop output exits with a clear message, no abort
 - [ ] The full-roll factor-50 case no longer segfaults
 
 ## Final Verification
@@ -68,7 +68,7 @@ Shared by the cleanup and the ABF pre-check.
 - [ ] All acceptance criteria met
 - [ ] Tests passing in Docker
 - [ ] `vc_render` option documented in `--help`
-- [ ] moma-seg's two-pass workaround can be dropped (`render_surface.sh`)
+- [ ] The external two-pass workaround can be dropped
 - [ ] Ready for review
 
 ---
