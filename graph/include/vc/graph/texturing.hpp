@@ -23,7 +23,9 @@
 #include "vc/texturing/LayerTexture.hpp"
 #include "vc/texturing/OrthographicProjectionFlattening.hpp"
 #include "vc/texturing/PPMGenerator.hpp"
+#include "vc/texturing/SurfaceClearance.hpp"
 #include "vc/texturing/ThicknessTexture.hpp"
+#include "vc/texturing/UnmixedTexture.hpp"
 
 namespace volcart
 {
@@ -249,6 +251,61 @@ private:
 };
 
 /**
+ * @copybrief texturing::SurfaceClearance
+ * @see texturing::SurfaceClearance
+ * @ingroup Graph
+ */
+class SurfaceClearanceNode : public smgl::Node
+{
+private:
+    /** Algorithm class type */
+    using Algo = texturing::SurfaceClearance;
+    /** Algorithm */
+    Algo clearanceGen_;
+    /** Max search distance */
+    double maxDistance_{50.0};
+    /** Test surfaces */
+    std::vector<ITKMesh::Pointer> meshes_;
+    /** Clearance map */
+    cv::Mat clearance_;
+
+public:
+    /** @brief Input PerPixelMap */
+    smgl::InputPort<PerPixelMap::Pointer> ppm;
+    /**
+     * @brief Surfaces to test against
+     *
+     * Include the mesh the PPM was generated from to find adjacent wraps of
+     * the same surface.
+     */
+    smgl::InputPort<std::vector<ITKMesh::Pointer>> meshes;
+    /** @copydoc texturing::SurfaceClearance::setMaxDistance() */
+    smgl::InputPort<double> maxDistance;
+    /**
+     * @copydoc texturing::SurfaceClearance::setExistingClearanceMap()
+     *
+     * Optional, e.g. the clearance map stored with a PPM.
+     */
+    smgl::InputPort<cv::Mat> existing;
+    /** @copydoc texturing::SurfaceClearance::setThreads() */
+    smgl::InputPort<std::size_t> threads;
+    /** @brief Surface clearance map */
+    smgl::OutputPort<cv::Mat> clearance;
+
+    /** Constructor */
+    SurfaceClearanceNode();
+
+private:
+    /** smgl custom serialization */
+    auto serialize_(bool useCache, const filesystem::path& cacheDir)
+        -> smgl::Metadata override;
+
+    /** smgl custom deserialization */
+    void deserialize_(
+        const smgl::Metadata& meta, const filesystem::path& cacheDir) override;
+};
+
+/**
  * @brief Auto-calculate a texturing neighborhood's 3D radius in voxels given
  * the expected layer thickness and the texturing Volume's voxel size.
  *
@@ -377,6 +434,20 @@ public:
     smgl::InputPort<Volume::Pointer> volume;
     /** @brief Neighborhood generator */
     smgl::InputPort<Generator> generator;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
+    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setAdaptiveNeighborhood() */
+    smgl::InputPort<bool> adaptive;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMargin() */
+    smgl::InputPort<double> clearanceMargin;
+    /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
+    smgl::InputPort<double> minRadius;
+    /** @copydoc texturing::TexturingAlgorithm::setUnmixNeighborhood() */
+    smgl::InputPort<bool> unmix;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
     /** @brief Composite filter type */
     smgl::InputPort<Filter> filter;
     /** @brief Generated texture image */
@@ -471,6 +542,20 @@ public:
     smgl::InputPort<Volume::Pointer> volume;
     /** @brief Neighborhood generator */
     smgl::InputPort<Generator> generator;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
+    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setAdaptiveNeighborhood() */
+    smgl::InputPort<bool> adaptive;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMargin() */
+    smgl::InputPort<double> clearanceMargin;
+    /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
+    smgl::InputPort<double> minRadius;
+    /** @copydoc texturing::TexturingAlgorithm::setUnmixNeighborhood() */
+    smgl::InputPort<bool> unmix;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
     /** @copybrief texturing::IntegralTexture::setClampValuesToMax() */
     smgl::InputPort<bool> clampValuesToMax;
     /** @copybrief texturing::IntegralTexture::setClampMax() */
@@ -546,6 +631,61 @@ private:
 };
 
 /**
+ * @copybrief texturing::UnmixedTexture
+ * @see texturing::UnmixedTexture
+ * @ingroup Graph
+ */
+class UnmixedTextureNode : public smgl::Node
+{
+private:
+    /** Algorithm class type */
+    using TAlgo = texturing::UnmixedTexture;
+    /** Generator class type */
+    using Generator = NeighborhoodGenerator::Pointer;
+    /** Texturing algorithm */
+    TAlgo textureGen_;
+    /** Layer width */
+    double layerSigma_{0};
+    /** Even-split penalty */
+    double splitPenalty_{1.0};
+    /** Output image */
+    cv::Mat texture_;
+
+public:
+    /** @brief Input PerPixelMap */
+    smgl::InputPort<PerPixelMap::Pointer> ppm;
+    /** @brief Input Volume */
+    smgl::InputPort<Volume::Pointer> volume;
+    /**
+     * @brief Neighborhood generator
+     *
+     * @throws std::runtime_error If the provided generator is not a
+     * LineGenerator.
+     */
+    smgl::InputPort<Generator> generator;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
+    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
+    /** @brief Generated texture image */
+    smgl::OutputPort<cv::Mat> texture;
+
+    /** Constructor */
+    UnmixedTextureNode();
+
+private:
+    /** smgl custom serialization */
+    auto serialize_(bool useCache, const filesystem::path& cacheDir)
+        -> smgl::Metadata override;
+
+    /** smgl custom deserialization */
+    void deserialize_(
+        const smgl::Metadata& meta, const filesystem::path& cacheDir) override;
+};
+
+/**
  * @copybrief texturing::LayerTexture
  * @see texturing::LayerTexture
  * @ingroup Graph
@@ -578,6 +718,20 @@ public:
      * LineGenerator.
      */
     smgl::InputPort<Generator> generator;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMap() */
+    smgl::InputPort<cv::Mat> clearance;
+    /** @copydoc texturing::TexturingAlgorithm::setAdaptiveNeighborhood() */
+    smgl::InputPort<bool> adaptive;
+    /** @copydoc texturing::TexturingAlgorithm::setClearanceMargin() */
+    smgl::InputPort<double> clearanceMargin;
+    /** @copydoc texturing::TexturingAlgorithm::setMinimumRadius() */
+    smgl::InputPort<double> minRadius;
+    /** @copydoc texturing::TexturingAlgorithm::setUnmixNeighborhood() */
+    smgl::InputPort<bool> unmix;
+    /** @copydoc texturing::TexturingAlgorithm::setLayerSigma() */
+    smgl::InputPort<double> layerSigma;
+    /** @copydoc texturing::TexturingAlgorithm::setSplitPenalty() */
+    smgl::InputPort<double> splitPenalty;
 
     /**
      * @brief Enable or disable eager rendering mode

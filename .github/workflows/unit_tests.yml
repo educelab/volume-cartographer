@@ -83,14 +83,10 @@ jobs:
         run: |
           sudo rm -rf /Library/Developer/CommandLineTools/SDKs/MacOSX${{ matrix.os.exclude_sdk }}*.sdk
 
-      # Homebrew's fmt 12.2.0 broke compilation against spdlog (a Brewfile
-      # dependency). Pin fmt to the last compatible release until spdlog
-      # supports fmt 12.2.0. Tracking issue: educelab/volume-cartographer#147
-      - name: Pin fmt to 12.1.0 (workaround for spdlog/fmt 12.2.0 incompatibility)
-        run: ./scripts/brew-pin-fmt.sh
-
       - name: Install dependencies
         run: |
+          # Runner images carry different Homebrew snapshots; use current formulae
+          brew update
           # Trust required for Homebrew to load this third-party tap non-interactively.
           brew tap educelab/code
           brew trust educelab/code
@@ -99,7 +95,9 @@ jobs:
 
       - name: Build volume-cartographer
         run: |
-          cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS
+          # opencv@4 is keg-only, so CMake needs to be told where it is
+          cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS \
+            -DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"
           cmake --build build/
 
       - name: Run tests

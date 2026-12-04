@@ -132,9 +132,11 @@ provide a `Brewfile` to simplify this process. This includes smgl and libcore,
 which are published on our `educelab/code` tap.
 ```shell
 cd volume-cartographer/
-./scripts/brew-pin-fmt.sh  # workaround for spdlog/fmt 12.2.0 incompatibility, see #147
 brew bundle
 ```
+
+Homebrew does not link `opencv@4` into its prefix, so add
+`-DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"` when configuring with CMake.
 
 #### Compilation
 This project is built and installed using the CMake build system. If you have

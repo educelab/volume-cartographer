@@ -3,6 +3,7 @@
 /** @file */
 
 #include <cstddef>
+#include <vector>
 
 #include <opencv2/core.hpp>
 #include <smgl/Node.hpp>
@@ -273,6 +274,46 @@ public:
 
     /** Constructor */
     LoadMeshNode();
+
+private:
+    /** smgl custom serialization */
+    auto serialize_(bool useCache, const filesystem::path& cacheDir)
+        -> smgl::Metadata override;
+
+    /** smgl custom deserialization */
+    void deserialize_(
+        const smgl::Metadata& meta,
+        const filesystem::path& /*cacheDir*/) override;
+};
+
+/**
+ * @brief Load a list of meshes
+ *
+ * Only the meshes are loaded. UV maps and texture images are ignored.
+ *
+ * @see ReadMesh()
+ * @ingroup Graph
+ */
+class LoadMeshesNode : public smgl::Node
+{
+private:
+    /** File paths */
+    std::vector<filesystem::path> paths_;
+    /** Include the loaded files in the graph cache */
+    bool cacheArgs_{false};
+    /** Loaded meshes */
+    std::vector<ITKMesh::Pointer> meshes_;
+
+public:
+    /** @brief Input paths */
+    smgl::InputPort<std::vector<filesystem::path>> paths;
+    /** @brief Include the loaded files in the graph cache */
+    smgl::InputPort<bool> cacheArgs;
+    /** @brief Loaded meshes, in the order of the paths */
+    smgl::OutputPort<std::vector<ITKMesh::Pointer>> meshes;
+
+    /** Constructor */
+    LoadMeshesNode();
 
 private:
     /** smgl custom serialization */
@@ -691,6 +732,8 @@ private:
     filesystem::path path_{};
     /** PPM */
     PerPixelMap::Pointer ppm_{};
+    /** Clearance map */
+    cv::Mat clearance_;
     /** Include the saved file in the graph cache */
     bool cacheArgs_{false};
 
@@ -699,6 +742,13 @@ public:
     smgl::InputPort<filesystem::path> path;
     /** @brief Output PerPixelMap */
     smgl::InputPort<PerPixelMap::Pointer> ppm;
+    /**
+     * @brief Surface clearance map to save alongside the PPM
+     *
+     * Optional. Written in place of the PerPixelMap's own clearance map and
+     * must be in the same space as the PerPixelMap.
+     */
+    smgl::InputPort<cv::Mat> clearance;
     /** @brief Include the saved file in the graph cache */
     smgl::InputPort<bool> cacheArgs;
 
@@ -985,6 +1035,100 @@ private:
     /** Base type */
     using BaseT = ApplyTransformNode<PerPixelMap::Pointer>;
 
+    /** smgl custom serialization */
+    auto serialize_(bool useCache, const filesystem::path& cacheDir)
+        -> smgl::Metadata override;
+
+    /** smgl custom deserialization */
+    void deserialize_(
+        const smgl::Metadata& meta, const filesystem::path& cacheDir) override;
+};
+
+/**
+ * @brief Collect an item and a list of items into a single list
+ *
+ * The item is placed first, followed by the list. Both inputs are optional.
+ * The result is not cached.
+ *
+ * @ingroup Graph
+ */
+template <class T>
+class CollectNode : public smgl::Node
+{
+protected:
+    /** Input item */
+    T item_{};
+    /** Input list */
+    std::vector<T> list_;
+    /** Output list */
+    std::vector<T> output_;
+
+public:
+    /** @brief Single item, placed first in the output */
+    smgl::InputPort<T> item{&item_};
+    /** @brief List of items appended after the single item */
+    smgl::InputPort<std::vector<T>> list{&list_};
+    /** @brief Collected items */
+    smgl::OutputPort<std::vector<T>> output{&output_};
+
+    /** Constructor */
+    CollectNode()
+    {
+        registerInputPort("item", item);
+        registerInputPort("list", list);
+        registerOutputPort("output", output);
+
+        compute = [&]() {
+            output_.clear();
+            if (item_) {
+                output_.push_back(item_);
+            }
+            output_.insert(output_.end(), list_.begin(), list_.end());
+        };
+    }
+};
+
+/**
+ * @brief Collect meshes into a list
+ *
+ * @ingroup Graph
+ */
+class CollectMeshesNode : public CollectNode<ITKMesh::Pointer>
+{
+};
+
+/**
+ * @copybrief TransformClearanceMap()
+ *
+ * @see TransformClearanceMap()
+ * @ingroup Graph
+ */
+class TransformClearanceNode : public smgl::Node
+{
+private:
+    /** PPM the clearance map was measured from */
+    PerPixelMap::Pointer ppm_;
+    /** Input clearance map */
+    cv::Mat input_;
+    /** Input transform */
+    Transform3D::Pointer tfm_;
+    /** Output clearance map */
+    cv::Mat output_;
+
+public:
+    /** @brief PerPixelMap the clearance map was measured from */
+    smgl::InputPort<PerPixelMap::Pointer> ppm;
+    /** @brief Input clearance map */
+    smgl::InputPort<cv::Mat> input;
+    /** @brief Transform */
+    smgl::InputPort<Transform3D::Pointer> transform;
+    /** @brief Clearance map in the transformed space */
+    smgl::OutputPort<cv::Mat> output;
+
+    /** Constructor */
+    TransformClearanceNode();
+
+private:
     /** smgl custom serialization */
     auto serialize_(bool useCache, const filesystem::path& cacheDir)
         -> smgl::Metadata override;

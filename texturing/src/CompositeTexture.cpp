@@ -3,9 +3,17 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <iterator>
+#include <numeric>
+#include <optional>
+#include <vector>
 
+#include "Clearance.hpp"
+#include "LayerModel.hpp"
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Iteration.hpp"
+#include "vc/core/util/Logging.hpp"
 
 using namespace volcart;
 using namespace volcart::texturing;
@@ -17,29 +25,31 @@ namespace
 {
 constexpr double MEDIAN_MEAN_PERCENT_RANGE{0.70};
 
-auto FilterMin(Neighborhood n) -> std::uint16_t
+using Samples = std::vector<std::uint16_t>;
+
+auto FilterMin(const Samples& n) -> std::uint16_t
 {
     return *std::min_element(n.begin(), n.end());
 }
 
-auto FilterMax(Neighborhood n) -> std::uint16_t
+auto FilterMax(const Samples& n) -> std::uint16_t
 {
     return *std::max_element(n.begin(), n.end());
 }
 
-auto FilterMedian(Neighborhood n) -> std::uint16_t
+auto FilterMedian(Samples n) -> std::uint16_t
 {
     std::nth_element(n.begin(), n.begin() + n.size() / 2, n.end());
-    return n(n.size() / 2);
+    return n[n.size() / 2];
 }
 
-auto FilterMean(Neighborhood n) -> std::uint16_t
+auto FilterMean(const Samples& n) -> std::uint16_t
 {
     auto sum = std::accumulate(std::begin(n), std::end(n), double{0});
     return static_cast<std::uint16_t>(std::round(sum / n.size()));
 }
 
-auto FilterMedianMean(Neighborhood n, double range) -> std::uint16_t
+auto FilterMedianMean(Samples n, double range) -> std::uint16_t
 {
     // If the range is 1.0, it's just a normal mean operation
     if (AlmostEqual<double>(range, 1.0)) {
@@ -66,7 +76,7 @@ auto FilterMedianMean(Neighborhood n, double range) -> std::uint16_t
     return static_cast<std::uint16_t>(std::round(sum / count));
 }
 
-auto ApplyFilter(const Neighborhood& n, Filter filter) -> std::uint16_t
+auto ApplyFilter(const Samples& n, Filter filter) -> std::uint16_t
 {
     switch (filter) {
         case Filter::Minimum:
@@ -104,6 +114,11 @@ auto CompositeTexture::compute() -> Texture
 
     // Setup
     result_.clear();
+    cv::Mat clearance;
+    if (adaptive_ or unmix_) {
+        clearance = detail::ResolveClearanceMap(clearance_, *ppm_, true);
+    }
+    const auto limits = adaptive_ ? clearance : cv::Mat{};
     auto height = static_cast<int>(ppm_->height());
     auto width = static_cast<int>(ppm_->width());
 
@@ -120,6 +135,23 @@ auto CompositeTexture::compute() -> Texture
             return (*ppm_)(lhs.y, lhs.x)[2] < (*ppm_)(rhs.y, rhs.x)[2];
         });
 
+    // Samples per index of the neighborhood's primary axis
+    const auto offsets = gen_->offsets();
+    const auto extents = gen_->extents();
+    const auto stride = std::accumulate(
+        std::next(extents.begin()), extents.end(), std::size_t{1},
+        std::multiplies<>());
+
+    // Layer model for unmixing
+    std::optional<detail::LayerModel> layers;
+    if (unmix_) {
+        usedLayerSigma_ = layerSigma_ > 0 ? layerSigma_
+                                          : detail::EstimateLayerSigma(
+                                                *ppm_, vol_, gen_, clearance);
+        Logger()->debug("[CompositeTexture] Layer sigma: {}", usedLayerSigma_);
+        layers.emplace(offsets, usedLayerSigma_, splitPenalty_);
+    }
+
     // Iterate through the mappings
     progressStarted();
     for (const auto [idx, coord] : enumerate(mappings)) {
@@ -131,12 +163,22 @@ auto CompositeTexture::compute() -> Texture
         const cv::Vec3d pos{m[0], m[1], m[2]};
         const cv::Vec3d normal{m[3], m[4], m[5]};
         auto neighborhood = gen_->compute(vol_, pos, {normal});
-        Neighborhood::Flatten(neighborhood, 1);
 
-        // Assign the intensity value at the UV position
+        // Remove the neighboring layers
         const auto v = static_cast<int>(y);
         const auto u = static_cast<int>(x);
-        image.at<std::uint16_t>(v, u) = ::ApplyFilter(neighborhood, filter_);
+        if (layers) {
+            layers->unmix(neighborhood, stride, clearance.at<cv::Vec2f>(v, u));
+        }
+
+        // Keep the samples which belong to this surface
+        const auto [first, last] = detail::SampleRange(
+            limits, y, x, offsets, clearanceMargin_, minRadius_);
+        const auto begin = neighborhood.begin();
+        const Samples samples(begin + first * stride, begin + last * stride);
+
+        // Assign the intensity value at the UV position
+        image.at<std::uint16_t>(v, u) = ::ApplyFilter(samples, filter_);
     }
     progressComplete();
 

@@ -15,6 +15,10 @@ set(srcs
     src/AlignmentMarkerGenerator.cpp
     src/ThicknessTexture.cpp
     src/FlatteningError.cpp
+    src/SurfaceClearance.cpp
+    src/Clearance.cpp
+    src/LayerModel.cpp
+    src/UnmixedTexture.cpp
 )
 set(public_deps
     VC::core
@@ -77,6 +81,9 @@ set(test_srcs
     test/ABFTest.cpp
     test/FlatteningErrorTest.cpp
     test/PPMGeneratorTest.cpp
+    test/SurfaceClearanceTest.cpp
+    test/AdaptiveNeighborhoodTest.cpp
+    test/UnmixedTextureTest.cpp
 )
 
 # Add a test executable for each src

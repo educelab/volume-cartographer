@@ -20,6 +20,7 @@ Navigation hub for project context.
 | [Volume Cache Parallel Read-Path](./tracks/vol-cache-parallel_20260320/index.md) | Feature | Pending |
 | [Zarr Volume Backend](./tracks/vol-zarr-backend_20260320/index.md) | Feature | Pending |
 | [Parallel PPM Generation & Texturing](./tracks/texturing-parallel_20260320/index.md) | Feature | Pending |
+| [Manifold-Safe ACVD Resampling](./tracks/acvd-manifold_20261202/index.md) | Bug | Pending |
 
 ## Getting Started
 

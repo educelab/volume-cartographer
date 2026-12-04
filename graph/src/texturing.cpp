@@ -8,6 +8,7 @@
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
+#include "vc/core/io/TIFFIO.hpp"
 #include "vc/core/io/UVMapIO.hpp"
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
@@ -82,6 +83,43 @@ NLOHMANN_JSON_SERIALIZE_ENUM(ExpoDiffBaseMethod, {
 })
 // clang-format on
 }  // namespace volcart::texturing
+
+namespace
+{
+// Save a texturing algorithm's adaptive neighborhood and unmixing settings
+void SaveAdaptiveSettings(smgl::Metadata& meta, const TexturingAlgorithm& t)
+{
+    meta["adaptive"] = t.adaptiveNeighborhood();
+    meta["clearanceMargin"] = t.clearanceMargin();
+    meta["minRadius"] = t.minimumRadius();
+    meta["unmix"] = t.unmixNeighborhood();
+    meta["layerSigma"] = t.layerSigma();
+    meta["splitPenalty"] = t.splitPenalty();
+}
+
+// Graphs saved before these settings existed keep the defaults
+void LoadAdaptiveSettings(const smgl::Metadata& meta, TexturingAlgorithm& t)
+{
+    if (meta.contains("adaptive")) {
+        t.setAdaptiveNeighborhood(meta["adaptive"].get<bool>());
+    }
+    if (meta.contains("clearanceMargin")) {
+        t.setClearanceMargin(meta["clearanceMargin"].get<double>());
+    }
+    if (meta.contains("minRadius")) {
+        t.setMinimumRadius(meta["minRadius"].get<double>());
+    }
+    if (meta.contains("unmix")) {
+        t.setUnmixNeighborhood(meta["unmix"].get<bool>());
+    }
+    if (meta.contains("layerSigma")) {
+        t.setLayerSigma(meta["layerSigma"].get<double>());
+    }
+    if (meta.contains("splitPenalty")) {
+        t.setSplitPenalty(meta["splitPenalty"].get<double>());
+    }
+}
+}  // namespace
 
 ABFNode::ABFNode()
     : Node{true}
@@ -333,6 +371,56 @@ void PPMGeneratorNode::deserialize_(
     }
 }
 
+SurfaceClearanceNode::SurfaceClearanceNode()
+    : Node{true}
+    , ppm{&clearanceGen_, &Algo::setPerPixelMap}
+    , meshes{&meshes_}
+    , maxDistance{[&](const auto& d) {
+        maxDistance_ = d;
+        clearanceGen_.setMaxDistance(d);
+    }}
+    , existing{&clearanceGen_, &Algo::setExistingClearanceMap}
+    , threads{&clearanceGen_, &Algo::setThreads}
+    , clearance{&clearance_}
+{
+    registerInputPort("ppm", ppm);
+    registerInputPort("meshes", meshes);
+    registerInputPort("maxDistance", maxDistance);
+    registerInputPort("existing", existing);
+    registerInputPort("threads", threads);
+    registerOutputPort("clearance", clearance);
+    compute = [&]() {
+        Logger()->debug("[graph.texturing] measuring surface clearance");
+        clearanceGen_.clearMeshes();
+        for (const auto& m : meshes_) {
+            clearanceGen_.addMesh(m);
+        }
+        clearance_ = clearanceGen_.compute();
+    };
+}
+
+auto SurfaceClearanceNode::serialize_(bool useCache, const fs::path& cacheDir)
+    -> smgl::Metadata
+{
+    smgl::Metadata meta{{"maxDistance", maxDistance_}};
+    if (useCache and not clearance_.empty()) {
+        tiffio::WriteTIFF(cacheDir / "clearance.tif", clearance_);
+        meta["clearance"] = "clearance.tif";
+    }
+    return meta;
+}
+
+void SurfaceClearanceNode::deserialize_(
+    const smgl::Metadata& meta, const fs::path& cacheDir)
+{
+    maxDistance_ = meta["maxDistance"].get<double>();
+    clearanceGen_.setMaxDistance(maxDistance_);
+    if (meta.contains("clearance")) {
+        auto file = meta["clearance"].get<std::string>();
+        clearance_ = tiffio::ReadTIFF(cacheDir / file);
+    }
+}
+
 CalculateNeighborhoodRadiusNode::CalculateNeighborhoodRadiusNode()
     : thickness{&thickness_}, voxelSize{&voxelSize_}, radius{&radius_}
 {
@@ -361,7 +449,7 @@ void CalculateNeighborhoodRadiusNode::deserialize_(
     meta["radius"].get_to(r);
     radius_[0] = r[0];
     radius_[1] = r[1];
-    radius_[1] = r[2];
+    radius_[2] = r[2];
 }
 
 NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
@@ -422,6 +510,13 @@ CompositeTextureNode::CompositeTextureNode()
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , generator{&textureGen_, &TAlgo::setGenerator}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
+    , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
+    , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
+    , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
+    , unmix{&textureGen_, &TAlgo::setUnmixNeighborhood}
+    , layerSigma{&textureGen_, &TAlgo::setLayerSigma}
+    , splitPenalty{&textureGen_, &TAlgo::setSplitPenalty}
     , filter{[&](const auto& f) {
         filter_ = f;
         textureGen_.setFilter(filter_);
@@ -431,6 +526,13 @@ CompositeTextureNode::CompositeTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
+    registerInputPort("adaptive", adaptive);
+    registerInputPort("clearanceMargin", clearanceMargin);
+    registerInputPort("minRadius", minRadius);
+    registerInputPort("unmix", unmix);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
     registerInputPort("filter", filter);
     registerOutputPort("texture", texture);
     compute = [&]() {
@@ -444,6 +546,7 @@ auto CompositeTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
 {
     smgl::Metadata meta;
     meta["filter"] = filter_;
+    SaveAdaptiveSettings(meta, textureGen_);
     if (useCache and not texture_.empty()) {
         WriteImage(cacheDir / "composite.tif", texture_);
         meta["texture"] = "composite.tif";
@@ -456,6 +559,7 @@ void CompositeTextureNode::deserialize_(
 {
     filter_ = meta["filter"].get<Filter>();
     textureGen_.setFilter(filter_);
+    LoadAdaptiveSettings(meta, textureGen_);
     if (meta.contains("texture")) {
         auto imgFile = meta["texture"].get<std::string>();
         texture_ = ReadImage(cacheDir / imgFile);
@@ -502,6 +606,13 @@ IntegralTextureNode::IntegralTextureNode()
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
     , volume{&textureGen_, &TAlgo::setVolume}
     , generator{&textureGen_, &TAlgo::setGenerator}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
+    , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
+    , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
+    , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
+    , unmix{&textureGen_, &TAlgo::setUnmixNeighborhood}
+    , layerSigma{&textureGen_, &TAlgo::setLayerSigma}
+    , splitPenalty{&textureGen_, &TAlgo::setSplitPenalty}
     , clampValuesToMax{&textureGen_, &TAlgo::setClampValuesToMax}
     , clampMax{&textureGen_, &TAlgo::setClampMax}
     , weightMethod{&textureGen_, &TAlgo::setWeightMethod}
@@ -515,6 +626,13 @@ IntegralTextureNode::IntegralTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
+    registerInputPort("adaptive", adaptive);
+    registerInputPort("clearanceMargin", clearanceMargin);
+    registerInputPort("minRadius", minRadius);
+    registerInputPort("unmix", unmix);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
     registerInputPort("clampValuesToMax", clampValuesToMax);
     registerInputPort("clampMax", clampMax);
     registerInputPort("weightMethod", weightMethod);
@@ -545,6 +663,7 @@ auto IntegralTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
         {"diffBaseVal", textureGen_.exponentialDiffBaseValue()},
         {"diffSuppressBelowBase",
          textureGen_.exponentialDiffSuppressBelowBase()}};
+    SaveAdaptiveSettings(meta, textureGen_);
     if (useCache and not texture_.empty()) {
         WriteImage(cacheDir / "integral.tif", texture_);
         meta["texture"] = "integral.tif";
@@ -566,6 +685,7 @@ void IntegralTextureNode::deserialize_(
     textureGen_.setExponentialDiffBaseValue(meta["diffBaseVal"].get<double>());
     textureGen_.setExponentialDiffSuppressBelowBase(
         meta["diffSuppressBelowBase"].get<bool>());
+    LoadAdaptiveSettings(meta, textureGen_);
     if (meta.contains("texture")) {
         auto imgFile = meta["texture"].get<std::string>();
         texture_ = ReadImage(cacheDir / imgFile);
@@ -622,6 +742,69 @@ void ThicknessTextureNode::deserialize_(
     }
 }
 
+UnmixedTextureNode::UnmixedTextureNode()
+    : Node{true}
+    , ppm{&textureGen_, &TAlgo::setPerPixelMap}
+    , volume{&textureGen_, &TAlgo::setVolume}
+    , generator{[&](const auto& ptr) {
+        auto derived = std::dynamic_pointer_cast<LineGenerator>(ptr);
+        if (not derived) {
+            throw std::runtime_error("Generator is not a LineGenerator");
+        }
+        textureGen_.setGenerator(derived);
+    }}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
+    , layerSigma{[&](const auto& s) {
+        layerSigma_ = s;
+        textureGen_.setLayerSigma(s);
+    }}
+    , splitPenalty{[&](const auto& p) {
+        splitPenalty_ = p;
+        textureGen_.setSplitPenalty(p);
+    }}
+    , texture{&texture_}
+{
+    registerInputPort("ppm", ppm);
+    registerInputPort("volume", volume);
+    registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
+    registerOutputPort("texture", texture);
+    compute = [&]() {
+        Logger()->debug("[graph.texturing] generating unmixed texture");
+        texture_ = textureGen_.compute().at(0);
+        Logger()->info(
+            "[graph.texturing] unmixed texture layer sigma: {}",
+            textureGen_.usedLayerSigma());
+    };
+}
+
+auto UnmixedTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
+    -> smgl::Metadata
+{
+    smgl::Metadata meta{
+        {"layerSigma", layerSigma_}, {"splitPenalty", splitPenalty_}};
+    if (useCache and not texture_.empty()) {
+        WriteImage(cacheDir / "unmixed.tif", texture_);
+        meta["texture"] = "unmixed.tif";
+    }
+    return meta;
+}
+
+void UnmixedTextureNode::deserialize_(
+    const smgl::Metadata& meta, const fs::path& cacheDir)
+{
+    layerSigma_ = meta["layerSigma"].get<double>();
+    splitPenalty_ = meta["splitPenalty"].get<double>();
+    textureGen_.setLayerSigma(layerSigma_);
+    textureGen_.setSplitPenalty(splitPenalty_);
+    if (meta.contains("texture")) {
+        auto imgFile = meta["texture"].get<std::string>();
+        texture_ = ReadImage(cacheDir / imgFile);
+    }
+}
+
 LayerTextureNode::LayerTextureNode()
     : Node{true}
     , ppm{&textureGen_, &TAlgo::setPerPixelMap}
@@ -632,6 +815,13 @@ LayerTextureNode::LayerTextureNode()
         }
         textureGen_.setGenerator(derived);
     }}
+    , clearance{&textureGen_, &TAlgo::setClearanceMap}
+    , adaptive{&textureGen_, &TAlgo::setAdaptiveNeighborhood}
+    , clearanceMargin{&textureGen_, &TAlgo::setClearanceMargin}
+    , minRadius{&textureGen_, &TAlgo::setMinimumRadius}
+    , unmix{&textureGen_, &TAlgo::setUnmixNeighborhood}
+    , layerSigma{&textureGen_, &TAlgo::setLayerSigma}
+    , splitPenalty{&textureGen_, &TAlgo::setSplitPenalty}
     , volume{&textureGen_, &TAlgo::setVolume}
     , eagerMode{&textureGen_, &TAlgo::setEagerMode}
     , texture{&texture_}
@@ -639,6 +829,13 @@ LayerTextureNode::LayerTextureNode()
     registerInputPort("ppm", ppm);
     registerInputPort("volume", volume);
     registerInputPort("generator", generator);
+    registerInputPort("clearance", clearance);
+    registerInputPort("adaptive", adaptive);
+    registerInputPort("clearanceMargin", clearanceMargin);
+    registerInputPort("minRadius", minRadius);
+    registerInputPort("unmix", unmix);
+    registerInputPort("layerSigma", layerSigma);
+    registerInputPort("splitPenalty", splitPenalty);
     registerInputPort("eagerMode", eagerMode);
     registerOutputPort("texture", texture);
 
@@ -658,6 +855,7 @@ auto LayerTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
     -> smgl::Metadata
 {
     smgl::Metadata meta;
+    SaveAdaptiveSettings(meta, textureGen_);
     if (useCache and not texture_.empty()) {
         WriteImageSequence(cacheDir / "layers_{}.tif", texture_);
         meta["texture"] = "layers_{}.tif";
@@ -668,6 +866,7 @@ auto LayerTextureNode::serialize_(bool useCache, const fs::path& cacheDir)
 void LayerTextureNode::deserialize_(
     const smgl::Metadata& meta, const fs::path& cacheDir)
 {
+    LoadAdaptiveSettings(meta, textureGen_);
     // TODO: Load textures
     if (meta.contains("texture")) {
         auto imgFile = meta["texture"].get<std::string>();

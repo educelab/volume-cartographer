@@ -94,3 +94,17 @@ auto CuboidGenerator::extents() const -> Neighborhood::Extent
 
     return extent;
 }
+
+auto CuboidGenerator::offsets() const -> std::vector<double>
+{
+    // Directional neighborhoods start at the center point
+    const auto start =
+        (direction_ == Direction::Positive) ? 0.0 : -std::abs(radius_[0]);
+    const auto count = extents()[0];
+    std::vector<double> offsets;
+    offsets.reserve(count);
+    for (std::size_t i = 0; i < count; i++) {
+        offsets.push_back(start + static_cast<double>(i) * interval_);
+    }
+    return offsets;
+}

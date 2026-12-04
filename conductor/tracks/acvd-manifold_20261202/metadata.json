@@ -1,0 +1,17 @@
+{
+  "id": "acvd-manifold_20261202",
+  "title": "Manifold-Safe ACVD Resampling",
+  "type": "bug",
+  "status": "pending",
+  "created": "2026-12-02T00:00:00Z",
+  "updated": "2026-12-02T00:00:00Z",
+  "phases": {
+    "total": 4,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 13,
+    "completed": 0
+  },
+  "github_issue": 151
+}

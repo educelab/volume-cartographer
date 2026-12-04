@@ -1,7 +1,9 @@
 #include "vc/core/types/Transforms.hpp"
 
+#include <cmath>
 #include <fstream>
 #include <iomanip>
+#include <stdexcept>
 
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Json.hpp"
@@ -566,18 +568,78 @@ auto vc::ApplyTransform(
     return out;
 }
 
+namespace
+{
+// Re-measure a pixel's clearances after a transform: transform the points
+// where the next surfaces were found and measure along the new normal
+void RemeasureClearance(
+    cv::Vec2f& c,
+    const cv::Vec6d& m,
+    const cv::Vec6d& out,
+    const Transform3D::Pointer& transform)
+{
+    const cv::Vec3d pos{m[0], m[1], m[2]};
+    const auto normal = cv::normalize(cv::Vec3d{m[3], m[4], m[5]});
+    const cv::Vec3d outPos{out[0], out[1], out[2]};
+    const auto outNormal = cv::normalize(cv::Vec3d{out[3], out[4], out[5]});
+    for (const auto i : {0, 1}) {
+        if (not std::isfinite(c[i])) {
+            continue;
+        }
+        const auto sign = (i == 0) ? -1.0 : 1.0;
+        const auto hit = transform->applyPoint(pos + sign * c[i] * normal);
+        c[i] = static_cast<float>(std::abs((hit - outPos).dot(outNormal)));
+    }
+}
+}  // namespace
+
 auto vc::ApplyTransform(
     const PerPixelMap& ppm,
     const Transform3D::Pointer& transform,
     const bool normalize) -> PerPixelMap
 {
     PerPixelMap output(ppm);
+    auto clearance = ppm.clearanceMap().clone();
 
     for (auto [y, x] : output.getMappingCoords()) {
-        const auto& m = output.getMapping(y, x);
-        output(y, x) = transform->applyPointAndNormal(m, normalize);
+        const cv::Vec6d m = output.getMapping(y, x);
+        const auto out = transform->applyPointAndNormal(m, normalize);
+        output(y, x) = out;
+
+        if (not clearance.empty()) {
+            auto& c = clearance.at<cv::Vec2f>(
+                static_cast<int>(y), static_cast<int>(x));
+            RemeasureClearance(c, m, out, transform);
+        }
+    }
+    output.setClearanceMap(clearance);
+
+    return output;
+}
+
+auto vc::TransformClearanceMap(
+    const cv::Mat& clearance,
+    const PerPixelMap& ppm,
+    const Transform3D::Pointer& transform) -> cv::Mat
+{
+    if (clearance.empty()) {
+        return {};
+    }
+    if (clearance.type() != CV_32FC2 or
+        clearance.rows != static_cast<int>(ppm.height()) or
+        clearance.cols != static_cast<int>(ppm.width())) {
+        throw std::invalid_argument(
+            "Clearance map does not match the PerPixelMap");
     }
 
+    auto output = clearance.clone();
+    for (auto [y, x] : ppm.getMappingCoords()) {
+        const auto& m = ppm.getMapping(y, x);
+        const auto out = transform->applyPointAndNormal(m, true);
+        auto& c =
+            output.at<cv::Vec2f>(static_cast<int>(y), static_cast<int>(x));
+        RemeasureClearance(c, m, out, transform);
+    }
     return output;
 }
 

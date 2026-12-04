@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
@@ -45,7 +46,14 @@ enum class FlatteningAlgorithm {
 using FlatteningSolver = texturing::AngleBasedFlattening::Solver;
 
 // Available texturing algorithms
-enum class Method { Composite = 0, Intersection, Integral, Thickness, Layers };
+enum class Method {
+    Composite = 0,
+    Intersection,
+    Integral,
+    Thickness,
+    Layers,
+    Unmixed
+};
 
 // What to transform to the target volume
 enum class TransformInput { Raw = 0, Resampled, PerPixelMap };
@@ -214,7 +222,8 @@ auto GetFilteringOpts() -> po::options_description
                  "  1 = Intersection\n"
                  "  2 = Integral\n"
                  "  3 = Thickness\n"
-                 "  4 = Layers")
+                 "  4 = Layers\n"
+                 "  5 = Unmixed (separates touching layers)")
         ("neighborhood-shape,n", po::value<int>()->default_value(0),
              "Neighborhood shape:\n"
                  "  0 = Linear\n"
@@ -233,6 +242,42 @@ auto GetFilteringOpts() -> po::options_description
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"
                 "  1 = Smooth");
+    // clang-format on
+
+    return opts;
+}
+
+auto GetAdaptiveNeighborhoodOpts() -> po::options_description
+{
+    // clang-format off
+    po::options_description opts("Adaptive Neighborhood Options");
+    opts.add_options()
+        ("adaptive-neighborhood", "Limit each pixel's neighborhood to the "
+            "midpoint between its surface and the next surface along the "
+            "normal. Keeps touching layers from blending. Applies to the "
+            "Composite, Integral, and Layers methods.")
+        ("unmix-neighborhood", "Fit each pixel's profile along the normal "
+            "as its own layer plus the next surface on each side, and "
+            "subtract the neighbors from the neighborhood before it is used. "
+            "Applies to the Composite, Integral, and Layers methods.")
+        ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
+            "Additional surface which neighborhoods must not sample, in the "
+            "same space as the mesh the PPM was generated from. May be given "
+            "multiple times.")
+        ("clearance-max-distance", po::value<double>()->default_value(50),
+            "Farthest distance at which to look for the next surface.")
+        ("clearance-margin", po::value<double>()->default_value(0.5),
+            "Adaptive neighborhood: gap left between the neighborhood and "
+            "the midpoint to the next surface.")
+        ("clearance-min-radius", po::value<double>()->default_value(1.0),
+            "Adaptive neighborhood: smallest distance a neighborhood is "
+            "limited to in each direction.")
+        ("layer-sigma", po::value<double>()->default_value(0),
+            "Unmixing: blur width of a single layer (Gaussian sigma "
+            "in voxels). Estimated from the data if not positive.")
+        ("split-penalty", po::value<double>()->default_value(1.0),
+            "Unmixing: how strongly unresolved layers are tied to an "
+            "even split of their combined intensity.");
     // clang-format on
 
     return opts;
@@ -311,6 +356,7 @@ auto main(int argc, char* argv[]) -> int
         .add(::GetMeshingOpts())
         .add(::GetUVOpts())
         .add(::GetFilteringOpts())
+        .add(::GetAdaptiveNeighborhoodOpts())
         .add(::GetCompositeOpts())
         .add(::GetIntegralOpts())
         .add(::GetThicknessOpts());
@@ -855,8 +901,75 @@ auto main(int argc, char* argv[]) -> int
     ppmGen->shading = static_cast<Shading>(parsed["shading"].as<int>());
     results["ppm"] = &ppmGen->ppm;
 
+    // Measure the clearance to the next surface along each pixel's normal
+    const auto method = static_cast<Method>(parsed["method"].as<int>());
+    const auto adaptive = parsed.count("adaptive-neighborhood") > 0;
+    const auto unmix = parsed.count("unmix-neighborhood") > 0;
+    const auto unmixed = method == Method::Unmixed;
+    const auto hasClearanceMeshes = parsed.count("clearance-mesh") > 0;
+
+    // Skip the measurement when nothing will use or save the result
+    const auto limitsNeighborhood = method == Method::Composite or
+                                    method == Method::Integral or
+                                    method == Method::Layers;
+    const auto clearanceUsed =
+        unmixed or ((adaptive or unmix) and limitsNeighborhood);
+    const auto clearanceSaved =
+        parsed.count("output-ppm") > 0 and
+        (adaptive or unmix or unmixed or hasClearanceMeshes);
+    if (clearanceUsed or clearanceSaved) {
+        Logger()->debug("Adding surface clearance nodes");
+        const auto maxDist = parsed["clearance-max-distance"].as<double>();
+
+        // The PPM's own mesh finds adjacent wraps of the same surface
+        auto meshes = graph->insertNode<CollectMeshesNode>();
+        meshes->item = *results["mesh"];
+
+        // Other surfaces
+        if (hasClearanceMeshes) {
+            // These are used as given, unlike the input mesh
+            const auto meshMoved =
+                parsed.count("scale-mesh") > 0 or
+                (useTfm and tfmInputType != TransformInput::PerPixelMap);
+            if (meshMoved) {
+                Logger()->warn(
+                    "--clearance-mesh surfaces are not scaled or transformed "
+                    "with the input mesh. They must already be in the space "
+                    "of the scaled and transformed mesh.");
+            }
+
+            std::vector<fs::path> paths;
+            for (const auto& path :
+                 parsed["clearance-mesh"].as<std::vector<std::string>>()) {
+                paths.emplace_back(path);
+            }
+            auto reader = graph->insertNode<LoadMeshesNode>();
+            reader->paths = paths;
+            reader->cacheArgs = true;
+            meshes->list = reader->meshes;
+        }
+
+        auto clearance = graph->insertNode<SurfaceClearanceNode>();
+        clearance->ppm = *results["ppm"];
+        clearance->meshes = meshes->output;
+        clearance->maxDistance = maxDist;
+        clearance->threads =
+            static_cast<std::size_t>(std::max(parsed["threads"].as<int>(), 0));
+        results["clearance"] = &clearance->clearance;
+    }
+
     //// Transform resampled input ////
     if (useTfm and tfmInputType == TransformInput::PerPixelMap) {
+        // Clearance is re-measured from the PPM as it was before the transform
+        if (results.count("clearance") > 0) {
+            Logger()->debug("Adding transform clearance node");
+            auto tfmClearance = graph->insertNode<TransformClearanceNode>();
+            tfmClearance->ppm = *results["ppm"];
+            tfmClearance->input = *results["clearance"];
+            tfmClearance->transform = *results["transform"];
+            results["clearance"] = &tfmClearance->output;
+        }
+
         Logger()->debug("Adding transform PPM node");
         auto tfmNode = graph->insertNode<TransformPPMNode>();
         tfmNode->input = *results["ppm"];
@@ -870,6 +983,9 @@ auto main(int argc, char* argv[]) -> int
         auto writer = graph->insertNode<WritePPMNode>();
         writer->path = parsed["output-ppm"].as<std::string>();
         writer->ppm = *results["ppm"];
+        if (results.count("clearance") > 0) {
+            writer->clearance = *results["clearance"];
+        }
     }
 
     // Plot the UV error maps
@@ -912,7 +1028,6 @@ auto main(int argc, char* argv[]) -> int
     }
 
     // Neighborhood generator
-    const auto method = static_cast<Method>(parsed["method"].as<int>());
     Signal<std::size_t, std::size_t, cv::Mat>* imageGeneratedSignal{nullptr};
     if (method != Method::Intersection and method != Method::Thickness) {
         Logger()->debug("Adding neighborhood generator node");
@@ -921,8 +1036,10 @@ auto main(int argc, char* argv[]) -> int
         // Get shape
         using Shape = NeighborhoodGeneratorNode::Shape;
         auto shape = static_cast<Shape>(parsed["neighborhood-shape"].as<int>());
-        if (method == Method::Layers and shape != Shape::Line) {
-            Logger()->warn("Forcing linear neighborhood for layer texturing.");
+        const auto lineOnly =
+            method == Method::Layers or method == Method::Unmixed;
+        if (lineOnly and shape != Shape::Line) {
+            Logger()->warn("Forcing linear neighborhood for texturing method.");
             neighborGen->shape = Shape::Line;
         } else {
             neighborGen->shape = shape;
@@ -937,6 +1054,12 @@ auto main(int argc, char* argv[]) -> int
         if (parsed.count("radius") > 0) {
             cv::Vec3d radius;
             auto parsedRadius = parsed["radius"].as<std::vector<double>>();
+            if (std::any_of(
+                    parsedRadius.begin(), parsedRadius.end(),
+                    [](double r) { return r < 0; })) {
+                Logger()->error("--radius cannot be negative");
+                return EXIT_FAILURE;
+            }
             radius[0] = parsedRadius[0];
             radius[1] = radius[2] = std::sqrt(std::abs(radius[0]));
             if (parsedRadius.size() >= 2) {
@@ -972,6 +1095,12 @@ auto main(int argc, char* argv[]) -> int
         auto filter = static_cast<Filter>(parsed["filter"].as<int>());
         auto t = graph->insertNode<CompositeTextureNode>();
         t->generator = *results["generator"];
+        t->adaptive = adaptive;
+        t->clearanceMargin = parsed["clearance-margin"].as<double>();
+        t->minRadius = parsed["clearance-min-radius"].as<double>();
+        t->unmix = unmix;
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
         t->filter = filter;
         texturing = t;
     }
@@ -993,6 +1122,12 @@ auto main(int argc, char* argv[]) -> int
 
         auto t = graph->insertNode<IntegralTextureNode>();
         t->generator = *results["generator"];
+        t->adaptive = adaptive;
+        t->clearanceMargin = parsed["clearance-margin"].as<double>();
+        t->minRadius = parsed["clearance-min-radius"].as<double>();
+        t->unmix = unmix;
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
         t->weightMethod = wType;
         t->linearWeightDirection = wDir;
         t->exponentialDiffExponent = wExponent;
@@ -1026,10 +1161,25 @@ auto main(int argc, char* argv[]) -> int
         texturing = t;
     }
 
+    else if (method == Method::Unmixed) {
+        Logger()->debug("Adding unmixed texture node");
+        auto t = graph->insertNode<UnmixedTextureNode>();
+        t->generator = *results["generator"];
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
+        texturing = t;
+    }
+
     else if (method == Method::Layers) {
         Logger()->debug("Adding layer texture node");
         auto t = graph->insertNode<LayerTextureNode>();
         t->generator = *results["generator"];
+        t->adaptive = adaptive;
+        t->clearanceMargin = parsed["clearance-margin"].as<double>();
+        t->minRadius = parsed["clearance-min-radius"].as<double>();
+        t->unmix = unmix;
+        t->layerSigma = parsed["layer-sigma"].as<double>();
+        t->splitPenalty = parsed["split-penalty"].as<double>();
         t->eagerMode = eagerMode;
         if (eagerMode) {
             imageGeneratedSignal = t->imageComplete();
@@ -1038,8 +1188,35 @@ auto main(int argc, char* argv[]) -> int
         textureIsSeq = true;
     }
 
+    else {
+        Logger()->error(
+            "Unrecognized texturing method: {}", parsed["method"].as<int>());
+        return EXIT_FAILURE;
+    }
+
     // Set/get generic parameters
     texturing->getInputPort("ppm") = *results["ppm"];
+    const auto usesClearance =
+        method == Method::Composite or method == Method::Integral or
+        method == Method::Layers or method == Method::Unmixed;
+    if (adaptive and (not usesClearance or method == Method::Unmixed)) {
+        Logger()->warn(
+            "--adaptive-neighborhood has no effect with this texturing "
+            "method.");
+    } else if (
+        parsed.count("clearance-mesh") > 0 and not adaptive and not unmix and
+        method != Method::Unmixed and parsed.count("output-ppm") == 0) {
+        Logger()->warn(
+            "--clearance-mesh has no effect without --adaptive-neighborhood, "
+            "--unmix-neighborhood, the Unmixed method, or --output-ppm.");
+    }
+    if (unmix and (not usesClearance or method == Method::Unmixed)) {
+        Logger()->warn(
+            "--unmix-neighborhood has no effect with this texturing method.");
+    }
+    if (usesClearance and results.count("clearance") > 0) {
+        texturing->getInputPort("clearance") = *results["clearance"];
+    }
     texturing->getInputPort("volume") = *results["volume"];
     results["texture"] = &texturing->getOutputPort("texture");
 

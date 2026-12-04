@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+#include <limits>
+
+#include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/testing/TestingUtils.hpp"
@@ -648,4 +652,46 @@ TEST(Transforms, CompositeReset)
 
     tfm->reset();
     EXPECT_EQ(tfm->size(), 0);
+}
+///////////////////////////////////////////
+/////////////// PerPixelMap ///////////////
+///////////////////////////////////////////
+
+TEST(Transforms, PerPixelMapClearanceIsRemeasured)
+{
+    // One pixel on the z = 0 plane: next surfaces 2 below and 3 above
+    const auto inf = std::numeric_limits<float>::infinity();
+    PerPixelMap ppm(1, 2);
+    ppm(0, 0) = {1, 1, 0, 0, 0, 1};
+    ppm(0, 1) = {2, 1, 0, 0, 0, 1};
+    cv::Mat clearance(1, 2, CV_32FC2);
+    clearance.at<cv::Vec2f>(0, 0) = {2.F, 3.F};
+    clearance.at<cv::Vec2f>(0, 1) = {inf, 3.F};
+    ppm.setClearanceMap(clearance);
+
+    // Stretch along the normal only
+    auto tfm = AffineTransform::New();
+    tfm->scale(1, 1, 4);
+    tfm->translate(10, 0, 0);
+    const auto result = ApplyTransform(ppm, tfm);
+
+    const auto out = result.clearanceMap();
+    EXPECT_FLOAT_EQ(out.at<cv::Vec2f>(0, 0)[0], 8.F);
+    EXPECT_FLOAT_EQ(out.at<cv::Vec2f>(0, 0)[1], 12.F);
+    EXPECT_TRUE(std::isinf(out.at<cv::Vec2f>(0, 1)[0]));
+    EXPECT_FLOAT_EQ(out.at<cv::Vec2f>(0, 1)[1], 12.F);
+
+    // The input is untouched
+    EXPECT_FLOAT_EQ(ppm.clearanceMap().at<cv::Vec2f>(0, 0)[1], 3.F);
+
+    // A separate clearance map gets the same result
+    const auto separate = TransformClearanceMap(clearance, ppm, tfm);
+    EXPECT_EQ(cv::norm(separate, out, cv::NORM_INF), 0);
+
+    // In-plane scaling leaves the distances alone
+    auto inPlane = AffineTransform::New();
+    inPlane->scale(5, 7, 1);
+    const auto same = ApplyTransform(ppm, inPlane).clearanceMap();
+    EXPECT_FLOAT_EQ(same.at<cv::Vec2f>(0, 0)[0], 2.F);
+    EXPECT_FLOAT_EQ(same.at<cv::Vec2f>(0, 0)[1], 3.F);
 }

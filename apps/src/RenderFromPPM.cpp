@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
 #include <iostream>
 #include <sstream>
 
@@ -12,6 +14,7 @@
 #include "vc/apps/render/RenderTexturing.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
@@ -24,7 +27,9 @@
 #include "vc/texturing/CompositeTexture.hpp"
 #include "vc/texturing/IntegralTexture.hpp"
 #include "vc/texturing/IntersectionTexture.hpp"
+#include "vc/texturing/SurfaceClearance.hpp"
 #include "vc/texturing/ThicknessTexture.hpp"
+#include "vc/texturing/UnmixedTexture.hpp"
 
 using namespace volcart;
 namespace fs = volcart::filesystem;
@@ -65,14 +70,22 @@ auto main(int argc, char* argv[]) -> int
             "Output image file path.")
         ("output-ppm", po::value<std::string>(), "Save a new PPM to the given "
             "path.")
+        ("save-clearance", "Save the clearance map computed from "
+            "--clearance-mesh alongside the input PPM, replacing any existing "
+            "one.")
         ("tiff-floating-point", "When outputting to the TIFF format, save a "
             "floating-point image.");
 
     po::options_description all("Usage");
-    all.add(GetGeneralOpts())
+    auto generalOpts = GetGeneralOpts();
+    generalOpts.add_options()
+        ("threads", po::value<int>()->default_value(0),
+            "Maximum number of threads. 0 uses all available.");
+    all.add(generalOpts)
             .add(ioOpts)
             .add(GetTransformOpts())
             .add(GetFilteringOpts())
+            .add(GetAdaptiveNeighborhoodOpts())
             .add(GetCompositeOpts())
             .add(GetIntegralOpts())
             .add(GetThicknessOpts());
@@ -150,6 +163,12 @@ auto main(int argc, char* argv[]) -> int
     cv::Vec3d radius{0, 0, 0};
     if (parsed.count("radius") > 0) {
         auto parsedRadius = parsed["radius"].as<std::vector<double>>();
+        if (std::any_of(parsedRadius.begin(), parsedRadius.end(), [](double r) {
+                return r < 0;
+            })) {
+            Logger()->error("--radius cannot be negative");
+            return EXIT_FAILURE;
+        }
         radius[0] = parsedRadius[0];
         radius[1] = radius[2] = std::sqrt(std::abs(radius[0]));
         if (parsedRadius.size() >= 2) {
@@ -160,8 +179,8 @@ auto main(int argc, char* argv[]) -> int
         }
     } else {
         radius = vpkg->materialThickness() / 2 / volume->voxelSize();
+        radius[1] = radius[2] = std::abs(std::sqrt(radius[0]));
     }
-    radius[1] = radius[2] = std::abs(std::sqrt(radius[0]));
 
     auto interval = parsed["interval"].as<double>();
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
@@ -194,6 +213,57 @@ auto main(int argc, char* argv[]) -> int
     // Read the ppm
     Logger()->info("Loading PPM...");
     auto ppm = PerPixelMap::New(std::move(PerPixelMap::ReadPPM(inputPPMPath)));
+
+    ///// Measure surface clearance /////
+    if (parsed.count("clearance-mesh") > 0) {
+        Logger()->info("Measuring surface clearance...");
+        vct::SurfaceClearance clearance;
+        clearance.setPerPixelMap(ppm);
+        clearance.setMaxDistance(parsed["clearance-max-distance"].as<double>());
+        clearance.setThreads(
+            static_cast<std::size_t>(std::max(parsed["threads"].as<int>(), 0)));
+        for (const auto& path :
+             parsed["clearance-mesh"].as<std::vector<std::string>>()) {
+            clearance.addMesh(ReadMesh(path).mesh);
+        }
+        ppm->setClearanceMap(clearance.compute());
+        if (parsed.count("save-clearance") > 0) {
+            PerPixelMap::WriteClearanceMap(inputPPMPath, ppm->clearanceMap());
+        }
+    } else if (parsed.count("save-clearance") > 0) {
+        Logger()->warn(
+            "--save-clearance has no effect without --clearance-mesh");
+    }
+    const auto adaptive = parsed.count("adaptive-neighborhood") > 0;
+    if (adaptive and method != Method::Composite and
+        method != Method::Integral) {
+        Logger()->warn(
+            "--adaptive-neighborhood has no effect with this texturing "
+            "method.");
+    }
+    const auto unmix = parsed.count("unmix-neighborhood") > 0;
+    if (unmix and method != Method::Composite and method != Method::Integral) {
+        Logger()->warn(
+            "--unmix-neighborhood has no effect with this texturing method.");
+    }
+
+    // Report a missing clearance map before any texturing work is done
+    const auto limitsNeighborhood =
+        method == Method::Composite or method == Method::Integral;
+    if ((adaptive or unmix) and limitsNeighborhood and
+        ppm->clearanceMap().empty()) {
+        Logger()->error(
+            "--adaptive-neighborhood and --unmix-neighborhood require a "
+            "clearance map. Provide --clearance-mesh or a PPM saved with one.");
+        return EXIT_FAILURE;
+    }
+    if (method == Method::Unmixed and ppm->clearanceMap().empty()) {
+        Logger()->warn(
+            "PPM has no clearance map: every pixel is fit as a single layer. "
+            "Provide --clearance-mesh to separate touching layers.");
+    }
+    const auto clearanceMargin = parsed["clearance-margin"].as<double>();
+    const auto clearanceMinRadius = parsed["clearance-min-radius"].as<double>();
 
     ///// Transform the PPM /////
     if (parsed.count("transform") > 0) {
@@ -279,6 +349,12 @@ auto main(int argc, char* argv[]) -> int
         composite->setVolume(volume);
         composite->setFilter(filter);
         composite->setGenerator(generator);
+        composite->setAdaptiveNeighborhood(adaptive);
+        composite->setClearanceMargin(clearanceMargin);
+        composite->setMinimumRadius(clearanceMinRadius);
+        composite->setUnmixNeighborhood(unmix);
+        composite->setLayerSigma(parsed["layer-sigma"].as<double>());
+        composite->setSplitPenalty(parsed["split-penalty"].as<double>());
         textureGen = composite;
     }
 
@@ -287,6 +363,12 @@ auto main(int argc, char* argv[]) -> int
         integral->setPerPixelMap(ppm);
         integral->setVolume(volume);
         integral->setGenerator(generator);
+        integral->setAdaptiveNeighborhood(adaptive);
+        integral->setClearanceMargin(clearanceMargin);
+        integral->setMinimumRadius(clearanceMinRadius);
+        integral->setUnmixNeighborhood(unmix);
+        integral->setLayerSigma(parsed["layer-sigma"].as<double>());
+        integral->setSplitPenalty(parsed["split-penalty"].as<double>());
         integral->setWeightMethod(weightType);
         integral->setLinearWeightDirection(weightDirection);
         integral->setExponentialDiffExponent(weightExponent);
@@ -297,6 +379,21 @@ auto main(int argc, char* argv[]) -> int
             integral->setClampMax(parsed["clamp-to-max"].as<std::uint16_t>());
         }
         textureGen = integral;
+    }
+
+    else if (method == Method::Unmixed) {
+        auto line = std::dynamic_pointer_cast<LineGenerator>(generator);
+        if (not line) {
+            Logger()->error("Unmixed texturing requires a linear neighborhood");
+            std::exit(EXIT_FAILURE);
+        }
+        auto unmixed = vct::UnmixedTexture::New();
+        unmixed->setPerPixelMap(ppm);
+        unmixed->setVolume(volume);
+        unmixed->setGenerator(line);
+        unmixed->setLayerSigma(parsed["layer-sigma"].as<double>());
+        unmixed->setSplitPenalty(parsed["split-penalty"].as<double>());
+        textureGen = unmixed;
     }
 
     else if (method == Method::Thickness) {
@@ -318,6 +415,12 @@ auto main(int argc, char* argv[]) -> int
         textureGen = thickness;
     }
 
+    else {
+        Logger()->error(
+            "Unrecognized texturing method: {}", parsed["method"].as<int>());
+        return EXIT_FAILURE;
+    }
+
     if (parsed["progress"].as<bool>()) {
         ProgressConfig cfg;
         if (parsed.count("progress-interval") > 0) {
@@ -331,7 +434,13 @@ auto main(int argc, char* argv[]) -> int
     }
 
     Logger()->debug("Starting texturing algorithm...");
-    auto texture = textureGen->compute();
+    vct::TexturingAlgorithm::Texture texture;
+    try {
+        texture = textureGen->compute();
+    } catch (const std::exception& e) {
+        Logger()->error("Texturing failed: {}", e.what());
+        return EXIT_FAILURE;
+    }
 
     // Write the output
     Logger()->info("Writing output image...");

@@ -14,6 +14,11 @@ namespace
 auto GetOffsets(double radius, double interval, Direction direction)
     -> std::vector<double>
 {
+    // Interval bounds
+    if (AlmostEqual(interval, 0.0)) {
+        throw std::domain_error("Sampling interval too small");
+    }
+
     // Make sure radius is positive
     radius = std::abs(radius);
 
@@ -62,11 +67,6 @@ auto LineGenerator::compute(
         auto msg = "Invalid number of axes (" + std::to_string(axes.size()) +
                    "). Need 1.";
         throw std::invalid_argument(msg);
-    }
-
-    // Interval bounds
-    if (AlmostEqual(interval_, 0.0)) {
-        throw std::domain_error("Sampling interval too small");
     }
 
     // Pregenerate the offsets

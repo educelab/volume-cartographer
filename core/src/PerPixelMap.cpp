@@ -1,5 +1,7 @@
 #include "vc/core/types/PerPixelMap.hpp"
 
+#include <stdexcept>
+
 #include <opencv2/imgcodecs.hpp>
 
 #include "vc/core/io/PointSetIO.hpp"
@@ -21,6 +23,11 @@ inline auto MaskPath(const fs::path& p) -> fs::path
 inline auto CellMapPath(const fs::path& p) -> fs::path
 {
     return p.parent_path() / (p.stem().string() + "_cellmap.tif");
+}
+
+inline auto ClearancePath(const fs::path& p) -> fs::path
+{
+    return p.parent_path() / (p.stem().string() + "_clearance.tif");
 }
 
 ///// Metadata /////
@@ -114,6 +121,20 @@ void PerPixelMap::WritePPM(const fs::path& path, const PerPixelMap& map)
     if (!map.cellMap_.empty()) {
         tiffio::WriteTIFF(CellMapPath(path), map.cellMap_);
     }
+
+    WriteClearanceMap(path, map.clearance_);
+}
+
+void PerPixelMap::WriteClearanceMap(
+    const fs::path& ppmPath, const cv::Mat& clearance)
+{
+    // Don't leave another PPM's clearance map next to this one
+    const auto path = ClearancePath(ppmPath);
+    if (clearance.empty()) {
+        fs::remove(path);
+    } else {
+        tiffio::WriteTIFF(path, clearance);
+    }
 }
 
 auto PerPixelMap::ReadPPM(const fs::path& path) -> PerPixelMap
@@ -138,6 +159,18 @@ auto PerPixelMap::ReadPPM(const fs::path& path) -> PerPixelMap
     if (ppm.cellMap_.empty()) {
         Logger()->warn(
             "Failed to read cell map: {}", CellMapPath(path).string());
+    }
+
+    // Clearance map is optional. One left behind by another PPM is ignored.
+    auto clearancePath = ClearancePath(path);
+    if (fs::exists(clearancePath)) {
+        try {
+            ppm.setClearanceMap(tiffio::ReadTIFF(clearancePath));
+        } catch (const std::exception& e) {
+            Logger()->warn(
+                "Ignoring clearance map: {}: {}", clearancePath.string(),
+                e.what());
+        }
     }
 
     return ppm;
@@ -188,6 +221,22 @@ auto PerPixelMap::mask() const -> cv::Mat { return mask_; }
 void PerPixelMap::setMask(const cv::Mat& m) { mask_ = m.clone(); }
 auto PerPixelMap::cellMap() const -> cv::Mat { return cellMap_; }
 void PerPixelMap::setCellMap(const cv::Mat& m) { cellMap_ = m.clone(); }
+auto PerPixelMap::clearanceMap() const -> cv::Mat { return clearance_; }
+void PerPixelMap::setClearanceMap(const cv::Mat& m)
+{
+    if (not m.empty()) {
+        if (m.type() != CV_32FC2) {
+            throw std::invalid_argument(
+                "Clearance map must be 32-bit float, 2 channel");
+        }
+        if (m.rows != static_cast<int>(height_) or
+            m.cols != static_cast<int>(width_)) {
+            throw std::invalid_argument(
+                "Clearance map size does not match PerPixelMap");
+        }
+    }
+    clearance_ = m.clone();
+}
 
 auto PerPixelMap::Crop(
     const PerPixelMap& map,
@@ -226,6 +275,11 @@ auto PerPixelMap::Crop(
     // Copy cell map
     if (not map.cellMap_.empty()) {
         map.cellMap_(roi).copyTo(out.cellMap_);
+    }
+
+    // Copy clearance map
+    if (not map.clearance_.empty()) {
+        map.clearance_(roi).copyTo(out.clearance_);
     }
 
     return out;
