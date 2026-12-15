@@ -37,8 +37,8 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 
 ### Verification
 
-- [ ] `vc_texturing_ABFOverlapTest` and `vc_texturing_ABFTest` pass
-- [ ] The warning appears for the helix and not for the plane
+- [x] `vc_texturing_ABFOverlapTest` and `vc_texturing_ABFTest` pass
+- [x] The warning appears for the helix and not for the plane
 
 ## Phase 3: Opt-In Repair and Settings
 

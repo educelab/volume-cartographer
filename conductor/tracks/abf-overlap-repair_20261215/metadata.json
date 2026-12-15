@@ -7,16 +7,20 @@
   "updated": "2026-12-15T12:00:00Z",
   "phases": {
     "total": 4,
-    "completed": 1
+    "completed": 2
   },
   "tasks": {
     "total": 17,
     "completed": 7
   },
   "github_issue": 155,
-  "current_phase": 2,
-  "current_task": "2.4",
+  "current_phase": 3,
+  "current_task": "3.1",
   "commits": [
-    "8557e126: chore(texturing): pin OpenABF to develop for overlap repair"
+    "8557e126: chore(texturing): pin OpenABF to develop for overlap repair",
+    "41504ab5: test(texturing): add helical strip overlap fixture (abf-overlap-repair_20261215)",
+    "f4d8fa81: test(texturing): add failing overlap report tests (abf-overlap-repair_20261215)",
+    "5495dddd: feat(texturing): add OverlapReport to AngleBasedFlattening (abf-overlap-repair_20261215)",
+    "9f513340: feat(texturing): check ABF layouts for overlap after LSCM (abf-overlap-repair_20261215)"
   ]
 }
