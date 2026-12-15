@@ -48,7 +48,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
   - with repair on, the helix's `overlapReport().second` has no overlap, for both ABF and LSCM-only
   - the output stays in the XZ plane with finite values, and its surface area matches the input
   - the plane fixture with repair on matches its saved points
-- [ ] Task 3.2: Write failing tests for the settings:
+- [x] Task 3.2: Write failing tests for the settings:
   - a default-constructed `OverlapRepairSettings` equals the defaults of a default-constructed OpenABF `OverlapRepair` / `BarrierRelaxation` (the test links OpenABF directly)
   - a non-positive margin, weight, search radius, barrier width, barrier stiffness or edge fade throws `std::invalid_argument` from the setter
 - [ ] Task 3.3: Write a failing test that repair failure doesn't throw: with `repairMaxIterations = 1` on the helix, `compute()` returns, the layout matches the run without repair, and `.second` still reports overlap

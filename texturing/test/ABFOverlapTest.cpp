@@ -4,8 +4,10 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -241,4 +243,63 @@ TEST(ABFOverlapTest, RepairLeavesPlaneUnchanged)
         EXPECT_FALSE(abf.overlapReport().second.has_value());
         ExpectMatchesSaved(abf.getMesh(), path);
     }
+}
+
+TEST(ABFOverlapTest, SettingsDefaultsMatchOpenABF)
+{
+    const texturing::OverlapRepairSettings s;
+    const OpenABF::OverlapRepair<double> repair;
+    const OpenABF::BarrierRelaxation<double> relax;
+    EXPECT_EQ(s.repairRings, repair.rings());
+    EXPECT_EQ(s.repairMargin, repair.margin());
+    EXPECT_EQ(s.repairWeight, repair.weight());
+    EXPECT_EQ(s.repairSearchRadius, repair.search_radius());
+    EXPECT_EQ(s.repairMaxIterations, repair.max_iterations());
+    EXPECT_EQ(s.relaxRings, relax.rings());
+    EXPECT_EQ(s.relaxBarrierWidth, relax.barrier_width());
+    EXPECT_EQ(s.relaxBarrierStiffness, relax.barrier_stiffness());
+    EXPECT_EQ(s.relaxEdgeFade, relax.edge_fade());
+    EXPECT_EQ(s.relaxMaxIterations, relax.max_iterations());
+    EXPECT_EQ(s.relaxStallIterations, relax.stall_iterations());
+    EXPECT_EQ(s.relaxTolerance, relax.tolerance());
+
+    AngleBasedFlattening abf;
+    EXPECT_EQ(abf.overlapRepairSettings(), s);
+}
+
+TEST(ABFOverlapTest, SettingsRejectInvalidValues)
+{
+    using Settings = texturing::OverlapRepairSettings;
+    const auto nan = std::numeric_limits<double>::quiet_NaN();
+    const std::vector<std::pair<std::string, void (*)(Settings&, double)>>
+        fields{
+            {"repairMargin", [](Settings& s, double v) { s.repairMargin = v; }},
+            {"repairWeight", [](Settings& s, double v) { s.repairWeight = v; }},
+            {"repairSearchRadius",
+             [](Settings& s, double v) { s.repairSearchRadius = v; }},
+            {"relaxBarrierWidth",
+             [](Settings& s, double v) { s.relaxBarrierWidth = v; }},
+            {"relaxBarrierStiffness",
+             [](Settings& s, double v) { s.relaxBarrierStiffness = v; }},
+    };
+
+    AngleBasedFlattening abf;
+    for (const auto& [name, set] : fields) {
+        for (const auto bad : {0.0, -1.0, nan}) {
+            SCOPED_TRACE(name + " = " + std::to_string(bad));
+            Settings s;
+            set(s, bad);
+            EXPECT_THROW(
+                abf.setOverlapRepairSettings(s), std::invalid_argument);
+            EXPECT_EQ(abf.overlapRepairSettings(), Settings{});
+        }
+    }
+
+    // Upstream allows an edge fade of zero
+    Settings s;
+    s.relaxEdgeFade = -1.0;
+    EXPECT_THROW(abf.setOverlapRepairSettings(s), std::invalid_argument);
+    s.relaxEdgeFade = 0.0;
+    EXPECT_NO_THROW(abf.setOverlapRepairSettings(s));
+    EXPECT_EQ(abf.overlapRepairSettings(), s);
 }
