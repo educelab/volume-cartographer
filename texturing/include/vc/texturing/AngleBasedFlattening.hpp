@@ -89,9 +89,6 @@ struct OverlapRepairSettings {
     std::size_t relaxStallIterations{20};
     /** Relaxation: relative energy decrease below which a step is stalled */
     double relaxTolerance{1e-7};
-
-    auto operator==(const OverlapRepairSettings& o) const -> bool;
-    auto operator!=(const OverlapRepairSettings& o) const -> bool;
 };
 
 /**
@@ -194,12 +191,10 @@ public:
     /**
      * @brief Whether to repair overlap found after LSCM
      *
-     * Repair separates boundaries that cross each other. It does not fix
-     * flipped faces, degenerate faces, or inverted loops that cross nothing.
-     * It runs only if the layout overlaps, and the layout is checked again
-     * afterwards.
-     * If repair fails, the unrepaired layout is kept and a warning is logged.
-     * Default: `false`.
+     * Separates boundaries that cross each other, and is skipped if none do.
+     * Does not fix flipped faces, degenerate faces, or inverted loops that
+     * cross nothing. If repair fails, the unrepaired layout is kept and a
+     * warning is logged. Default: `false`.
      */
     void setRepairOverlaps(bool r);
 

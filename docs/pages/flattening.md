@@ -176,7 +176,8 @@ Overlap repair is off by default. Turn it on with these flags:
 $ vc_flatten_mesh -i input.obj -o output.obj --repair-overlaps
 ```
 
-Repair runs only if the check finds overlap. It uses two steps from OpenABF:
+Repair runs only if the check finds boundary crossings. For other defects, the
+warning says that repair was skipped. It uses two steps from OpenABF:
 `OverlapRepair` pushes the overlapping boundaries apart, then
 `BarrierRelaxation` relaxes the repaired region back toward its original
 triangle shapes. Only the region around the overlap moves. The layout is

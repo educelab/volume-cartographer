@@ -75,6 +75,7 @@ auto Describe(const OverlapReport& r) -> std::string
         "inverted boundary loops",
         r.crossings, r.flippedFaces, r.degenerateFaces, r.invertedLoops);
 }
+
 // Repair the layout in place. Failures keep the last valid layout.
 void RepairLayout(
     const HalfEdgeMesh::Pointer& hem, const OverlapRepairSettings& settings)
@@ -82,8 +83,8 @@ void RepairLayout(
     const auto repair = MakeRepair(settings);
     const auto relax = MakeRelax(settings);
 
-    // Same steps as OpenABF::RepairOverlaps, run separately so that a solver
-    // error in relaxation can keep the repaired layout
+    // Same steps as OpenABF::RepairOverlaps, run separately so that warnings
+    // can say which one failed
     Logger()->info("Repairing layout overlap");
     const auto reference =
         OpenABF::detail::distortion::CaptureLayoutShapes(hem);
@@ -123,8 +124,7 @@ void RepairLayout(
     } catch (const OpenABF::SolverException& e) {
         Logger()->warn(
             "Relaxation after overlap repair failed with a solver error. "
-            "Keeping "
-            "the repaired, unrelaxed layout.");
+            "Keeping the repaired, unrelaxed layout.");
         Logger()->debug("SolverException: {}", e.what());
     }
 }
@@ -205,29 +205,32 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 
     // Overlap check
     Logger()->debug("Checking flattened layout for overlap");
-    const auto check = CheckOverlap(hem);
-    overlapReport_.first = check;
+    auto& [check, recheck] = overlapReport_;
+    check = CheckOverlap(hem);
     if (check.hasOverlap()) {
-        // Repair only separates crossing boundaries. OpenABF does nothing for
-        // a layout without crossings, even if it has inverted loops.
+        // OpenABF can only repair boundary crossings
         const auto repairable = check.crossings > 0;
+        std::string advice;
+        if (repairable and not repairOverlaps_) {
+            advice =
+                " Enable overlap repair to separate the overlapping "
+                "boundaries.";
+        } else if (repairOverlaps_ and not repairable) {
+            advice =
+                " Skipping overlap repair, which can only separate crossing "
+                "boundaries.";
+        }
         Logger()->warn(
-            "Flattened layout overlaps itself: {}.{}", Describe(check),
-            repairable and not repairOverlaps_
-                ? " Enable overlap repair to separate the overlapping "
-                  "boundaries."
-                : "");
-    }
+            "Flattened layout overlaps itself: {}.{}", Describe(check), advice);
 
-    // Overlap repair
-    if (repairOverlaps_ and check.hasOverlap()) {
-        RepairLayout(hem, repairSettings_);
-        const auto recheck = CheckOverlap(hem);
-        overlapReport_.second = recheck;
-        if (recheck.hasOverlap()) {
-            Logger()->warn(
-                "Layout defects remain after overlap repair: {}",
-                Describe(recheck));
+        if (repairable and repairOverlaps_) {
+            RepairLayout(hem, repairSettings_);
+            recheck = CheckOverlap(hem);
+            if (recheck->hasOverlap()) {
+                Logger()->warn(
+                    "Layout defects remain after overlap repair: {}",
+                    Describe(*recheck));
+            }
         }
     }
 
@@ -268,28 +271,6 @@ auto AngleBasedFlattening::useHLSCM() const -> bool { return useHLSCM_; }
 void AngleBasedFlattening::setSolver(const Solver solver) { solver_ = solver; }
 
 auto AngleBasedFlattening::solver() const -> Solver { return solver_; }
-
-auto OverlapRepairSettings::operator==(const OverlapRepairSettings& o) const
-    -> bool
-{
-    return repairRings == o.repairRings and repairMargin == o.repairMargin and
-           repairWeight == o.repairWeight and
-           repairSearchRadius == o.repairSearchRadius and
-           repairMaxIterations == o.repairMaxIterations and
-           relaxRings == o.relaxRings and
-           relaxBarrierWidth == o.relaxBarrierWidth and
-           relaxBarrierStiffness == o.relaxBarrierStiffness and
-           relaxEdgeFade == o.relaxEdgeFade and
-           relaxMaxIterations == o.relaxMaxIterations and
-           relaxStallIterations == o.relaxStallIterations and
-           relaxTolerance == o.relaxTolerance;
-}
-
-auto OverlapRepairSettings::operator!=(const OverlapRepairSettings& o) const
-    -> bool
-{
-    return not(*this == o);
-}
 
 void AngleBasedFlattening::setRepairOverlaps(bool r) { repairOverlaps_ = r; }
 

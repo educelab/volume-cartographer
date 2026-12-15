@@ -38,14 +38,14 @@ namespace
 class HelixStrip : public shapes::ShapePrimitive
 {
 public:
-    explicit HelixStrip(
-        double turnDegrees = 375.0,
-        double radius = 10.0,
-        double width = 2.0,
-        double risePerTurn = 1.0,
-        int thetaSteps = 150,
-        int widthSteps = 4)
+    HelixStrip()
     {
+        constexpr double turnDegrees{375};
+        constexpr double radius{10};
+        constexpr double width{2};
+        constexpr double risePerTurn{1};
+        constexpr int thetaSteps{150};
+        constexpr int widthSteps{4};
         const auto maxTheta = turnDegrees * M_PI / 180.0;
         const auto rise = risePerTurn / (2.0 * M_PI);
         for (int i = 0; i <= thetaSteps; ++i) {
@@ -64,6 +64,35 @@ public:
                 const auto d = c + 1;
                 addCell_(a, c, b);
                 addCell_(b, c, d);
+            }
+        }
+    }
+};
+
+/**
+ * Small, very bumpy sheet with a flat edge. LSCM flips some of its faces, but
+ * the boundary of the layout doesn't cross itself.
+ */
+class BumpySheet : public shapes::ShapePrimitive
+{
+public:
+    BumpySheet()
+    {
+        constexpr int size{6};
+        constexpr double height{20};
+        for (int i = 0; i <= size; ++i) {
+            for (int j = 0; j <= size; ++j) {
+                const auto edge = i == 0 or i == size or j == 0 or j == size;
+                const auto z = edge ? 0 : height * ((i * 7 + j * 13) % 5) / 4;
+                addVertex_(i, j, z);
+            }
+        }
+        for (int i = 0; i < size; ++i) {
+            for (int j = 0; j < size; ++j) {
+                const auto a = i * (size + 1) + j;
+                const auto c = a + size + 1;
+                addCell_(a, c, a + 1);
+                addCell_(a + 1, c, c + 1);
             }
         }
     }
@@ -144,17 +173,6 @@ constexpr std::array<std::pair<bool, bool>, 4> PATHS{
     {{true, false}, {false, false}, {true, true}, {false, true}}};
 }  // namespace
 
-// Guards the fixture: the rest of this file relies on the helix overlapping
-TEST(ABFOverlapTest, HelixLayoutsCross)
-{
-    auto mesh = HelixStrip().itkMesh();
-    for (const auto useABF : {true, false}) {
-        auto abf = Flatten(mesh, useABF);
-        EXPECT_FALSE(CheckLayout(abf.getMesh()).crossings.empty())
-            << "useABF: " << useABF;
-    }
-}
-
 TEST(ABFOverlapTest, HelixReportsOverlap)
 {
     auto mesh = HelixStrip().itkMesh();
@@ -166,6 +184,7 @@ TEST(ABFOverlapTest, HelixReportsOverlap)
         auto abf = Flatten(mesh, useABF, useHLSCM);
         const auto& [check, recheck] = abf.overlapReport();
         EXPECT_TRUE(check.hasOverlap());
+        EXPECT_GT(check.crossings, 0U);
         EXPECT_EQ(check.crossings, CheckLayout(abf.getMesh()).crossings.size());
         EXPECT_FALSE(recheck.has_value());
         EXPECT_TRUE(log.contains("overlaps itself"));
@@ -179,10 +198,6 @@ TEST(ABFOverlapTest, PlaneReportsNoOverlap)
     auto abf = Flatten(shapes::Plane().itkMesh(), true);
     const auto& [check, recheck] = abf.overlapReport();
     EXPECT_FALSE(check.hasOverlap());
-    EXPECT_EQ(check.crossings, 0);
-    EXPECT_EQ(check.flippedFaces, 0);
-    EXPECT_EQ(check.degenerateFaces, 0);
-    EXPECT_EQ(check.invertedLoops, 0);
     EXPECT_FALSE(recheck.has_value());
     EXPECT_FALSE(log.contains("overlaps itself"));
     ExpectMatchesSaved(abf.getMesh(), "abf_Plane.obj");
@@ -245,9 +260,30 @@ TEST(ABFOverlapTest, RepairLeavesPlaneUnchanged)
     }
 }
 
+// Repair can only separate crossing boundaries
+TEST(ABFOverlapTest, RepairSkippedWithoutCrossings)
+{
+    auto mesh = BumpySheet().itkMesh();
+    for (const auto repair : {false, true}) {
+        SCOPED_TRACE("repair: " + std::to_string(repair));
+        LogCapture log;
+        auto abf = Flatten(mesh, false, false, repair);
+        const auto& [check, recheck] = abf.overlapReport();
+        ASSERT_EQ(check.crossings, 0U);
+        EXPECT_GT(check.flippedFaces, 0U);
+        EXPECT_FALSE(recheck.has_value());
+        EXPECT_TRUE(log.contains("overlaps itself"));
+        EXPECT_FALSE(log.contains("Enable overlap repair"));
+        EXPECT_FALSE(log.contains("Repairing layout overlap"));
+        EXPECT_FALSE(log.contains("remain"));
+        EXPECT_EQ(log.contains("Skipping overlap repair"), repair);
+    }
+}
+
 TEST(ABFOverlapTest, SettingsDefaultsMatchOpenABF)
 {
-    const texturing::OverlapRepairSettings s;
+    const AngleBasedFlattening abf;
+    const auto& s = abf.overlapRepairSettings();
     const OpenABF::OverlapRepair<double> repair;
     const OpenABF::BarrierRelaxation<double> relax;
     EXPECT_EQ(s.repairRings, repair.rings());
@@ -262,36 +298,28 @@ TEST(ABFOverlapTest, SettingsDefaultsMatchOpenABF)
     EXPECT_EQ(s.relaxMaxIterations, relax.max_iterations());
     EXPECT_EQ(s.relaxStallIterations, relax.stall_iterations());
     EXPECT_EQ(s.relaxTolerance, relax.tolerance());
-
-    AngleBasedFlattening abf;
-    EXPECT_EQ(abf.overlapRepairSettings(), s);
 }
 
 TEST(ABFOverlapTest, SettingsRejectInvalidValues)
 {
     using Settings = texturing::OverlapRepairSettings;
     const auto nan = std::numeric_limits<double>::quiet_NaN();
-    const std::vector<std::pair<std::string, void (*)(Settings&, double)>>
-        fields{
-            {"repairMargin", [](Settings& s, double v) { s.repairMargin = v; }},
-            {"repairWeight", [](Settings& s, double v) { s.repairWeight = v; }},
-            {"repairSearchRadius",
-             [](Settings& s, double v) { s.repairSearchRadius = v; }},
-            {"relaxBarrierWidth",
-             [](Settings& s, double v) { s.relaxBarrierWidth = v; }},
-            {"relaxBarrierStiffness",
-             [](Settings& s, double v) { s.relaxBarrierStiffness = v; }},
-    };
+    const std::vector<std::pair<std::string, double Settings::*>> fields{
+        {"repairMargin", &Settings::repairMargin},
+        {"repairWeight", &Settings::repairWeight},
+        {"repairSearchRadius", &Settings::repairSearchRadius},
+        {"relaxBarrierWidth", &Settings::relaxBarrierWidth},
+        {"relaxBarrierStiffness", &Settings::relaxBarrierStiffness}};
 
     AngleBasedFlattening abf;
-    for (const auto& [name, set] : fields) {
+    for (const auto& [name, field] : fields) {
         for (const auto bad : {0.0, -1.0, nan}) {
             SCOPED_TRACE(name + " = " + std::to_string(bad));
             Settings s;
-            set(s, bad);
+            s.*field = bad;
             EXPECT_THROW(
                 abf.setOverlapRepairSettings(s), std::invalid_argument);
-            EXPECT_EQ(abf.overlapRepairSettings(), Settings{});
+            EXPECT_EQ(abf.overlapRepairSettings().*field, Settings{}.*field);
         }
     }
 
@@ -301,7 +329,7 @@ TEST(ABFOverlapTest, SettingsRejectInvalidValues)
     EXPECT_THROW(abf.setOverlapRepairSettings(s), std::invalid_argument);
     s.relaxEdgeFade = 0.0;
     EXPECT_NO_THROW(abf.setOverlapRepairSettings(s));
-    EXPECT_EQ(abf.overlapRepairSettings(), s);
+    EXPECT_EQ(abf.overlapRepairSettings().relaxEdgeFade, 0.0);
 }
 
 TEST(ABFOverlapTest, RepairFailureKeepsLSCMLayout)
