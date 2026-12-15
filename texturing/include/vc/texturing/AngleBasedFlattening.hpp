@@ -41,6 +41,60 @@ struct OverlapReport {
 };
 
 /**
+ * @brief Tuning for overlap repair
+ *
+ * Repair runs in two steps: OpenABF's OverlapRepair pulls the overlapping
+ * boundaries apart, then BarrierRelaxation relaxes the repaired region back
+ * toward its original triangle shapes. Lengths are relative to the mean
+ * boundary edge length of the layout. Defaults match OpenABF's.
+ */
+struct OverlapRepairSettings {
+    /** Repair: patch size around the overlap, in edges */
+    std::size_t repairRings{40};
+    /** Repair: gap to open between overlapping sides. Must be positive. */
+    double repairMargin{0.5};
+    /**
+     * Repair: strength of the constraints relative to shape preservation.
+     * Higher values repair in fewer iterations but distort more. Must be
+     * positive.
+     */
+    double repairWeight{10};
+    /**
+     * Repair: how far to look for the facing side of an overlap. Must be
+     * positive and larger than the deepest overlap.
+     */
+    double repairSearchRadius{10};
+    /** Repair: maximum number of iterations */
+    std::size_t repairMaxIterations{300};
+    /** Relaxation: patch size around the repaired vertices, in edges */
+    std::size_t relaxRings{60};
+    /**
+     * Relaxation: distance at which the boundary starts to repel itself.
+     * Must be positive.
+     */
+    double relaxBarrierWidth{0.25};
+    /**
+     * Relaxation: weight of the barrier relative to distortion. Must be
+     * positive.
+     */
+    double relaxBarrierStiffness{1};
+    /**
+     * Relaxation: how strongly the patch stiffens toward its edge, which
+     * hides the seam where relaxation stops. Must not be negative.
+     */
+    double relaxEdgeFade{1};
+    /** Relaxation: maximum number of descent steps */
+    std::size_t relaxMaxIterations{3000};
+    /** Relaxation: number of low-progress steps in a row that ends the run */
+    std::size_t relaxStallIterations{20};
+    /** Relaxation: relative energy decrease below which a step is stalled */
+    double relaxTolerance{1e-7};
+
+    auto operator==(const OverlapRepairSettings& o) const -> bool;
+    auto operator!=(const OverlapRepairSettings& o) const -> bool;
+};
+
+/**
  * @brief Parameterize a mesh using ABF++
  *
  * Optionally uses ABF++ to calculate optimal interior angles, then flattens
@@ -135,6 +189,34 @@ public:
 
     /**@{*/
     /**
+     * @brief Whether to repair overlap found after LSCM
+     *
+     * Repair separates boundaries that lie on top of each other and inverted
+     * boundary loops. It does not fix flipped or degenerate faces. It runs
+     * only if the layout overlaps, and the layout is checked again afterwards.
+     * If repair fails, the unrepaired layout is kept and a warning is logged.
+     * Default: `false`.
+     */
+    void setRepairOverlaps(bool r);
+
+    /** @copydoc setRepairOverlaps(bool) */
+    [[nodiscard]] auto repairOverlaps() const -> bool;
+
+    /**
+     * @brief Tuning for overlap repair
+     *
+     * @throws std::invalid_argument if OpenABF rejects a value. The current
+     * settings are kept.
+     */
+    void setOverlapRepairSettings(const OverlapRepairSettings& s);
+
+    /** @copydoc setOverlapRepairSettings() */
+    [[nodiscard]] auto overlapRepairSettings() const
+        -> const OverlapRepairSettings&;
+    /**@}*/
+
+    /**@{*/
+    /**
      * @brief Compute the parameterization
      *
      * The layout is always checked for overlap after LSCM, and a warning is
@@ -163,6 +245,10 @@ private:
     Solver solver_{Solver::SparseLU};
     /** Maximum number of ABF minimization iterations */
     std::size_t maxABFIterations_{DEFAULT_ITERATIONS};
+    /** Whether to repair overlap after LSCM */
+    bool repairOverlaps_{false};
+    /** Overlap repair tuning */
+    OverlapRepairSettings repairSettings_;
     /** Overlap checks from the last compute() */
     std::pair<OverlapReport, std::optional<OverlapReport>> overlapReport_;
 };

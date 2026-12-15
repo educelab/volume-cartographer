@@ -26,6 +26,9 @@ using ABF_CG = OpenABF::ABFPlusPlus<double, HalfEdgeMesh, CG>;
 using LSCM_CG = OpenABF::AngleBasedLSCM<double, HalfEdgeMesh, CG>;
 // HierarchicalLSCM (uses ConjugateGradient for warm-started hierarchy)
 using HLSCM = OpenABF::HierarchicalLSCM<double, HalfEdgeMesh, CG>;
+// Overlap repair (always SimplicialLDLT)
+using Repair = OpenABF::OverlapRepair<double, HalfEdgeMesh>;
+using Relax = OpenABF::BarrierRelaxation<double, HalfEdgeMesh>;
 
 namespace
 {
@@ -38,6 +41,31 @@ auto CheckOverlap(const HalfEdgeMesh::Pointer& hem) -> OverlapReport
     report.degenerateFaces = result.degenerate_faces.size();
     report.invertedLoops = result.inverted_loops.size();
     return report;
+}
+
+// Setters throw std::invalid_argument for values OpenABF rejects
+auto MakeRepair(const OverlapRepairSettings& s) -> Repair
+{
+    Repair repair;
+    repair.set_rings(s.repairRings);
+    repair.set_margin(s.repairMargin);
+    repair.set_weight(s.repairWeight);
+    repair.set_search_radius(s.repairSearchRadius);
+    repair.set_max_iterations(s.repairMaxIterations);
+    return repair;
+}
+
+auto MakeRelax(const OverlapRepairSettings& s) -> Relax
+{
+    Relax relax;
+    relax.set_rings(s.relaxRings);
+    relax.set_barrier_width(s.relaxBarrierWidth);
+    relax.set_barrier_stiffness(s.relaxBarrierStiffness);
+    relax.set_edge_fade(s.relaxEdgeFade);
+    relax.set_max_iterations(s.relaxMaxIterations);
+    relax.set_stall_iterations(s.relaxStallIterations);
+    relax.set_tolerance(s.relaxTolerance);
+    return relax;
 }
 
 auto Describe(const OverlapReport& r) -> std::string
@@ -173,6 +201,49 @@ auto AngleBasedFlattening::useHLSCM() const -> bool { return useHLSCM_; }
 void AngleBasedFlattening::setSolver(const Solver solver) { solver_ = solver; }
 
 auto AngleBasedFlattening::solver() const -> Solver { return solver_; }
+
+auto OverlapRepairSettings::operator==(const OverlapRepairSettings& o) const
+    -> bool
+{
+    return repairRings == o.repairRings and repairMargin == o.repairMargin and
+           repairWeight == o.repairWeight and
+           repairSearchRadius == o.repairSearchRadius and
+           repairMaxIterations == o.repairMaxIterations and
+           relaxRings == o.relaxRings and
+           relaxBarrierWidth == o.relaxBarrierWidth and
+           relaxBarrierStiffness == o.relaxBarrierStiffness and
+           relaxEdgeFade == o.relaxEdgeFade and
+           relaxMaxIterations == o.relaxMaxIterations and
+           relaxStallIterations == o.relaxStallIterations and
+           relaxTolerance == o.relaxTolerance;
+}
+
+auto OverlapRepairSettings::operator!=(const OverlapRepairSettings& o) const
+    -> bool
+{
+    return not(*this == o);
+}
+
+void AngleBasedFlattening::setRepairOverlaps(bool r) { repairOverlaps_ = r; }
+
+auto AngleBasedFlattening::repairOverlaps() const -> bool
+{
+    return repairOverlaps_;
+}
+
+void AngleBasedFlattening::setOverlapRepairSettings(
+    const OverlapRepairSettings& s)
+{
+    MakeRepair(s);
+    MakeRelax(s);
+    repairSettings_ = s;
+}
+
+auto AngleBasedFlattening::overlapRepairSettings() const
+    -> const OverlapRepairSettings&
+{
+    return repairSettings_;
+}
 
 auto AngleBasedFlattening::overlapReport() const
     -> const std::pair<OverlapReport, std::optional<OverlapReport>>&
