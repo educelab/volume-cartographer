@@ -1,0 +1,44 @@
+{
+  "id": "abf-overlap-repair_20261215",
+  "title": "ABF UV Overlap Detection and Repair",
+  "type": "feature",
+  "status": "complete",
+  "created": "2026-12-15T00:00:00Z",
+  "updated": "2026-12-15T16:53:35Z",
+  "phases": {
+    "total": 4,
+    "completed": 4
+  },
+  "tasks": {
+    "total": 18,
+    "completed": 18
+  },
+  "github_issue": 155,
+  "current_phase": 4,
+  "current_task": null,
+  "commits": [
+    "8557e126: chore(texturing): pin OpenABF to develop for overlap repair",
+    "41504ab5: test(texturing): add helical strip overlap fixture (abf-overlap-repair_20261215)",
+    "f4d8fa81: test(texturing): add failing overlap report tests (abf-overlap-repair_20261215)",
+    "5495dddd: feat(texturing): add OverlapReport to AngleBasedFlattening (abf-overlap-repair_20261215)",
+    "9f513340: feat(texturing): check ABF layouts for overlap after LSCM (abf-overlap-repair_20261215)",
+    "397be362: chore: mark phase 2 complete (abf-overlap-repair_20261215)",
+    "1cb41e75: test(texturing): add failing overlap repair tests (abf-overlap-repair_20261215)",
+    "f355dfc4: test(texturing): add failing overlap repair settings tests (abf-overlap-repair_20261215)",
+    "06cd0203: test(texturing): add failing repair failure test (abf-overlap-repair_20261215)",
+    "662e39ff: feat(texturing): add overlap repair settings to AngleBasedFlattening (abf-overlap-repair_20261215)",
+    "f5c439c1: feat(texturing): repair ABF layout overlap when enabled (abf-overlap-repair_20261215)",
+    "5e9bdba8: docs(texturing): note that overlap repair ignores the solver setting (abf-overlap-repair_20261215)",
+    "ab103275: chore: mark phase 3 complete (abf-overlap-repair_20261215)",
+    "2261c7d8: feat(graph): add repairOverlaps port and settings to ABFNode (abf-overlap-repair_20261215)",
+    "294a82ac: feat(apps): add --uv-repair-overlaps to vc_render (abf-overlap-repair_20261215)",
+    "85aefa54: feat(apps): add overlap repair flags to vc_generate_ppm and vc_flatten_mesh (abf-overlap-repair_20261215)",
+    "877cc996: docs: describe ABF overlap check and repair (abf-overlap-repair_20261215)",
+    "64c662a8: chore: complete phase 4 and final verification (abf-overlap-repair_20261215)",
+    "1996d2dd: chore: record PR in track plan (abf-overlap-repair_20261215)",
+    "457571ab: fix(texturing): correct overlap repair advice and warn on reused UV maps (abf-overlap-repair_20261215)",
+    "f7fda173: refactor(texturing): skip overlap repair without crossings and simplify (abf-overlap-repair_20261215)",
+    "29ccfe35: docs(texturing): clarify overlap check and repair docs and warning (abf-overlap-repair_20261215)"
+  ],
+  "pull_request": 156
+}

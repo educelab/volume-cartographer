@@ -56,6 +56,8 @@ public:
     smgl::InputPort<bool> useHLSCM;
     /** @copydoc ABF::setSolver(Solver) */
     smgl::InputPort<ABF::Solver> solver;
+    /** @copydoc ABF::setRepairOverlaps(bool) */
+    smgl::InputPort<bool> repairOverlaps;
     /** @brief Flattened mesh */
     smgl::OutputPort<ITKMesh::Pointer> output;
     /** @brief UVMap generated from flattened mesh */

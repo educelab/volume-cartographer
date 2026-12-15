@@ -81,6 +81,12 @@ NLOHMANN_JSON_SERIALIZE_ENUM(ExpoDiffBaseMethod, {
     {ExpoDiffBaseMethod::Mode, "mode"},
     {ExpoDiffBaseMethod::Manual, "manual"}
 })
+
+// Missing keys keep their defaults
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(OverlapRepairSettings,
+    repairRings, repairMargin, repairWeight, repairSearchRadius,
+    repairMaxIterations, relaxRings, relaxBarrierWidth, relaxBarrierStiffness,
+    relaxEdgeFade, relaxMaxIterations, relaxStallIterations, relaxTolerance)
 // clang-format on
 }  // namespace volcart::texturing
 
@@ -127,6 +133,7 @@ ABFNode::ABFNode()
     , useABF{&abf_, &ABF::setUseABF}
     , useHLSCM{&abf_, &ABF::setUseHLSCM}
     , solver{&abf_, &ABF::setSolver}
+    , repairOverlaps{&abf_, &ABF::setRepairOverlaps}
     , output{&mesh_}
     , uvMap{&uvMap_}
 {
@@ -134,6 +141,7 @@ ABFNode::ABFNode()
     registerInputPort("useABF", useABF);
     registerInputPort("useHLSCM", useHLSCM);
     registerInputPort("solver", solver);
+    registerInputPort("repairOverlaps", repairOverlaps);
     registerOutputPort("output", output);
     registerOutputPort("uvMap", uvMap);
 
@@ -151,7 +159,11 @@ auto ABFNode::serialize_(bool useCache, const fs::path& cacheDir)
         {"useABF", abf_.useABF()},
         {"useHLSCM", abf_.useHLSCM()},
         {"solver", abf_.solver()},
-        {"abfMaxIterations", abf_.abfMaxIterations()}};
+        {"abfMaxIterations", abf_.abfMaxIterations()},
+        {"repairOverlaps", abf_.repairOverlaps()}};
+
+    // Before nlohmann 3.12, the macro above only supports nlohmann::json
+    meta["overlapRepair"] = nlohmann::json(abf_.overlapRepairSettings());
 
     if (useCache and uvMap_ and not uvMap_->empty()) {
         io::WriteUVMap(cacheDir / "uvMap.uvm", *uvMap_);
@@ -170,6 +182,13 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
     }
     abf_.setSolver(meta["solver"].get<Solver>());
     abf_.setABFMaxIterations(meta["abfMaxIterations"].get<std::size_t>());
+    if (meta.contains("repairOverlaps")) {
+        abf_.setRepairOverlaps(meta["repairOverlaps"].get<bool>());
+    }
+    if (meta.contains("overlapRepair")) {
+        abf_.setOverlapRepairSettings(
+            nlohmann::json(meta["overlapRepair"]).get<OverlapRepairSettings>());
+    }
 
     if (meta.contains("uvMap")) {
         auto file = meta["uvMap"].get<std::string>();
