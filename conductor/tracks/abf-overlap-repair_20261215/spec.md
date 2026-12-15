@@ -19,16 +19,16 @@ As a person flattening segmentations, I want to be told when a flattened layout 
 
 ## Acceptance Criteria
 
-- [ ] OpenABF is pinned to `6a314139fd48d1c13a90baa200ebd706e014b31c`
-- [ ] Every `AngleBasedFlattening::compute()` (ABF and LSCM-only, standard and hierarchical LSCM) checks the layout after LSCM. When it isn't injective, a warning gives counts of boundary crossings, flipped faces, degenerate faces and inverted loops. The warning suggests overlap repair only when there are crossings or inverted loops.
-- [ ] `setRepairOverlaps(bool)` (default `false`) runs the repair. Afterwards the layout is checked again and a warning is logged if any defects remain.
-- [ ] `overlapReport()` returns `std::pair<OverlapReport, std::optional<OverlapReport>>`: the check after LSCM, and the check after repair when repair ran
-- [ ] `OverlapRepairSettings` has all 12 OpenABF tuning settings with upstream's default values. A test fails if those defaults drift from OpenABF's.
-- [ ] `setOverlapRepairSettings()` throws `std::invalid_argument` for values OpenABF rejects
-- [ ] `compute()` never throws because of the repair. Repair failure or a solver error keeps the LSCM layout. A relaxation error keeps the repaired, unrelaxed layout. Each case logs a warning.
-- [ ] `vc_render` and `vc_generate_ppm` accept `--uv-repair-overlaps`; `vc_flatten_mesh` accepts `--repair-overlaps`. In `vc_render`, the flag logs a warning and has no effect with orthographic flattening.
-- [ ] `ABFNode` has a `repairOverlaps` input port and saves the setting plus all repair settings in its metadata under `"overlapRepair"`. Graphs saved before this change still load.
-- [ ] `docs/pages/flattening.md` describes the warning, the flags and the settings
+- [x] OpenABF is pinned to `6a314139fd48d1c13a90baa200ebd706e014b31c`
+- [x] Every `AngleBasedFlattening::compute()` (ABF and LSCM-only, standard and hierarchical LSCM) checks the layout after LSCM. When it isn't injective, a warning gives counts of boundary crossings, flipped faces, degenerate faces and inverted loops. The warning suggests overlap repair only when there are crossings or inverted loops.
+- [x] `setRepairOverlaps(bool)` (default `false`) runs the repair. Afterwards the layout is checked again and a warning is logged if any defects remain.
+- [x] `overlapReport()` returns `std::pair<OverlapReport, std::optional<OverlapReport>>`: the check after LSCM, and the check after repair when repair ran
+- [x] `OverlapRepairSettings` has all 12 OpenABF tuning settings with upstream's default values. A test fails if those defaults drift from OpenABF's.
+- [x] `setOverlapRepairSettings()` throws `std::invalid_argument` for values OpenABF rejects
+- [x] `compute()` never throws because of the repair. Repair failure or a solver error keeps the LSCM layout. A relaxation error keeps the repaired, unrelaxed layout. Each case logs a warning.
+- [x] `vc_render` and `vc_generate_ppm` accept `--uv-repair-overlaps`; `vc_flatten_mesh` accepts `--repair-overlaps`. In `vc_render`, the flag logs a warning and has no effect with orthographic flattening.
+- [x] `ABFNode` has a `repairOverlaps` input port and saves the setting plus all repair settings in its metadata under `"overlapRepair"`. Graphs saved before this change still load.
+- [x] `docs/pages/flattening.md` describes the warning, the flags and the settings
 
 ## Dependencies
 

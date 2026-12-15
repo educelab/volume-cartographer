@@ -68,7 +68,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 - [x] Task 4.2: `vc_generate_ppm`: `--uv-repair-overlaps`; `vc_flatten_mesh`: `--repair-overlaps`
 - [x] Task 4.3: `ABFNode`: add a `repairOverlaps` port. Save `repairOverlaps` and an `"overlapRepair"` settings object in `serialize_`, and restore both behind `meta.contains(...)` in `deserialize_`.
 - [x] Task 4.4: Add an overlap check and repair section to `docs/pages/flattening.md`
-- [ ] Task 4.5: Manual check in `vc-dev`:
+- [x] Task 4.5: Manual check in `vc-dev`:
   - write the helix mesh to OBJ
   - `vc_flatten_mesh` with and without `--repair-overlaps` shows the warning and repairs the layout
   - a `vc_render` graph saved with `--uv-repair-overlaps` contains `"overlapRepair"`
@@ -76,14 +76,14 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 
 ### Verification
 
-- [ ] Manual checks pass; `--help` shows the new flags
+- [x] Manual checks pass; `--help` shows the new flags
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] `ctest` passing (apart from the known `PPMGeneratorTest.RegressionTest` failure)
-- [ ] `git clang-format develop --diff` clean
-- [ ] Documentation updated
+- [x] All acceptance criteria met
+- [x] `ctest` passing (apart from the known `PPMGeneratorTest.RegressionTest` failure)
+- [x] `git clang-format develop --diff` clean
+- [x] Documentation updated
 - [ ] PR opened against `develop` with two commits: the pin bump, then the feature
 
 ---

@@ -7,15 +7,15 @@
   "updated": "2026-12-15T12:00:00Z",
   "phases": {
     "total": 4,
-    "completed": 3
+    "completed": 4
   },
   "tasks": {
-    "total": 17,
-    "completed": 17
+    "total": 18,
+    "completed": 18
   },
   "github_issue": 155,
   "current_phase": 4,
-  "current_task": "4.5",
+  "current_task": null,
   "commits": [
     "8557e126: chore(texturing): pin OpenABF to develop for overlap repair",
     "41504ab5: test(texturing): add helical strip overlap fixture (abf-overlap-repair_20261215)",
@@ -28,6 +28,11 @@
     "06cd0203: test(texturing): add failing repair failure test (abf-overlap-repair_20261215)",
     "662e39ff: feat(texturing): add overlap repair settings to AngleBasedFlattening (abf-overlap-repair_20261215)",
     "f5c439c1: feat(texturing): repair ABF layout overlap when enabled (abf-overlap-repair_20261215)",
-    "5e9bdba8: docs(texturing): note that overlap repair ignores the solver setting (abf-overlap-repair_20261215)"
+    "5e9bdba8: docs(texturing): note that overlap repair ignores the solver setting (abf-overlap-repair_20261215)",
+    "ab103275: chore: mark phase 3 complete (abf-overlap-repair_20261215)",
+    "2261c7d8: feat(graph): add repairOverlaps port and settings to ABFNode (abf-overlap-repair_20261215)",
+    "294a82ac: feat(apps): add --uv-repair-overlaps to vc_render (abf-overlap-repair_20261215)",
+    "85aefa54: feat(apps): add overlap repair flags to vc_generate_ppm and vc_flatten_mesh (abf-overlap-repair_20261215)",
+    "877cc996: docs: describe ABF overlap check and repair (abf-overlap-repair_20261215)"
   ]
 }

@@ -188,7 +188,7 @@ unrelaxed layout is kept.
 @note Overlap repair isn't available for orthographic projection
 (`--uv-algorithm 2` in `vc_render`). The flag is ignored with a warning.
 
-### C++ usage
+### Overlap repair in C++
 
 ```{.cpp}
 AngleBasedFlattening abf(mesh);
