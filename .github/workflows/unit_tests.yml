@@ -104,15 +104,16 @@ jobs:
     - name: Build volume-cartographer
       if: needs.changes.outputs.code != 'false'
       run: |
+        ccache --zero-stats
         cmake -S . -B build/ -GNinja -DVC_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVC_BUILD_TESTS=ON $EXTRA_CMAKE_FLAGS
         cmake --build build/
         # Keep only what this build used
         ccache --evict-older-than 3600s
         ccache --show-stats
 
-    # Saved before the tests so that a failing test doesn't discard the cache
+    # A full set is about 1 GB of the repo's 10 GB limit, so PRs only restore
     - name: Save compiler cache
-      if: needs.changes.outputs.code != 'false' && steps.ccache.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/develop' && steps.ccache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
         path: ${{ env.CCACHE_DIR }}
@@ -175,6 +176,7 @@ jobs:
       - name: Build volume-cartographer
         if: needs.changes.outputs.code != 'false'
         run: |
+          ccache --zero-stats
           # opencv@4 is keg-only, so CMake needs to be told where it is
           cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS \
             -DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"
@@ -183,9 +185,9 @@ jobs:
           ccache --evict-older-than 3600s
           ccache --show-stats
 
-      # Saved before the tests so that a failing test doesn't discard the cache
+      # A full set is about 1 GB of the repo's 10 GB limit, so PRs only restore
       - name: Save compiler cache
-        if: needs.changes.outputs.code != 'false' && steps.ccache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/develop' && steps.ccache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ env.CCACHE_DIR }}
