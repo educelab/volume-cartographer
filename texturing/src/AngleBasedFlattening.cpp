@@ -1,5 +1,7 @@
 #include "vc/texturing/AngleBasedFlattening.hpp"
 
+#include <string>
+
 #include <Eigen/IterativeLinearSolvers>
 #include <OpenABF/OpenABF.hpp>
 
@@ -24,6 +26,109 @@ using ABF_CG = OpenABF::ABFPlusPlus<double, HalfEdgeMesh, CG>;
 using LSCM_CG = OpenABF::AngleBasedLSCM<double, HalfEdgeMesh, CG>;
 // HierarchicalLSCM (uses ConjugateGradient for warm-started hierarchy)
 using HLSCM = OpenABF::HierarchicalLSCM<double, HalfEdgeMesh, CG>;
+// Overlap repair (always SimplicialLDLT)
+using Repair = OpenABF::OverlapRepair<double, HalfEdgeMesh>;
+using Relax = OpenABF::BarrierRelaxation<double, HalfEdgeMesh>;
+
+namespace
+{
+auto CheckOverlap(const HalfEdgeMesh::Pointer& hem) -> OverlapReport
+{
+    const auto result = OpenABF::CheckInjectivity(hem);
+    OverlapReport report;
+    report.crossings = result.crossings.size();
+    report.flippedFaces = result.flipped_faces.size();
+    report.degenerateFaces = result.degenerate_faces.size();
+    report.invertedLoops = result.inverted_loops.size();
+    return report;
+}
+
+// Setters throw std::invalid_argument for values OpenABF rejects
+auto MakeRepair(const OverlapRepairSettings& s) -> Repair
+{
+    Repair repair;
+    repair.set_rings(s.repairRings);
+    repair.set_margin(s.repairMargin);
+    repair.set_weight(s.repairWeight);
+    repair.set_search_radius(s.repairSearchRadius);
+    repair.set_max_iterations(s.repairMaxIterations);
+    return repair;
+}
+
+auto MakeRelax(const OverlapRepairSettings& s) -> Relax
+{
+    Relax relax;
+    relax.set_rings(s.relaxRings);
+    relax.set_barrier_width(s.relaxBarrierWidth);
+    relax.set_barrier_stiffness(s.relaxBarrierStiffness);
+    relax.set_edge_fade(s.relaxEdgeFade);
+    relax.set_max_iterations(s.relaxMaxIterations);
+    relax.set_stall_iterations(s.relaxStallIterations);
+    relax.set_tolerance(s.relaxTolerance);
+    return relax;
+}
+
+auto Describe(const OverlapReport& r) -> std::string
+{
+    return fmt::format(
+        "{} boundary crossings, {} flipped faces, {} degenerate faces, {} "
+        "inverted boundary loops",
+        r.crossings, r.flippedFaces, r.degenerateFaces, r.invertedLoops);
+}
+
+// Repair the layout in place. Failures keep the last valid layout.
+void RepairLayout(
+    const HalfEdgeMesh::Pointer& hem, const OverlapRepairSettings& settings)
+{
+    const auto repair = MakeRepair(settings);
+    const auto relax = MakeRelax(settings);
+
+    // Same steps as OpenABF::RepairOverlaps, run separately so that warnings
+    // can say which one failed
+    Logger()->info("Repairing layout overlap");
+    const auto reference =
+        OpenABF::detail::distortion::CaptureLayoutShapes(hem);
+    OpenABF::RepairResult repaired;
+    try {
+        repaired = repair.compute(hem, reference);
+    } catch (const OpenABF::SolverException& e) {
+        Logger()->warn(
+            "Overlap repair failed with a solver error. Keeping the unrepaired "
+            "layout.");
+        Logger()->debug("SolverException: {}", e.what());
+        return;
+    }
+    Logger()->debug(
+        "Overlap repair: success: {}, iterations: {}, crossings: {}, flipped "
+        "faces: {}, moved vertices: {}",
+        repaired.success, repaired.iterations, repaired.crossings,
+        repaired.flipped_faces, repaired.moved_vertices.size());
+    if (not repaired.success) {
+        Logger()->warn(
+            "Overlap repair failed after {} iterations. Keeping the unrepaired "
+            "layout.",
+            repaired.iterations);
+        return;
+    }
+    if (repaired.moved_vertices.empty()) {
+        return;
+    }
+
+    Logger()->info("Relaxing repaired region");
+    try {
+        const auto relaxed =
+            relax.compute(hem, reference, repaired.moved_vertices);
+        Logger()->debug(
+            "Relaxation: iterations: {}, energy: {:.5g} -> {:.5g}",
+            relaxed.iterations, relaxed.initial_energy, relaxed.final_energy);
+    } catch (const OpenABF::SolverException& e) {
+        Logger()->warn(
+            "Relaxation after overlap repair failed with a solver error. "
+            "Keeping the repaired, unrelaxed layout.");
+        Logger()->debug("SolverException: {}", e.what());
+    }
+}
+}  // namespace
 
 AngleBasedFlattening::AngleBasedFlattening(const ITKMesh::Pointer& m)
     : FlatteningAlgorithm(m)
@@ -40,6 +145,8 @@ void AngleBasedFlattening::setABFMaxIterations(std::size_t i)
 ///// Process //////
 auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 {
+    overlapReport_ = {};
+
     // Construct HEM
     auto hem = HalfEdgeMesh::New();
 
@@ -96,6 +203,37 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
         LSCM_CG::Compute(hem);
     }
 
+    // Overlap check
+    Logger()->debug("Checking flattened layout for overlap");
+    auto& [check, recheck] = overlapReport_;
+    check = CheckOverlap(hem);
+    if (check.hasOverlap()) {
+        // OpenABF can only repair boundary crossings
+        const auto repairable = check.crossings > 0;
+        std::string advice;
+        if (repairable and not repairOverlaps_) {
+            advice =
+                " Enable overlap repair to separate the overlapping "
+                "boundaries.";
+        } else if (repairOverlaps_ and not repairable) {
+            advice =
+                " Skipping overlap repair, which can only separate crossing "
+                "boundaries.";
+        }
+        Logger()->warn(
+            "Flattened layout has defects: {}.{}", Describe(check), advice);
+
+        if (repairable and repairOverlaps_) {
+            RepairLayout(hem, repairSettings_);
+            recheck = CheckOverlap(hem);
+            if (recheck->hasOverlap()) {
+                Logger()->warn(
+                    "Layout defects remain after overlap repair: {}",
+                    Describe(*recheck));
+            }
+        }
+    }
+
     // Fill output
     // OpenABF flattens to XY, but we want it on XZ
     Logger()->debug("Converting half-edge mesh to output mesh");
@@ -133,3 +271,30 @@ auto AngleBasedFlattening::useHLSCM() const -> bool { return useHLSCM_; }
 void AngleBasedFlattening::setSolver(const Solver solver) { solver_ = solver; }
 
 auto AngleBasedFlattening::solver() const -> Solver { return solver_; }
+
+void AngleBasedFlattening::setRepairOverlaps(bool r) { repairOverlaps_ = r; }
+
+auto AngleBasedFlattening::repairOverlaps() const -> bool
+{
+    return repairOverlaps_;
+}
+
+void AngleBasedFlattening::setOverlapRepairSettings(
+    const OverlapRepairSettings& s)
+{
+    MakeRepair(s);
+    MakeRelax(s);
+    repairSettings_ = s;
+}
+
+auto AngleBasedFlattening::overlapRepairSettings() const
+    -> const OverlapRepairSettings&
+{
+    return repairSettings_;
+}
+
+auto AngleBasedFlattening::overlapReport() const
+    -> const std::pair<OverlapReport, std::optional<OverlapReport>>&
+{
+    return overlapReport_;
+}

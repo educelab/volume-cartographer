@@ -34,6 +34,8 @@ auto main(int argc, char** argv) -> int
         ("solver,s", po::value<std::string>()->default_value("SparseLU"),
             "Numerical solver method. Affects both ABF and LSCM steps. "
             "Ignored for the LSCM step when using HLSCM methods: [SparseLU, CG]")
+        ("repair-overlaps", "Repair overlap in the flattened layout. "
+            "Separates parts of the boundary that lie on top of each other.")
         ("threads,t", po::value<int>()->default_value(0), "Maximum number of threads")
         ("log-level", po::value<std::string>()->default_value("info"),
              "Options: off, critical, error, warn, info, debug");
@@ -117,6 +119,7 @@ auto main(int argc, char** argv) -> int
     abf.setUseABF(useABF);
     abf.setUseHLSCM(useHLSCM);
     abf.setSolver(solver);
+    abf.setRepairOverlaps(parsed.count("repair-overlaps") > 0);
     abf.setMesh(mesh);
     mesh = abf.compute();
 
