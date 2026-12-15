@@ -182,7 +182,7 @@ auto GetUVOpts() -> po::options_description
             "  1 = Conjugate Gradient")
         ("uv-repair-overlaps", "Repair overlap in the ABF/LSCM layout. "
             "Separates parts of the boundary that lie on top of each other. "
-            "Ignored for orthographic projection.")
+            "Ignored for orthographic projection and reused UV maps.")
         ("uv-reuse", "If input-mesh is specified, attempt to use its existing "
             "UV map instead of generating a new one.")
         ("uv-align-to-axis", po::value<UVMap::AlignmentAxis>(),
@@ -825,6 +825,10 @@ auto main(int argc, char* argv[]) -> int
                 parsed["uv-algorithm"].as<int>());
             return EXIT_FAILURE;
         }
+    } else if (parsed.count("uv-repair-overlaps") > 0) {
+        Logger()->warn(
+            "Provided '--uv-repair-overlaps', but overlap repair isn't "
+            "available for UV maps loaded with '--uv-reuse'. Ignoring.");
     }
 
     // Align to axis

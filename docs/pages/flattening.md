@@ -158,8 +158,9 @@ The counts mean:
 | Degenerate faces | Faces with zero area or coordinates that aren't finite |
 | Inverted boundary loops | Boundary loops wound like an outer boundary that aren't the outer boundary |
 
-The warning suggests repair only when it finds boundary crossings or inverted
-loops, because repair doesn't fix flipped or degenerate faces.
+The warning suggests repair only when it finds boundary crossings. Repair
+doesn't fix flipped faces, degenerate faces, or inverted loops that cross
+nothing.
 
 ### Repairing overlap
 
@@ -186,7 +187,8 @@ unrepaired layout is kept. If only the relaxation step fails, the repaired but
 unrelaxed layout is kept.
 
 @note Overlap repair isn't available for orthographic projection
-(`--uv-algorithm 2` in `vc_render`). The flag is ignored with a warning.
+(`--uv-algorithm 2` in `vc_render`) or for UV maps loaded with `--uv-reuse`. The
+flag is ignored with a warning.
 
 ### Overlap repair in C++
 

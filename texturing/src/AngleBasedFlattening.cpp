@@ -208,8 +208,9 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
     const auto check = CheckOverlap(hem);
     overlapReport_.first = check;
     if (check.hasOverlap()) {
-        // Repair only fixes boundary overlap, not flipped/degenerate faces
-        const auto repairable = check.crossings > 0 or check.invertedLoops > 0;
+        // Repair only separates crossing boundaries. OpenABF does nothing for
+        // a layout without crossings, even if it has inverted loops.
+        const auto repairable = check.crossings > 0;
         Logger()->warn(
             "Flattened layout overlaps itself: {}.{}", Describe(check),
             repairable and not repairOverlaps_

@@ -194,9 +194,10 @@ public:
     /**
      * @brief Whether to repair overlap found after LSCM
      *
-     * Repair separates boundaries that lie on top of each other and inverted
-     * boundary loops. It does not fix flipped or degenerate faces. It runs
-     * only if the layout overlaps, and the layout is checked again afterwards.
+     * Repair separates boundaries that cross each other. It does not fix
+     * flipped faces, degenerate faces, or inverted loops that cross nothing.
+     * It runs only if the layout overlaps, and the layout is checked again
+     * afterwards.
      * If repair fails, the unrepaired layout is kept and a warning is logged.
      * Default: `false`.
      */

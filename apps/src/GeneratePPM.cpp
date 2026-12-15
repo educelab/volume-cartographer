@@ -39,7 +39,8 @@ auto main(int argc, char* argv[]) -> int
             "Numerical solver method (ignored for HLSCM methods): "
             "[SparseLU, CG]")
         ("uv-repair-overlaps", "Repair overlap in the flattened layout. "
-            "Separates parts of the boundary that lie on top of each other.")
+            "Separates parts of the boundary that lie on top of each other. "
+            "Ignored for reused UV maps.")
         ("orient-normals", "Auto-orient surface normals towards the mesh centroid");
     // clang-format on
 
@@ -123,6 +124,10 @@ auto main(int argc, char* argv[]) -> int
 
         // Get UV map
         uvMap = abf.getUVMap();
+    } else if (parsed.count("uv-repair-overlaps") > 0) {
+        vc::Logger()->warn(
+            "Provided '--uv-repair-overlaps', but overlap repair isn't "
+            "available for UV maps loaded with '--uv-reuse'. Ignoring.");
     }
 
     auto width = static_cast<std::size_t>(std::ceil(uvMap->ratio().width));

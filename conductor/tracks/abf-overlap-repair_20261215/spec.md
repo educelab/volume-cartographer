@@ -20,7 +20,7 @@ As a person flattening segmentations, I want to be told when a flattened layout 
 ## Acceptance Criteria
 
 - [x] OpenABF is pinned to `6a314139fd48d1c13a90baa200ebd706e014b31c`
-- [x] Every `AngleBasedFlattening::compute()` (ABF and LSCM-only, standard and hierarchical LSCM) checks the layout after LSCM. When it isn't injective, a warning gives counts of boundary crossings, flipped faces, degenerate faces and inverted loops. The warning suggests overlap repair only when there are crossings or inverted loops.
+- [x] Every `AngleBasedFlattening::compute()` (ABF and LSCM-only, standard and hierarchical LSCM) checks the layout after LSCM. When it isn't injective, a warning gives counts of boundary crossings, flipped faces, degenerate faces and inverted loops. The warning suggests overlap repair only when there are crossings, since OpenABF does nothing for a layout without them.
 - [x] `setRepairOverlaps(bool)` (default `false`) runs the repair. Afterwards the layout is checked again and a warning is logged if any defects remain.
 - [x] `overlapReport()` returns `std::pair<OverlapReport, std::optional<OverlapReport>>`: the check after LSCM, and the check after repair when repair ran
 - [x] `OverlapRepairSettings` has all 12 OpenABF tuning settings with upstream's default values. A test fails if those defaults drift from OpenABF's.
