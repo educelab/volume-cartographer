@@ -4,7 +4,7 @@
 
 **Strict.** Tests must be written before or alongside implementation. New functionality is not considered complete without corresponding tests. Each test compiles to its own binary registered with CTest (e.g., `vc_core_UVMapTest`).
 
-- Unit tests live in `{module}/tests/` and are named `{Module}_{FeatureName}Test.cpp`
+- Unit tests live in `{module}/test/` and are named `{FeatureName}Test.cpp`. Add each one to `test_srcs` in the module's `CMakeLists.txt`
 - Tests run with working directory `build/bin/`
 - Run all tests: `ctest -V --test-dir build/`
 - Run a specific test: `ctest -V --test-dir build/ -R <test_name>`
@@ -27,9 +27,9 @@ Scopes should match module names: `core`, `segmentation`, `meshing`, `texturing`
 
 ## Code Review
 
-**Required for all changes.** All work merges to `develop` via pull request. No direct pushes to `develop` or `main`.
+**Required for all changes.** All work merges to `develop` via pull request. No direct pushes to `develop`.
 
-- PRs must pass CI (build + tests + clang-format check) before merge
+- PRs must pass CI (build + tests) and be clang-format clean before merge. GitHub Actions doesn't check formatting, so run `git clang-format develop` locally
 - At least one approving review required
 
 ## Verification Checkpoints
@@ -56,8 +56,7 @@ backlog → in_progress → review → verified → complete
 
 ## Branch Strategy
 
-- `develop` — integration branch, always deployable
-- `main` — stable release branch
+- `develop` — default and integration branch, always deployable. Releases are `v*` tags
 - Feature branches: `feat/<track-id>/<short-description>`
 - Fix branches: `fix/<track-id>/<short-description>`
 

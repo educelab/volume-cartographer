@@ -25,15 +25,17 @@
 | Eigen | Linear algebra |
 | spdlog | Logging |
 | pybind11 | Python bindings |
+| smgl | Node-graph pipeline abstraction |
+| libcore | Supporting core utilities |
+
+These must be installed before configuring (pybind11 only when building the bindings). smgl and libcore come from the `educelab/code` Homebrew tap or a source build.
 
 ## In-Source Dependencies (FetchContent)
 
 | Library | Role |
 |---------|------|
 | OpenABF | ABF++/LSCM UV flattening |
-| smgl | Node-graph pipeline abstraction |
 | bvh | Bounding volume hierarchy |
-| libcore | Supporting core utilities |
 | ACVD | Anisotropic mesh remeshing |
 | indicators | CLI progress bars |
 | googletest | Unit testing framework |
@@ -51,4 +53,4 @@
 ## CI/CD
 
 - GitHub Actions for build, test, and release workflows
-- clang-format enforcement on all PRs (`git clang-format develop`)
+- clang-format is required on all PRs but not checked by GitHub Actions; run `git clang-format develop` locally
