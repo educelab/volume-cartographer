@@ -180,6 +180,9 @@ auto GetUVOpts() -> po::options_description
             "HierarchicalLSCM options:\n"
             "  0 = SparseLU\n"
             "  1 = Conjugate Gradient")
+        ("uv-repair-overlaps", "Repair overlap in the ABF/LSCM layout. "
+            "Separates parts of the boundary that lie on top of each other. "
+            "Ignored for orthographic projection.")
         ("uv-reuse", "If input-mesh is specified, attempt to use its existing "
             "UV map instead of generating a new one.")
         ("uv-align-to-axis", po::value<UVMap::AlignmentAxis>(),
@@ -792,6 +795,7 @@ auto main(int argc, char* argv[]) -> int
                 (method == FlatteningAlgorithm::ABF_HLSCM ||
                  method == FlatteningAlgorithm::HLSCM);
             flatten->solver = solver;
+            flatten->repairOverlaps = parsed.count("uv-repair-overlaps") > 0;
             results["uvMap"] = &flatten->uvMap;
             results["uvMesh"] = &flatten->output;
 
@@ -803,6 +807,11 @@ auto main(int argc, char* argv[]) -> int
 
         // Orthographic
         else if (method == FlatteningAlgorithm::Orthographic) {
+            if (parsed.count("uv-repair-overlaps") > 0) {
+                Logger()->warn(
+                    "Provided '--uv-repair-overlaps', but overlap repair isn't "
+                    "available for orthographic projection. Ignoring.");
+            }
             auto flatten = graph->insertNode<OrthographicFlatteningNode>();
             flatten->input = *results["mesh"];
             results["uvMap"] = &flatten->uvMap;
