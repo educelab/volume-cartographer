@@ -1,12 +1,24 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <utility>
 
 #include <OpenABF/OpenABF.hpp>
+#include <spdlog/sinks/ostream_sink.h>
 
+#include "vc/core/shapes/Plane.hpp"
 #include "vc/core/shapes/ShapePrimitive.hpp"
 #include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/SimpleMesh.hpp"
+#include "vc/core/util/Logging.hpp"
+#include "vc/testing/ParsingHelpers.hpp"
+#include "vc/testing/TestingUtils.hpp"
 #include "vc/texturing/AngleBasedFlattening.hpp"
 
 using namespace volcart;
@@ -68,13 +80,47 @@ auto CheckLayout(const ITKMesh::Pointer& flat) -> OpenABF::InjectivityResult
     return OpenABF::CheckInjectivity(hem);
 }
 
-auto Flatten(const ITKMesh::Pointer& mesh, bool useABF) -> AngleBasedFlattening
+auto Flatten(const ITKMesh::Pointer& mesh, bool useABF, bool useHLSCM = false)
+    -> AngleBasedFlattening
 {
     AngleBasedFlattening abf(mesh);
     abf.setUseABF(useABF);
+    abf.setUseHLSCM(useHLSCM);
     abf.compute();
     return abf;
 }
+
+/** Copies everything logged while in scope */
+class LogCapture
+{
+public:
+    LogCapture()
+        : sink_{std::make_shared<spdlog::sinks::ostream_sink_mt>(stream_)}
+    {
+        Logger()->sinks().push_back(sink_);
+    }
+    ~LogCapture()
+    {
+        auto& sinks = Logger()->sinks();
+        sinks.erase(
+            std::remove(sinks.begin(), sinks.end(), sink_), sinks.end());
+    }
+    LogCapture(const LogCapture&) = delete;
+    auto operator=(const LogCapture&) -> LogCapture& = delete;
+
+    [[nodiscard]] auto contains(const std::string& text) const -> bool
+    {
+        return stream_.str().find(text) != std::string::npos;
+    }
+
+private:
+    std::ostringstream stream_;
+    std::shared_ptr<spdlog::sinks::ostream_sink_mt> sink_;
+};
+
+/** Each flattening path, as {useABF, useHLSCM} */
+constexpr std::array<std::pair<bool, bool>, 4> PATHS{
+    {{true, false}, {false, false}, {true, true}, {false, true}}};
 }  // namespace
 
 // Guards the fixture: the rest of this file relies on the helix overlapping
@@ -86,4 +132,61 @@ TEST(ABFOverlapTest, HelixLayoutsCross)
         EXPECT_FALSE(CheckLayout(abf.getMesh()).crossings.empty())
             << "useABF: " << useABF;
     }
+}
+
+TEST(ABFOverlapTest, HelixReportsOverlap)
+{
+    auto mesh = HelixStrip().itkMesh();
+    for (const auto& [useABF, useHLSCM] : PATHS) {
+        SCOPED_TRACE(
+            "useABF: " + std::to_string(useABF) +
+            ", useHLSCM: " + std::to_string(useHLSCM));
+        LogCapture log;
+        auto abf = Flatten(mesh, useABF, useHLSCM);
+        const auto& [check, recheck] = abf.overlapReport();
+        EXPECT_TRUE(check.hasOverlap());
+        EXPECT_EQ(check.crossings, CheckLayout(abf.getMesh()).crossings.size());
+        EXPECT_FALSE(recheck.has_value());
+        EXPECT_TRUE(log.contains("overlaps itself"));
+        EXPECT_TRUE(log.contains("overlap repair"));
+    }
+}
+
+TEST(ABFOverlapTest, PlaneReportsNoOverlap)
+{
+    std::vector<SimpleMesh::Vertex> saved;
+    std::vector<SimpleMesh::Cell> savedCells;
+    volcart::testing::ParsingHelpers::ParseOBJFile(
+        "abf_Plane.obj", saved, savedCells);
+
+    LogCapture log;
+    auto abf = Flatten(shapes::Plane().itkMesh(), true);
+    const auto& [check, recheck] = abf.overlapReport();
+    EXPECT_FALSE(check.hasOverlap());
+    EXPECT_EQ(check.crossings, 0);
+    EXPECT_EQ(check.flippedFaces, 0);
+    EXPECT_EQ(check.degenerateFaces, 0);
+    EXPECT_EQ(check.invertedLoops, 0);
+    EXPECT_FALSE(recheck.has_value());
+    EXPECT_FALSE(log.contains("overlaps itself"));
+
+    auto out = abf.getMesh();
+    ASSERT_EQ(out->GetNumberOfPoints(), saved.size());
+    for (std::size_t i = 0; i < saved.size(); ++i) {
+        volcart::testing::SmallOrClose(out->GetPoint(i)[0], saved[i].x);
+        volcart::testing::SmallOrClose(out->GetPoint(i)[1], saved[i].y);
+        volcart::testing::SmallOrClose(out->GetPoint(i)[2], saved[i].z);
+    }
+}
+
+TEST(ABFOverlapTest, ReportResetsOnCompute)
+{
+    AngleBasedFlattening abf(HelixStrip().itkMesh());
+    abf.compute();
+    ASSERT_TRUE(abf.overlapReport().first.hasOverlap());
+
+    abf.setMesh(shapes::Plane().itkMesh());
+    abf.compute();
+    EXPECT_FALSE(abf.overlapReport().first.hasOverlap());
+    EXPECT_FALSE(abf.overlapReport().second.has_value());
 }

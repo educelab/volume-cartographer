@@ -28,7 +28,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 ### Tasks
 
 - [x] Task 2.1: Add `texturing/test/ABFOverlapTest.cpp` (binary `vc_texturing_ABFOverlapTest`) with a helical-strip mesh builder. Confirm that ABF and LSCM-only layouts of it have boundary crossings (switch to the cone-like strip if they don't).
-- [ ] Task 2.2: Write failing tests:
+- [x] Task 2.2: Write failing tests:
   - the helix reports overlap in `overlapReport().first`, and `.second` is empty
   - the plane fixture reports none and still matches its saved points
   - the report is reset on each `compute()`
