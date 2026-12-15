@@ -8,7 +8,7 @@
 git clang-format develop
 ```
 
-CI will reject PRs that fail clang-format compliance. The `.clang-format` file in the repo root defines all formatting rules — do not override it inline.
+Unformatted code won't be merged, but GitHub Actions doesn't check formatting, so run this locally. The `.clang-format` file in the repo root defines all formatting rules — do not override it inline.
 
 ## Naming Conventions
 
@@ -37,7 +37,7 @@ Do not use `using namespace volcart;` or `using namespace std;` in headers.
 
 - Use `#pragma once` (not include guards)
 - Keep headers minimal — forward-declare where possible
-- Public API headers go in `{module}/include/VC/{Module}/`
+- Public API headers go in `{module}/include/vc/{module}/`
 - Internal headers go in `{module}/src/`
 
 ## Classes
@@ -73,7 +73,7 @@ Do not use `using namespace volcart;` or `using namespace std;` in headers.
 
 ## Testing
 
-- Every new class or algorithm gets a corresponding `{Module}_{FeatureName}Test.cpp`
+- Every new class or algorithm gets a corresponding `{module}/test/{FeatureName}Test.cpp`
 - Tests use GoogleTest (`TEST`, `TEST_F`, `EXPECT_*`, `ASSERT_*`)
-- Test binaries are named `vc_{module}_{TestName}` and registered with CTest
+- Test binaries are named `vc_{module}_{FeatureName}Test` and registered with CTest
 - Do not use `main()` in test files — use `gtest_main`

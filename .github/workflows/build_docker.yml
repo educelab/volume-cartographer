@@ -3,6 +3,11 @@ on:
   push:
     branches: ["develop"]
     tags: ["v*"]
+    # Not evaluated for tag pushes, so releases always build
+    paths-ignore:
+      - "**.md"
+      - "conductor/**"
+      - "docs/images/**"
 
 concurrency: docker
 

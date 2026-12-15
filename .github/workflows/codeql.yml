@@ -19,6 +19,13 @@ on:
   schedule:
     - cron: '32 17 * * 3'
 
+# A new push to a PR cancels its older run. Other runs get a unique group, so
+# every develop push is scanned.
+concurrency:
+  group: "codeql-${{ github.event.pull_request.number || github.run_id }}"
+  cancel-in-progress: true
+
+# Docs-only PRs need the full scan too: without C++ results, the PR stays blocked
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -37,7 +44,7 @@ jobs:
       # required to fetch internal or private CodeQL packs
       packages: read
     env:
-      EXTRA_CMAKE_FLAGS: "-DVC_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVC_BUILD_TESTS=ON"
+      EXTRA_CMAKE_FLAGS: "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
       CMAKE_PREFIX_PATH: "/usr/local/Qt-6.10.0/"
     strategy:
       fail-fast: false

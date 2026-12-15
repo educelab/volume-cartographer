@@ -102,22 +102,22 @@ platforms.
 * CMake 3.28+
 * OpenCV 3+
 * Insight Toolkit (itk) 4.10+
-* Visualization Toolkit (vtk) 7 or 8
+* Visualization Toolkit (vtk) 9
 * [ACVD](https://gitlab.com/educelab/acvd) mesh simplification library
 * [libtiff](https://gitlab.com/libtiff/libtiff) 4.0+
-* Eigen3 3.2+
+* Eigen3 3.3+
 * spdlog 1.4.2+
 * [smgl](https://github.com/educelab/smgl) 0.11.0+: Must be installed on the
 system (e.g. via the `educelab/code` Homebrew tap or built from source); it is
 not fetched automatically
 * [libcore](https://github.com/educelab/libcore) 0.3.0+: Same as smgl, must be
 installed on the system
-* Boost Program Options 1.58+: Required if building applications or utilities
+* Boost Program Options 1.70+: Required if building applications or utilities
 * Qt 6.5+: Required if building GUI applications or utilities
 
 **Optional**
 * OpenMP: For multi-threading certain algorithms
-* Boost Filesystem 1.58+
+* Boost Filesystem 1.70+
     - This project will automatically check if the compiler provides
     `std::filesystem`. If it is not found, then Boost Filesystem is required.
     This behavior can be controlled with the `VC_USE_BOOSTFS` CMake flag
