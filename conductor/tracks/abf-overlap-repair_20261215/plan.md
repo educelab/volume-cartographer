@@ -44,7 +44,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 
 ### Tasks
 
-- [ ] Task 3.1: Write failing tests:
+- [x] Task 3.1: Write failing tests:
   - with repair on, the helix's `overlapReport().second` has no overlap, for both ABF and LSCM-only
   - the output stays in the XZ plane with finite values, and its surface area matches the input
   - the plane fixture with repair on matches its saved points

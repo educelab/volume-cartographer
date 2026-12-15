@@ -8,6 +8,7 @@
 #include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include <OpenABF/OpenABF.hpp>
 #include <spdlog/sinks/ostream_sink.h>
@@ -17,6 +18,7 @@
 #include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/types/SimpleMesh.hpp"
 #include "vc/core/util/Logging.hpp"
+#include "vc/core/util/MeshMath.hpp"
 #include "vc/testing/ParsingHelpers.hpp"
 #include "vc/testing/TestingUtils.hpp"
 #include "vc/texturing/AngleBasedFlattening.hpp"
@@ -80,14 +82,31 @@ auto CheckLayout(const ITKMesh::Pointer& flat) -> OpenABF::InjectivityResult
     return OpenABF::CheckInjectivity(hem);
 }
 
-auto Flatten(const ITKMesh::Pointer& mesh, bool useABF, bool useHLSCM = false)
-    -> AngleBasedFlattening
+auto Flatten(
+    const ITKMesh::Pointer& mesh,
+    bool useABF,
+    bool useHLSCM = false,
+    bool repair = false) -> AngleBasedFlattening
 {
     AngleBasedFlattening abf(mesh);
     abf.setUseABF(useABF);
     abf.setUseHLSCM(useHLSCM);
+    abf.setRepairOverlaps(repair);
     abf.compute();
     return abf;
+}
+
+void ExpectMatchesSaved(const ITKMesh::Pointer& out, const std::string& path)
+{
+    std::vector<SimpleMesh::Vertex> saved;
+    std::vector<SimpleMesh::Cell> savedCells;
+    volcart::testing::ParsingHelpers::ParseOBJFile(path, saved, savedCells);
+    ASSERT_EQ(out->GetNumberOfPoints(), saved.size());
+    for (std::size_t i = 0; i < saved.size(); ++i) {
+        volcart::testing::SmallOrClose(out->GetPoint(i)[0], saved[i].x);
+        volcart::testing::SmallOrClose(out->GetPoint(i)[1], saved[i].y);
+        volcart::testing::SmallOrClose(out->GetPoint(i)[2], saved[i].z);
+    }
 }
 
 /** Copies everything logged while in scope */
@@ -154,11 +173,6 @@ TEST(ABFOverlapTest, HelixReportsOverlap)
 
 TEST(ABFOverlapTest, PlaneReportsNoOverlap)
 {
-    std::vector<SimpleMesh::Vertex> saved;
-    std::vector<SimpleMesh::Cell> savedCells;
-    volcart::testing::ParsingHelpers::ParseOBJFile(
-        "abf_Plane.obj", saved, savedCells);
-
     LogCapture log;
     auto abf = Flatten(shapes::Plane().itkMesh(), true);
     const auto& [check, recheck] = abf.overlapReport();
@@ -169,14 +183,7 @@ TEST(ABFOverlapTest, PlaneReportsNoOverlap)
     EXPECT_EQ(check.invertedLoops, 0);
     EXPECT_FALSE(recheck.has_value());
     EXPECT_FALSE(log.contains("overlaps itself"));
-
-    auto out = abf.getMesh();
-    ASSERT_EQ(out->GetNumberOfPoints(), saved.size());
-    for (std::size_t i = 0; i < saved.size(); ++i) {
-        volcart::testing::SmallOrClose(out->GetPoint(i)[0], saved[i].x);
-        volcart::testing::SmallOrClose(out->GetPoint(i)[1], saved[i].y);
-        volcart::testing::SmallOrClose(out->GetPoint(i)[2], saved[i].z);
-    }
+    ExpectMatchesSaved(abf.getMesh(), "abf_Plane.obj");
 }
 
 TEST(ABFOverlapTest, ReportResetsOnCompute)
@@ -189,4 +196,49 @@ TEST(ABFOverlapTest, ReportResetsOnCompute)
     abf.compute();
     EXPECT_FALSE(abf.overlapReport().first.hasOverlap());
     EXPECT_FALSE(abf.overlapReport().second.has_value());
+}
+
+TEST(ABFOverlapTest, RepairDefaultsOff)
+{
+    EXPECT_FALSE(AngleBasedFlattening().repairOverlaps());
+}
+
+TEST(ABFOverlapTest, RepairRemovesHelixOverlap)
+{
+    auto mesh = HelixStrip().itkMesh();
+    const auto inArea = meshmath::SurfaceArea(mesh);
+    for (const auto useABF : {true, false}) {
+        SCOPED_TRACE("useABF: " + std::to_string(useABF));
+        LogCapture log;
+        auto abf = Flatten(mesh, useABF, false, true);
+        const auto& [check, recheck] = abf.overlapReport();
+        EXPECT_TRUE(check.hasOverlap());
+        ASSERT_TRUE(recheck.has_value());
+        EXPECT_FALSE(recheck->hasOverlap());
+        EXPECT_FALSE(log.contains("remain"));
+
+        auto out = abf.getMesh();
+        EXPECT_TRUE(CheckLayout(out).is_injective());
+        ASSERT_EQ(out->GetNumberOfPoints(), mesh->GetNumberOfPoints());
+        for (std::size_t i = 0; i < out->GetNumberOfPoints(); ++i) {
+            const auto p = out->GetPoint(i);
+            EXPECT_TRUE(std::isfinite(p[0])) << "point " << i;
+            EXPECT_DOUBLE_EQ(p[1], 0.0) << "point " << i;
+            EXPECT_TRUE(std::isfinite(p[2])) << "point " << i;
+        }
+        EXPECT_NEAR(meshmath::SurfaceArea(out), inArea, inArea * 1e-9);
+    }
+}
+
+TEST(ABFOverlapTest, RepairLeavesPlaneUnchanged)
+{
+    for (const auto& [useABF, path] :
+         {std::pair{true, "abf_Plane.obj"},
+          std::pair{false, "abf_Plane_LSCMOnly.obj"}}) {
+        SCOPED_TRACE(path);
+        auto abf = Flatten(shapes::Plane().itkMesh(), useABF, false, true);
+        EXPECT_FALSE(abf.overlapReport().first.hasOverlap());
+        EXPECT_FALSE(abf.overlapReport().second.has_value());
+        ExpectMatchesSaved(abf.getMesh(), path);
+    }
 }

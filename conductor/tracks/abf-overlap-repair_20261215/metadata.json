@@ -11,11 +11,11 @@
   },
   "tasks": {
     "total": 17,
-    "completed": 7
+    "completed": 8
   },
   "github_issue": 155,
   "current_phase": 3,
-  "current_task": "3.1",
+  "current_task": "3.2",
   "commits": [
     "8557e126: chore(texturing): pin OpenABF to develop for overlap repair",
     "41504ab5: test(texturing): add helical strip overlap fixture (abf-overlap-repair_20261215)",
