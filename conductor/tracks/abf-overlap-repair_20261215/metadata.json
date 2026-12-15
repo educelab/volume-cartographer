@@ -2,9 +2,9 @@
   "id": "abf-overlap-repair_20261215",
   "title": "ABF UV Overlap Detection and Repair",
   "type": "feature",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-12-15T00:00:00Z",
-  "updated": "2026-12-15T12:00:00Z",
+  "updated": "2026-12-15T16:53:35Z",
   "phases": {
     "total": 4,
     "completed": 4
@@ -33,7 +33,12 @@
     "2261c7d8: feat(graph): add repairOverlaps port and settings to ABFNode (abf-overlap-repair_20261215)",
     "294a82ac: feat(apps): add --uv-repair-overlaps to vc_render (abf-overlap-repair_20261215)",
     "85aefa54: feat(apps): add overlap repair flags to vc_generate_ppm and vc_flatten_mesh (abf-overlap-repair_20261215)",
-    "877cc996: docs: describe ABF overlap check and repair (abf-overlap-repair_20261215)"
+    "877cc996: docs: describe ABF overlap check and repair (abf-overlap-repair_20261215)",
+    "64c662a8: chore: complete phase 4 and final verification (abf-overlap-repair_20261215)",
+    "1996d2dd: chore: record PR in track plan (abf-overlap-repair_20261215)",
+    "457571ab: fix(texturing): correct overlap repair advice and warn on reused UV maps (abf-overlap-repair_20261215)",
+    "f7fda173: refactor(texturing): skip overlap repair without crossings and simplify (abf-overlap-repair_20261215)",
+    "29ccfe35: docs(texturing): clarify overlap check and repair docs and warning (abf-overlap-repair_20261215)"
   ],
   "pull_request": 156
 }
