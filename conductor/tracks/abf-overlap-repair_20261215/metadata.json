@@ -7,20 +7,27 @@
   "updated": "2026-12-15T12:00:00Z",
   "phases": {
     "total": 4,
-    "completed": 2
+    "completed": 3
   },
   "tasks": {
     "total": 17,
     "completed": 13
   },
   "github_issue": 155,
-  "current_phase": 3,
-  "current_task": "3.6",
+  "current_phase": 4,
+  "current_task": "4.1",
   "commits": [
     "8557e126: chore(texturing): pin OpenABF to develop for overlap repair",
     "41504ab5: test(texturing): add helical strip overlap fixture (abf-overlap-repair_20261215)",
     "f4d8fa81: test(texturing): add failing overlap report tests (abf-overlap-repair_20261215)",
     "5495dddd: feat(texturing): add OverlapReport to AngleBasedFlattening (abf-overlap-repair_20261215)",
-    "9f513340: feat(texturing): check ABF layouts for overlap after LSCM (abf-overlap-repair_20261215)"
+    "9f513340: feat(texturing): check ABF layouts for overlap after LSCM (abf-overlap-repair_20261215)",
+    "397be362: chore: mark phase 2 complete (abf-overlap-repair_20261215)",
+    "1cb41e75: test(texturing): add failing overlap repair tests (abf-overlap-repair_20261215)",
+    "f355dfc4: test(texturing): add failing overlap repair settings tests (abf-overlap-repair_20261215)",
+    "06cd0203: test(texturing): add failing repair failure test (abf-overlap-repair_20261215)",
+    "662e39ff: feat(texturing): add overlap repair settings to AngleBasedFlattening (abf-overlap-repair_20261215)",
+    "f5c439c1: feat(texturing): repair ABF layout overlap when enabled (abf-overlap-repair_20261215)",
+    "5e9bdba8: docs(texturing): note that overlap repair ignores the solver setting (abf-overlap-repair_20261215)"
   ]
 }

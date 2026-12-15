@@ -58,7 +58,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 
 ### Verification
 
-- [ ] All `vc_texturing_ABFOverlapTest` tests pass; `vc_texturing_ABFTest` is unchanged
+- [x] All `vc_texturing_ABFOverlapTest` tests pass; `vc_texturing_ABFTest` is unchanged
 
 ## Phase 4: CLI, Graph and Docs
 
