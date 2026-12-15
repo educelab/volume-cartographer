@@ -32,4 +32,5 @@ jobs:
               code=false
             fi
           fi
+          code=false  # TEMPORARY: simulate a docs-only PR
           echo "code=${code}" | tee -a "${GITHUB_OUTPUT}"
