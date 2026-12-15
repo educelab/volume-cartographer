@@ -11,8 +11,18 @@ concurrency:
   group: "${{ github.ref }}"
   cancel-in-progress: true
 jobs:
+  changes:
+    name: Changes
+    uses: ./.github/workflows/detect_changes.yml
+    permissions:
+      pull-requests: read
+
+  # The develop ruleset requires some of these matrix jobs by name. On docs-only
+  # PRs they must still run and report, so skip their steps, not the jobs.
   debian:
     name: Debian
+    needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -30,6 +40,7 @@ jobs:
       CMAKE_PREFIX_PATH: "/usr/local/Qt-6.10.0/"
     steps:
     - name: Checkout code
+      if: needs.changes.outputs.code != 'false'
       uses: actions/checkout@v6
 
     # smgl and libcore aren't packaged for apt or bundled in ci-docker, so build
@@ -37,6 +48,7 @@ jobs:
     # BUILD_SHARED_LIBS for the dynamic matrix build) so their linkage matches the
     # vc_core we're about to build against them.
     - name: Install smgl and libcore
+      if: needs.changes.outputs.code != 'false'
       run: |
         apt-get update
         apt-get install -y --no-install-recommends curl nlohmann-json3-dev
@@ -51,15 +63,19 @@ jobs:
         ldconfig
 
     - name: Build volume-cartographer
+      if: needs.changes.outputs.code != 'false'
       run: |
         cmake -S . -B build/ -GNinja -DVC_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVC_BUILD_TESTS=ON $EXTRA_CMAKE_FLAGS
         cmake --build build/
 
     - name: Run tests
+      if: needs.changes.outputs.code != 'false'
       run: ctest -V --test-dir build/
 
   macOS:
     name: macOS
+    needs: changes
+    if: ${{ !cancelled() }}
     strategy:
       matrix:
         os:
@@ -73,17 +89,21 @@ jobs:
       EXTRA_CMAKE_FLAGS: "-DVC_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVC_BUILD_TESTS=ON"
     steps:
       - name: Checkout code
+        if: needs.changes.outputs.code != 'false'
         uses: actions/checkout@v6
 
       - name: Use the Command Line Tools
+        if: needs.changes.outputs.code != 'false'
         run: |
           sudo xcode-select -s /Library/Developer/CommandLineTools
 
       - name: Remove problematic SDKs
+        if: needs.changes.outputs.code != 'false'
         run: |
           sudo rm -rf /Library/Developer/CommandLineTools/SDKs/MacOSX${{ matrix.os.exclude_sdk }}*.sdk
 
       - name: Install dependencies
+        if: needs.changes.outputs.code != 'false'
         run: |
           # Runner images carry different Homebrew snapshots; use current formulae
           brew update
@@ -94,6 +114,7 @@ jobs:
           brew install ninja
 
       - name: Build volume-cartographer
+        if: needs.changes.outputs.code != 'false'
         run: |
           # opencv@4 is keg-only, so CMake needs to be told where it is
           cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS \
@@ -101,4 +122,5 @@ jobs:
           cmake --build build/
 
       - name: Run tests
+        if: needs.changes.outputs.code != 'false'
         run: ctest -V --test-dir build/
