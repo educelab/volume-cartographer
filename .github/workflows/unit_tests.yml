@@ -10,6 +10,14 @@ on:
 concurrency:
   group: "${{ github.ref }}"
   cancel-in-progress: true
+
+env:
+  CCACHE_DIR: /tmp/ccache
+  CCACHE_COMPILERCHECK: content
+  CCACHE_MAXSIZE: 500M
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+
 jobs:
   # Outputs code=false only when every file in a pull request is documentation.
   # Other events, and any failure to list the files, count as code changes.
@@ -65,6 +73,15 @@ jobs:
       if: needs.changes.outputs.code != 'false'
       uses: actions/checkout@v6
 
+    - name: Restore compiler cache
+      if: needs.changes.outputs.code != 'false'
+      id: ccache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ccache-${{ matrix.build.type }}.${{ matrix.image.version }}-${{ github.sha }}
+        restore-keys: ccache-${{ matrix.build.type }}.${{ matrix.image.version }}-
+
     # smgl and libcore aren't packaged for apt or bundled in ci-docker, so build
     # them from source for find_package(). Pass EXTRA_CMAKE_FLAGS (which carries
     # BUILD_SHARED_LIBS for the dynamic matrix build) so their linkage matches the
@@ -73,7 +90,7 @@ jobs:
       if: needs.changes.outputs.code != 'false'
       run: |
         apt-get update
-        apt-get install -y --no-install-recommends curl nlohmann-json3-dev
+        apt-get install -y --no-install-recommends ccache curl nlohmann-json3-dev
         mkdir -p /tmp/smgl && curl -fsSL https://github.com/educelab/smgl/archive/refs/tags/v0.11.0-rc.2.tar.gz | tar -xz --strip-components=1 -C /tmp/smgl
         cmake -S /tmp/smgl -B /tmp/smgl/build -GNinja -DCMAKE_BUILD_TYPE=Release $EXTRA_CMAKE_FLAGS \
           -DSMGL_BUILD_JSON=OFF -DSMGL_USE_BOOSTFS=OFF -DSMGL_BUILD_TESTS=OFF -DSMGL_BUILD_DOCS=OFF
@@ -89,6 +106,17 @@ jobs:
       run: |
         cmake -S . -B build/ -GNinja -DVC_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVC_BUILD_TESTS=ON $EXTRA_CMAKE_FLAGS
         cmake --build build/
+        # Keep only what this build used
+        ccache --evict-older-than 1h
+        ccache --show-stats
+
+    # Saved before the tests so that a failing test doesn't discard the cache
+    - name: Save compiler cache
+      if: needs.changes.outputs.code != 'false' && steps.ccache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.CCACHE_DIR }}
+        key: ${{ steps.ccache.outputs.cache-primary-key }}
 
     - name: Run tests
       if: needs.changes.outputs.code != 'false'
@@ -114,6 +142,15 @@ jobs:
         if: needs.changes.outputs.code != 'false'
         uses: actions/checkout@v6
 
+      - name: Restore compiler cache
+        if: needs.changes.outputs.code != 'false'
+        id: ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-macos.${{ matrix.os.version }}-${{ github.sha }}
+          restore-keys: ccache-macos.${{ matrix.os.version }}-
+
       - name: Use the Command Line Tools
         if: needs.changes.outputs.code != 'false'
         run: |
@@ -133,7 +170,7 @@ jobs:
           brew tap educelab/code
           brew trust educelab/code
           brew bundle
-          brew install ninja
+          brew install ninja ccache
 
       - name: Build volume-cartographer
         if: needs.changes.outputs.code != 'false'
@@ -142,6 +179,17 @@ jobs:
           cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS \
             -DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"
           cmake --build build/
+          # Keep only what this build used
+          ccache --evict-older-than 1h
+          ccache --show-stats
+
+      # Saved before the tests so that a failing test doesn't discard the cache
+      - name: Save compiler cache
+        if: needs.changes.outputs.code != 'false' && steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
 
       - name: Run tests
         if: needs.changes.outputs.code != 'false'
