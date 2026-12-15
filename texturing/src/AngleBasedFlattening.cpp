@@ -75,6 +75,59 @@ auto Describe(const OverlapReport& r) -> std::string
         "inverted boundary loops",
         r.crossings, r.flippedFaces, r.degenerateFaces, r.invertedLoops);
 }
+// Repair the layout in place. Failures keep the last valid layout.
+void RepairLayout(
+    const HalfEdgeMesh::Pointer& hem, const OverlapRepairSettings& settings)
+{
+    const auto repair = MakeRepair(settings);
+    const auto relax = MakeRelax(settings);
+
+    // Same steps as OpenABF::RepairOverlaps, run separately so that a solver
+    // error in relaxation can keep the repaired layout
+    Logger()->info("Repairing layout overlap");
+    const auto reference =
+        OpenABF::detail::distortion::CaptureLayoutShapes(hem);
+    OpenABF::RepairResult repaired;
+    try {
+        repaired = repair.compute(hem, reference);
+    } catch (const OpenABF::SolverException& e) {
+        Logger()->warn(
+            "Overlap repair failed with a solver error. Keeping the unrepaired "
+            "layout.");
+        Logger()->debug("SolverException: {}", e.what());
+        return;
+    }
+    Logger()->debug(
+        "Overlap repair: success: {}, iterations: {}, crossings: {}, flipped "
+        "faces: {}, moved vertices: {}",
+        repaired.success, repaired.iterations, repaired.crossings,
+        repaired.flipped_faces, repaired.moved_vertices.size());
+    if (not repaired.success) {
+        Logger()->warn(
+            "Overlap repair failed after {} iterations. Keeping the unrepaired "
+            "layout.",
+            repaired.iterations);
+        return;
+    }
+    if (repaired.moved_vertices.empty()) {
+        return;
+    }
+
+    Logger()->info("Relaxing repaired region");
+    try {
+        const auto relaxed =
+            relax.compute(hem, reference, repaired.moved_vertices);
+        Logger()->debug(
+            "Relaxation: iterations: {}, energy: {:.5g} -> {:.5g}",
+            relaxed.iterations, relaxed.initial_energy, relaxed.final_energy);
+    } catch (const OpenABF::SolverException& e) {
+        Logger()->warn(
+            "Relaxation after overlap repair failed with a solver error. "
+            "Keeping "
+            "the repaired, unrelaxed layout.");
+        Logger()->debug("SolverException: {}", e.what());
+    }
+}
 }  // namespace
 
 AngleBasedFlattening::AngleBasedFlattening(const ITKMesh::Pointer& m)
@@ -152,16 +205,29 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 
     // Overlap check
     Logger()->debug("Checking flattened layout for overlap");
-    auto& check = overlapReport_.first;
-    check = CheckOverlap(hem);
+    const auto check = CheckOverlap(hem);
+    overlapReport_.first = check;
     if (check.hasOverlap()) {
         // Repair only fixes boundary overlap, not flipped/degenerate faces
         const auto repairable = check.crossings > 0 or check.invertedLoops > 0;
         Logger()->warn(
             "Flattened layout overlaps itself: {}.{}", Describe(check),
-            repairable ? " Enable overlap repair to separate the overlapping "
-                         "boundaries."
-                       : "");
+            repairable and not repairOverlaps_
+                ? " Enable overlap repair to separate the overlapping "
+                  "boundaries."
+                : "");
+    }
+
+    // Overlap repair
+    if (repairOverlaps_ and check.hasOverlap()) {
+        RepairLayout(hem, repairSettings_);
+        const auto recheck = CheckOverlap(hem);
+        overlapReport_.second = recheck;
+        if (recheck.hasOverlap()) {
+            Logger()->warn(
+                "Layout defects remain after overlap repair: {}",
+                Describe(recheck));
+        }
     }
 
     // Fill output

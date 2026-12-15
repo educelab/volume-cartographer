@@ -53,7 +53,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
   - a non-positive margin, weight, search radius, barrier width, barrier stiffness or edge fade throws `std::invalid_argument` from the setter
 - [x] Task 3.3: Write a failing test that repair failure doesn't throw: with `repairMaxIterations = 1` on the helix, `compute()` returns, the layout matches the run without repair, and `.second` still reports overlap
 - [x] Task 3.4: Add `OverlapRepairSettings` (12 fields, upstream default values), `setRepairOverlaps` / `repairOverlaps`, and `setOverlapRepairSettings` / `overlapRepairSettings`, validating through throwaway OpenABF objects
-- [ ] Task 3.5: In `compute()`, when repair is on, run `RepairOverlaps` with the configured objects, then check again. Handle failure (keep the LSCM layout), `SolverException` from the repair (keep the LSCM layout) and `SolverException` from relaxation (keep the repaired layout), each with a warning. Log repair and relaxation statistics at debug level.
+- [x] Task 3.5: In `compute()`, when repair is on, run `RepairOverlaps` with the configured objects, then check again. Handle failure (keep the LSCM layout), `SolverException` from the repair (keep the LSCM layout) and `SolverException` from relaxation (keep the repaired layout), each with a warning. Log repair and relaxation statistics at debug level.
 - [ ] Task 3.6: Note in the `setSolver` docs that repair always uses `SimplicialLDLT`
 
 ### Verification
