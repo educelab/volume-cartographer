@@ -7,6 +7,7 @@
 | [ ] | vol-zarr-backend_20260320 | Zarr Volume Backend | 2026-03-20 | 2026-03-20 |
 | [ ] | texturing-parallel_20260320 | Parallel PPM Generation & Texturing | 2026-03-20 | 2026-03-20 |
 | [ ] | acvd-manifold_20261202 | Manifold-Safe ACVD Resampling | 2026-12-02 | 2026-12-02 |
+| [~] | abf-overlap-repair_20261215 | ABF UV Overlap Detection and Repair | 2026-12-15 | 2026-12-15 |
 
 ## Dependency Order
 
@@ -17,4 +18,5 @@ vol-abstract-iface_20260320          (no deps — start here)
     └── vol-zarr-backend_20260320    (depends on abstract iface; prefetch phase also needs cache track)
 
 acvd-manifold_20261202               (no deps)
+abf-overlap-repair_20261215          (no deps)
 ```

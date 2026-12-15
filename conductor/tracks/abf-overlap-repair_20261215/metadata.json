@@ -1,0 +1,22 @@
+{
+  "id": "abf-overlap-repair_20261215",
+  "title": "ABF UV Overlap Detection and Repair",
+  "type": "feature",
+  "status": "in_progress",
+  "created": "2026-12-15T00:00:00Z",
+  "updated": "2026-12-15T12:00:00Z",
+  "phases": {
+    "total": 4,
+    "completed": 1
+  },
+  "tasks": {
+    "total": 17,
+    "completed": 4
+  },
+  "github_issue": 155,
+  "current_phase": 2,
+  "current_task": "2.2",
+  "commits": [
+    "8557e126: chore(texturing): pin OpenABF to develop for overlap repair"
+  ]
+}

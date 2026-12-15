@@ -79,6 +79,7 @@ if(VC_BUILD_TESTS)
 # Set source files
 set(test_srcs
     test/ABFTest.cpp
+    test/ABFOverlapTest.cpp
     test/FlatteningErrorTest.cpp
     test/PPMGeneratorTest.cpp
     test/SurfaceClearanceTest.cpp
