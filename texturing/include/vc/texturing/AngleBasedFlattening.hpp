@@ -174,6 +174,9 @@ public:
     /**
      * @brief The numerical solver method
      *
+     * Used for ABF and LSCM only. Overlap repair always uses Eigen's
+     * SimplicialLDLT.
+     *
      * @note When compiled with OpenMP support, certain Eigen solvers (e.g.
      * ConjugateGradient) are multithreaded. The number of threads used is
      * controlled globally through the OpenMP and/or Eigen interfaces. See
