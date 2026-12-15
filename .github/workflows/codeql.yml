@@ -25,17 +25,10 @@ concurrency:
   group: "codeql-${{ github.event.pull_request.number || github.run_id }}"
   cancel-in-progress: true
 
+# Docs-only PRs need the full scan too: without C++ results, the PR stays blocked
 jobs:
-  changes:
-    name: Changes
-    uses: ./.github/workflows/detect_changes.yml
-    permissions:
-      pull-requests: read
-
   analyze:
     name: Analyze (${{ matrix.language }})
-    needs: changes
-    if: ${{ !cancelled() }}
     # Runner size impacts CodeQL analysis time. To learn more, please see:
     #   - https://gh.io/recommended-hardware-resources-for-running-codeql
     #   - https://gh.io/supported-runners-and-hardware-resources
@@ -56,9 +49,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Docs-only PRs skip the slow C++ scan. Python still runs because the
-        # develop ruleset requires a CodeQL result.
-        language: ${{ fromJSON(needs.changes.outputs.code == 'false' && '["python"]' || '["c-cpp", "python"]') }}
+        include:
+        - language: c-cpp
+          build-mode: manual
+        - language: python
+          build-mode: none
         # CodeQL supports the following values keywords for 'language': 'c-cpp', 'csharp', 'go', 'java-kotlin', 'javascript-typescript', 'python', 'ruby', 'swift'
         # Use `c-cpp` to analyze code written in C, C++ or both
         # Use 'java-kotlin' to analyze code written in Java, Kotlin or both
@@ -76,7 +71,7 @@ jobs:
       uses: github/codeql-action/init@v4
       with:
         languages: ${{ matrix.language }}
-        build-mode: ${{ matrix.language == 'c-cpp' && 'manual' || 'none' }}
+        build-mode: ${{ matrix.build-mode }}
         # If you wish to specify custom queries, you can do so here or in a config file.
         # By default, queries listed here will override any specified in a config file.
         # Prefix the list here with "+" to use these queries and those in the config file.
@@ -92,7 +87,7 @@ jobs:
     # 📚 See https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idstepsrun
     # smgl and libcore aren't packaged for apt or bundled in ci-docker, so build
     # them from source for find_package(). This is a static build, so static deps.
-    - if: matrix.language == 'c-cpp'
+    - if: matrix.build-mode == 'manual'
       name: Install smgl and libcore
       shell: bash
       run: |
@@ -108,7 +103,7 @@ jobs:
         cmake --build /tmp/libcore/build && cmake --install /tmp/libcore/build
         ldconfig
 
-    - if: matrix.language == 'c-cpp'
+    - if: matrix.build-mode == 'manual'
       shell: bash
       run: |
         cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS

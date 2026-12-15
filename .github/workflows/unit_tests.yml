@@ -11,11 +11,33 @@ concurrency:
   group: "${{ github.ref }}"
   cancel-in-progress: true
 jobs:
+  # Outputs code=false only when every file in a pull request is documentation.
+  # Other events, and any failure to list the files, count as code changes.
   changes:
-    name: Changes
-    uses: ./.github/workflows/detect_changes.yml
+    name: Detect code changes
     permissions:
       pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Check changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          code=true
+          if [[ -n "${PR}" ]] && files=$(gh api --paginate \
+              "repos/${GITHUB_REPOSITORY}/pulls/${PR}/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)'); then
+            echo "${files}"
+            if [[ -n "${files}" ]] && ! grep -qvE '\.md$|^conductor/|^docs/images/' <<< "${files}"; then
+              code=false
+            fi
+          fi
+          echo "code=${code}" | tee -a "${GITHUB_OUTPUT}"
 
   # The develop ruleset requires some of these matrix jobs by name. On docs-only
   # PRs they must still run and report, so skip their steps, not the jobs.
