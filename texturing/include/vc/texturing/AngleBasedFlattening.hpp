@@ -4,6 +4,8 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include <opencv2/core.hpp>
 
@@ -13,6 +15,31 @@
 
 namespace volcart::texturing
 {
+/**
+ * @brief Defects found when checking a flattened layout for overlap
+ *
+ * A layout can overlap itself even when every face is wound correctly, most
+ * often where the two sides of a crack lie on top of each other. That case
+ * only shows up as boundary crossings.
+ */
+struct OverlapReport {
+    /** Pairs of boundary edges that cross */
+    std::size_t crossings{0};
+    /** Faces wound against the rest of the layout */
+    std::size_t flippedFaces{0};
+    /** Faces with zero area or non-finite coordinates */
+    std::size_t degenerateFaces{0};
+    /** Boundary loops wound like an outer boundary but which aren't one */
+    std::size_t invertedLoops{0};
+
+    /** @brief Whether the layout has any of the defects above */
+    [[nodiscard]] auto hasOverlap() const -> bool
+    {
+        return crossings > 0 or flippedFaces > 0 or degenerateFaces > 0 or
+               invertedLoops > 0;
+    }
+};
+
 /**
  * @brief Parameterize a mesh using ABF++
  *
@@ -107,8 +134,24 @@ public:
     /**@}*/
 
     /**@{*/
-    /** @brief Compute the parameterization */
+    /**
+     * @brief Compute the parameterization
+     *
+     * The layout is always checked for overlap after LSCM, and a warning is
+     * logged if any is found. See @ref overlapReport().
+     */
     auto compute() -> ITKMesh::Pointer override;
+    /**@}*/
+
+    /**@{*/
+    /**
+     * @brief Overlap found by the last @ref compute()
+     *
+     * `first` is the check made after LSCM. `second` is the check made after
+     * overlap repair, and is empty if repair didn't run.
+     */
+    [[nodiscard]] auto overlapReport() const
+        -> const std::pair<OverlapReport, std::optional<OverlapReport>>&;
     /**@}*/
 
 private:
@@ -120,5 +163,7 @@ private:
     Solver solver_{Solver::SparseLU};
     /** Maximum number of ABF minimization iterations */
     std::size_t maxABFIterations_{DEFAULT_ITERATIONS};
+    /** Overlap checks from the last compute() */
+    std::pair<OverlapReport, std::optional<OverlapReport>> overlapReport_;
 };
 }  // namespace volcart::texturing

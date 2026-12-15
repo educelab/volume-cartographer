@@ -133,3 +133,9 @@ auto AngleBasedFlattening::useHLSCM() const -> bool { return useHLSCM_; }
 void AngleBasedFlattening::setSolver(const Solver solver) { solver_ = solver; }
 
 auto AngleBasedFlattening::solver() const -> Solver { return solver_; }
+
+auto AngleBasedFlattening::overlapReport() const
+    -> const std::pair<OverlapReport, std::optional<OverlapReport>>&
+{
+    return overlapReport_;
+}

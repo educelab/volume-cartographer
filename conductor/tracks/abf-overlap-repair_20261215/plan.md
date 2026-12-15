@@ -32,7 +32,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
   - the helix reports overlap in `overlapReport().first`, and `.second` is empty
   - the plane fixture reports none and still matches its saved points
   - the report is reset on each `compute()`
-- [ ] Task 2.3: Add `OverlapReport` (`crossings`, `flippedFaces`, `degenerateFaces`, `invertedLoops`, `hasOverlap()`) and `overlapReport()` to `AngleBasedFlattening.hpp`, keeping OpenABF out of the header
+- [x] Task 2.3: Add `OverlapReport` (`crossings`, `flippedFaces`, `degenerateFaces`, `invertedLoops`, `hasOverlap()`) and `overlapReport()` to `AngleBasedFlattening.hpp`, keeping OpenABF out of the header
 - [ ] Task 2.4: Run `CheckInjectivity` on the half-edge mesh after LSCM, fill in the report, and log the warning. Suggest repair only when there are crossings or inverted loops.
 
 ### Verification
