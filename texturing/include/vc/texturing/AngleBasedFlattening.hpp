@@ -45,28 +45,32 @@ struct OverlapReport {
  *
  * Repair runs in two steps: OpenABF's OverlapRepair pulls the overlapping
  * boundaries apart, then BarrierRelaxation relaxes the repaired region back
- * toward its original triangle shapes. Lengths are relative to the mean
- * boundary edge length of the layout. Defaults match OpenABF's.
+ * toward its original triangle shapes. Margin, search radius, and barrier
+ * width are multiples of the layout's mean boundary edge length. Defaults
+ * match OpenABF's.
  */
 struct OverlapRepairSettings {
-    /** Repair: patch size around the overlap, in edges */
+    /** Repair: size of the region that may move, in edges from the overlap */
     std::size_t repairRings{40};
     /** Repair: gap to open between overlapping sides. Must be positive. */
     double repairMargin{0.5};
     /**
-     * Repair: strength of the constraints relative to shape preservation.
+     * Repair: strength of the separation relative to shape preservation.
      * Higher values repair in fewer iterations but distort more. Must be
      * positive.
      */
     double repairWeight{10};
     /**
      * Repair: how far to look for the facing side of an overlap. Must be
-     * positive and larger than the deepest overlap.
+     * positive. Set it larger than the deepest overlap, or repair may fail.
      */
     double repairSearchRadius{10};
     /** Repair: maximum number of iterations */
     std::size_t repairMaxIterations{300};
-    /** Relaxation: patch size around the repaired vertices, in edges */
+    /**
+     * Relaxation: size of the region that may move, in edges from the
+     * repaired vertices
+     */
     std::size_t relaxRings{60};
     /**
      * Relaxation: distance at which the boundary starts to repel itself.
@@ -79,7 +83,7 @@ struct OverlapRepairSettings {
      */
     double relaxBarrierStiffness{1};
     /**
-     * Relaxation: how strongly the patch stiffens toward its edge, which
+     * Relaxation: how strongly the region stiffens toward its edge, which
      * hides the seam where relaxation stops. Must not be negative.
      */
     double relaxEdgeFade{1};
@@ -87,7 +91,10 @@ struct OverlapRepairSettings {
     std::size_t relaxMaxIterations{3000};
     /** Relaxation: number of low-progress steps in a row that ends the run */
     std::size_t relaxStallIterations{20};
-    /** Relaxation: relative energy decrease below which a step is stalled */
+    /**
+     * Relaxation: relative energy decrease below which a step counts as low
+     * progress
+     */
     double relaxTolerance{1e-7};
 };
 
@@ -209,7 +216,7 @@ public:
      */
     void setOverlapRepairSettings(const OverlapRepairSettings& s);
 
-    /** @copydoc setOverlapRepairSettings() */
+    /** @brief Current overlap repair settings */
     [[nodiscard]] auto overlapRepairSettings() const
         -> const OverlapRepairSettings&;
     /**@}*/

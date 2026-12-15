@@ -187,7 +187,7 @@ TEST(ABFOverlapTest, HelixReportsOverlap)
         EXPECT_GT(check.crossings, 0U);
         EXPECT_EQ(check.crossings, CheckLayout(abf.getMesh()).crossings.size());
         EXPECT_FALSE(recheck.has_value());
-        EXPECT_TRUE(log.contains("overlaps itself"));
+        EXPECT_TRUE(log.contains("layout has defects"));
         EXPECT_TRUE(log.contains("overlap repair"));
     }
 }
@@ -199,7 +199,7 @@ TEST(ABFOverlapTest, PlaneReportsNoOverlap)
     const auto& [check, recheck] = abf.overlapReport();
     EXPECT_FALSE(check.hasOverlap());
     EXPECT_FALSE(recheck.has_value());
-    EXPECT_FALSE(log.contains("overlaps itself"));
+    EXPECT_FALSE(log.contains("layout has defects"));
     ExpectMatchesSaved(abf.getMesh(), "abf_Plane.obj");
 }
 
@@ -272,7 +272,7 @@ TEST(ABFOverlapTest, RepairSkippedWithoutCrossings)
         ASSERT_EQ(check.crossings, 0U);
         EXPECT_GT(check.flippedFaces, 0U);
         EXPECT_FALSE(recheck.has_value());
-        EXPECT_TRUE(log.contains("overlaps itself"));
+        EXPECT_TRUE(log.contains("layout has defects"));
         EXPECT_FALSE(log.contains("Enable overlap repair"));
         EXPECT_FALSE(log.contains("Repairing layout overlap"));
         EXPECT_FALSE(log.contains("remain"));

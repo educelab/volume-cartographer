@@ -221,7 +221,7 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
                 "boundaries.";
         }
         Logger()->warn(
-            "Flattened layout overlaps itself: {}.{}", Describe(check), advice);
+            "Flattened layout has defects: {}.{}", Describe(check), advice);
 
         if (repairable and repairOverlaps_) {
             RepairLayout(hem, repairSettings_);

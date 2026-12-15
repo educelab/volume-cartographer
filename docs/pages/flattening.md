@@ -17,6 +17,9 @@ The flattening pipeline has two independent stages:
 2. **Parameterization:** Maps the 3D mesh to 2D using either AngleBasedLSCM or
    HierarchicalLSCM \cite ray2003hierarchical.
 
+The flattened layout is then checked for overlap, which can optionally be
+repaired. See *Overlap check and repair* below.
+
 ### Available methods
 
 | Method | CLI name | Description |
@@ -63,7 +66,8 @@ for more details.
 
 ### CLI usage
 
-Flattening is available through `vc_flatten_mesh` and `vc_render`:
+Flattening is available through `vc_flatten_mesh`, `vc_render`, and
+`vc_generate_ppm`:
 
 ```{.unparsed}
 # Default: ABF + LSCM with SparseLU
@@ -142,11 +146,11 @@ the same texture pixels.
 
 ### The overlap check
 
-Every ABF and LSCM flattening is checked for overlap after LSCM. If the layout
-overlaps itself, a warning like this is logged:
+Every ABF and LSCM flattening is checked after LSCM. If the check finds any
+defects, a warning like this is logged:
 
 ```{.unparsed}
-Flattened layout overlaps itself: 24 boundary crossings, 0 flipped faces, 0 degenerate faces, 0 inverted boundary loops. Enable overlap repair to separate the overlapping boundaries.
+Flattened layout has defects: 24 boundary crossings, 0 flipped faces, 0 degenerate faces, 0 inverted boundary loops. Enable overlap repair to separate the overlapping boundaries.
 ```
 
 The counts mean:
@@ -156,15 +160,19 @@ The counts mean:
 | Boundary crossings | Pairs of boundary edges that pass through each other |
 | Flipped faces | Faces wound against the rest of the layout |
 | Degenerate faces | Faces with zero area or coordinates that aren't finite |
-| Inverted boundary loops | Boundary loops wound like an outer boundary that aren't the outer boundary |
+| Inverted boundary loops | Holes that turned inside out in the layout |
 
-The warning suggests repair only when it finds boundary crossings. Repair
-doesn't fix flipped faces, degenerate faces, or inverted loops that cross
-nothing.
+The warning suggests repair only when there are boundary crossings, the only
+defect repair can fix.
+
+@note Orthographic projection (`--uv-algorithm 2` in `vc_render`) and UV maps
+loaded with `--uv-reuse` are neither checked nor repaired. The repair flags are
+ignored with a warning.
 
 ### Repairing overlap
 
-Overlap repair is off by default. Turn it on with these flags:
+Overlap repair is off by default because it's new and changes the layout. Turn
+it on with these flags:
 
 | Tool | Flag |
 |------|------|
@@ -176,20 +184,27 @@ Overlap repair is off by default. Turn it on with these flags:
 $ vc_flatten_mesh -i input.obj -o output.obj --repair-overlaps
 ```
 
-Repair runs only if the check finds boundary crossings. For other defects, the
-warning says that repair was skipped. It uses two steps from OpenABF:
-`OverlapRepair` pushes the overlapping boundaries apart, then
-`BarrierRelaxation` relaxes the repaired region back toward its original
-triangle shapes. Only the region around the overlap moves. The layout is
-checked again afterwards, and a warning is logged if any defects remain.
+Repair runs only if the check finds boundary crossings. If it finds only other
+defects, the warning says that repair was skipped.
+
+Repair has two steps, both from OpenABF: `OverlapRepair` pushes the overlapping
+boundaries apart, then `BarrierRelaxation` relaxes the repaired region back
+toward its original triangle shapes. Only the region around the overlap moves.
+
+The layout is checked again afterwards, and a warning is logged if any defects
+remain. The first warning is still logged, because it describes the layout
+before repair. If no other warning follows, the repair worked.
+
+### When repair can't help
+
+Repair isn't guaranteed to work. It's meant for narrow overlaps, such as the two
+sides of a crack, and can fail on wider ones. It also doesn't fix flipped faces,
+degenerate faces, or inverted loops that cross nothing. Fix these defects with
+other tools.
 
 If repair fails, flattening still finishes. A warning is logged and the
 unrepaired layout is kept. If only the relaxation step fails, the repaired but
 unrelaxed layout is kept.
-
-@note Overlap repair isn't available for orthographic projection
-(`--uv-algorithm 2` in `vc_render`) or for UV maps loaded with `--uv-reuse`. The
-flag is ignored with a warning.
 
 ### Overlap repair in C++
 
@@ -209,9 +224,10 @@ if (recheck and recheck->hasOverlap()) {
 ```
 
 Repair can be tuned with volcart::texturing::OverlapRepairSettings. The
-defaults match OpenABF's, and lengths are relative to the mean boundary edge
-length of the layout. Values OpenABF rejects make
-`setOverlapRepairSettings()` throw `std::invalid_argument`.
+defaults match OpenABF's. `repairMargin`, `repairSearchRadius`, and
+`relaxBarrierWidth` are multiples of the layout's mean boundary edge length.
+Values OpenABF rejects make `setOverlapRepairSettings()` throw
+`std::invalid_argument`.
 
 ```{.cpp}
 OverlapRepairSettings settings;
@@ -225,7 +241,7 @@ abf.setOverlapRepairSettings(settings);
 | `repairRings` | 40 | Size of the region repair may move, in edges from the overlap |
 | `repairMargin` | 0.5 | Gap to open between overlapping sides. Must be positive. |
 | `repairWeight` | 10 | Strength of the separation relative to shape preservation. Higher values repair in fewer iterations but distort more. Must be positive. |
-| `repairSearchRadius` | 10 | How far to look for the facing side of an overlap. Must be positive and larger than the deepest overlap. |
+| `repairSearchRadius` | 10 | How far to look for the facing side of an overlap. Must be positive. Set it larger than the deepest overlap, or repair may fail. |
 | `repairMaxIterations` | 300 | Maximum repair iterations |
 | `relaxRings` | 60 | Size of the region relaxation may move, in edges from the repaired vertices |
 | `relaxBarrierWidth` | 0.25 | Distance at which the boundary starts to repel itself. Must be positive. |
@@ -238,8 +254,9 @@ abf.setOverlapRepairSettings(settings);
 @note Repair always uses Eigen's SimplicialLDLT solver. The solver set with
 `setSolver()` applies only to ABF and LSCM.
 
-In a render graph, volcart::graph::ABFNode has a `repairOverlaps` input port,
-and saves the repair settings in its metadata under `"overlapRepair"`.
+In a render graph, volcart::ABFNode has a `repairOverlaps` input port. The
+individual settings have no ports. They're saved in the node's metadata under
+`"overlapRepair"`.
 
 ## Measuring flattening error
 
