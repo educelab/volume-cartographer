@@ -66,7 +66,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 
 - [ ] Task 4.1: `vc_render`: add `--uv-repair-overlaps` to the flattening options and pass it to `ABFNode`. Warn and ignore it with `--uv-algorithm 2`.
 - [ ] Task 4.2: `vc_generate_ppm`: `--uv-repair-overlaps`; `vc_flatten_mesh`: `--repair-overlaps`
-- [ ] Task 4.3: `ABFNode`: add a `repairOverlaps` port. Save `repairOverlaps` and an `"overlapRepair"` settings object in `serialize_`, and restore both behind `meta.contains(...)` in `deserialize_`.
+- [x] Task 4.3: `ABFNode`: add a `repairOverlaps` port. Save `repairOverlaps` and an `"overlapRepair"` settings object in `serialize_`, and restore both behind `meta.contains(...)` in `deserialize_`.
 - [ ] Task 4.4: Add an overlap check and repair section to `docs/pages/flattening.md`
 - [ ] Task 4.5: Manual check in `vc-dev`:
   - write the helix mesh to OBJ

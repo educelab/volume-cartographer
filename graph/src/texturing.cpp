@@ -127,6 +127,7 @@ ABFNode::ABFNode()
     , useABF{&abf_, &ABF::setUseABF}
     , useHLSCM{&abf_, &ABF::setUseHLSCM}
     , solver{&abf_, &ABF::setSolver}
+    , repairOverlaps{&abf_, &ABF::setRepairOverlaps}
     , output{&mesh_}
     , uvMap{&uvMap_}
 {
@@ -134,6 +135,7 @@ ABFNode::ABFNode()
     registerInputPort("useABF", useABF);
     registerInputPort("useHLSCM", useHLSCM);
     registerInputPort("solver", solver);
+    registerInputPort("repairOverlaps", repairOverlaps);
     registerOutputPort("output", output);
     registerOutputPort("uvMap", uvMap);
 
@@ -151,7 +153,23 @@ auto ABFNode::serialize_(bool useCache, const fs::path& cacheDir)
         {"useABF", abf_.useABF()},
         {"useHLSCM", abf_.useHLSCM()},
         {"solver", abf_.solver()},
-        {"abfMaxIterations", abf_.abfMaxIterations()}};
+        {"abfMaxIterations", abf_.abfMaxIterations()},
+        {"repairOverlaps", abf_.repairOverlaps()}};
+
+    const auto& rs = abf_.overlapRepairSettings();
+    meta["overlapRepair"] = {
+        {"repairRings", rs.repairRings},
+        {"repairMargin", rs.repairMargin},
+        {"repairWeight", rs.repairWeight},
+        {"repairSearchRadius", rs.repairSearchRadius},
+        {"repairMaxIterations", rs.repairMaxIterations},
+        {"relaxRings", rs.relaxRings},
+        {"relaxBarrierWidth", rs.relaxBarrierWidth},
+        {"relaxBarrierStiffness", rs.relaxBarrierStiffness},
+        {"relaxEdgeFade", rs.relaxEdgeFade},
+        {"relaxMaxIterations", rs.relaxMaxIterations},
+        {"relaxStallIterations", rs.relaxStallIterations},
+        {"relaxTolerance", rs.relaxTolerance}};
 
     if (useCache and uvMap_ and not uvMap_->empty()) {
         io::WriteUVMap(cacheDir / "uvMap.uvm", *uvMap_);
@@ -170,6 +188,33 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
     }
     abf_.setSolver(meta["solver"].get<Solver>());
     abf_.setABFMaxIterations(meta["abfMaxIterations"].get<std::size_t>());
+    if (meta.contains("repairOverlaps")) {
+        abf_.setRepairOverlaps(meta["repairOverlaps"].get<bool>());
+    }
+    if (meta.contains("overlapRepair")) {
+        // Missing keys keep their defaults
+        const auto& m = meta["overlapRepair"];
+        texturing::OverlapRepairSettings rs;
+        rs.repairRings = m.value("repairRings", rs.repairRings);
+        rs.repairMargin = m.value("repairMargin", rs.repairMargin);
+        rs.repairWeight = m.value("repairWeight", rs.repairWeight);
+        rs.repairSearchRadius =
+            m.value("repairSearchRadius", rs.repairSearchRadius);
+        rs.repairMaxIterations =
+            m.value("repairMaxIterations", rs.repairMaxIterations);
+        rs.relaxRings = m.value("relaxRings", rs.relaxRings);
+        rs.relaxBarrierWidth =
+            m.value("relaxBarrierWidth", rs.relaxBarrierWidth);
+        rs.relaxBarrierStiffness =
+            m.value("relaxBarrierStiffness", rs.relaxBarrierStiffness);
+        rs.relaxEdgeFade = m.value("relaxEdgeFade", rs.relaxEdgeFade);
+        rs.relaxMaxIterations =
+            m.value("relaxMaxIterations", rs.relaxMaxIterations);
+        rs.relaxStallIterations =
+            m.value("relaxStallIterations", rs.relaxStallIterations);
+        rs.relaxTolerance = m.value("relaxTolerance", rs.relaxTolerance);
+        abf_.setOverlapRepairSettings(rs);
+    }
 
     if (meta.contains("uvMap")) {
         auto file = meta["uvMap"].get<std::string>();

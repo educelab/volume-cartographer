@@ -56,6 +56,8 @@ public:
     smgl::InputPort<bool> useHLSCM;
     /** @copydoc ABF::setSolver(Solver) */
     smgl::InputPort<ABF::Solver> solver;
+    /** @copydoc ABF::setRepairOverlaps(bool) */
+    smgl::InputPort<bool> repairOverlaps;
     /** @brief Flattened mesh */
     smgl::OutputPort<ITKMesh::Pointer> output;
     /** @brief UVMap generated from flattened mesh */
@@ -743,7 +745,8 @@ public:
     smgl::OutputPort<ImageList> texture;
 
     /**
-     * @brief Returns a pointer to the underlying eager-mode image-complete signal
+     * @brief Returns a pointer to the underlying eager-mode image-complete
+     * signal
      *
      * Connect to this signal to receive each layer image as it is produced
      * during eager rendering. The signal is emitted with the layer index,
