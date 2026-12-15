@@ -107,7 +107,7 @@ jobs:
         cmake -S . -B build/ -GNinja -DVC_BUILD_EXAMPLES=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVC_BUILD_TESTS=ON $EXTRA_CMAKE_FLAGS
         cmake --build build/
         # Keep only what this build used
-        ccache --evict-older-than 1h
+        ccache --evict-older-than 3600s
         ccache --show-stats
 
     # Saved before the tests so that a failing test doesn't discard the cache
@@ -180,7 +180,7 @@ jobs:
             -DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"
           cmake --build build/
           # Keep only what this build used
-          ccache --evict-older-than 1h
+          ccache --evict-older-than 3600s
           ccache --show-stats
 
       # Saved before the tests so that a failing test doesn't discard the cache
