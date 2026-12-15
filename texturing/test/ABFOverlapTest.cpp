@@ -303,3 +303,31 @@ TEST(ABFOverlapTest, SettingsRejectInvalidValues)
     EXPECT_NO_THROW(abf.setOverlapRepairSettings(s));
     EXPECT_EQ(abf.overlapRepairSettings(), s);
 }
+
+TEST(ABFOverlapTest, RepairFailureKeepsLSCMLayout)
+{
+    auto mesh = HelixStrip().itkMesh();
+    auto expected = Flatten(mesh, true).getMesh();
+
+    AngleBasedFlattening abf(mesh);
+    texturing::OverlapRepairSettings s;
+    s.repairMaxIterations = 1;
+    abf.setOverlapRepairSettings(s);
+    abf.setRepairOverlaps(true);
+
+    LogCapture log;
+    ITKMesh::Pointer out;
+    ASSERT_NO_THROW(out = abf.compute());
+    const auto& [check, recheck] = abf.overlapReport();
+    EXPECT_TRUE(check.hasOverlap());
+    ASSERT_TRUE(recheck.has_value());
+    EXPECT_TRUE(recheck->hasOverlap());
+    EXPECT_EQ(recheck->crossings, check.crossings);
+    EXPECT_TRUE(log.contains("Overlap repair failed"));
+    EXPECT_TRUE(log.contains("remain"));
+
+    ASSERT_EQ(out->GetNumberOfPoints(), expected->GetNumberOfPoints());
+    for (std::size_t i = 0; i < out->GetNumberOfPoints(); ++i) {
+        EXPECT_EQ(out->GetPoint(i), expected->GetPoint(i)) << "point " << i;
+    }
+}
