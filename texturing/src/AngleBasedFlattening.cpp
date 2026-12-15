@@ -1,5 +1,7 @@
 #include "vc/texturing/AngleBasedFlattening.hpp"
 
+#include <string>
+
 #include <Eigen/IterativeLinearSolvers>
 #include <OpenABF/OpenABF.hpp>
 
@@ -25,6 +27,28 @@ using LSCM_CG = OpenABF::AngleBasedLSCM<double, HalfEdgeMesh, CG>;
 // HierarchicalLSCM (uses ConjugateGradient for warm-started hierarchy)
 using HLSCM = OpenABF::HierarchicalLSCM<double, HalfEdgeMesh, CG>;
 
+namespace
+{
+auto CheckOverlap(const HalfEdgeMesh::Pointer& hem) -> OverlapReport
+{
+    const auto result = OpenABF::CheckInjectivity(hem);
+    OverlapReport report;
+    report.crossings = result.crossings.size();
+    report.flippedFaces = result.flipped_faces.size();
+    report.degenerateFaces = result.degenerate_faces.size();
+    report.invertedLoops = result.inverted_loops.size();
+    return report;
+}
+
+auto Describe(const OverlapReport& r) -> std::string
+{
+    return fmt::format(
+        "{} boundary crossings, {} flipped faces, {} degenerate faces, {} "
+        "inverted boundary loops",
+        r.crossings, r.flippedFaces, r.degenerateFaces, r.invertedLoops);
+}
+}  // namespace
+
 AngleBasedFlattening::AngleBasedFlattening(const ITKMesh::Pointer& m)
     : FlatteningAlgorithm(m)
 {
@@ -40,6 +64,8 @@ void AngleBasedFlattening::setABFMaxIterations(std::size_t i)
 ///// Process //////
 auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 {
+    overlapReport_ = {};
+
     // Construct HEM
     auto hem = HalfEdgeMesh::New();
 
@@ -94,6 +120,20 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
         LSCM::Compute(hem);
     } else if (solver_ == Solver::ConjugateGradient) {
         LSCM_CG::Compute(hem);
+    }
+
+    // Overlap check
+    Logger()->debug("Checking flattened layout for overlap");
+    auto& check = overlapReport_.first;
+    check = CheckOverlap(hem);
+    if (check.hasOverlap()) {
+        // Repair only fixes boundary overlap, not flipped/degenerate faces
+        const auto repairable = check.crossings > 0 or check.invertedLoops > 0;
+        Logger()->warn(
+            "Flattened layout overlaps itself: {}.{}", Describe(check),
+            repairable ? " Enable overlap repair to separate the overlapping "
+                         "boundaries."
+                       : "");
     }
 
     // Fill output
