@@ -84,7 +84,7 @@ The new version also changes existing behavior (ABF solver memory reuse, `HalfEd
 - [x] `ctest` passing (apart from the known `PPMGeneratorTest.RegressionTest` failure)
 - [x] `git clang-format develop --diff` clean
 - [x] Documentation updated
-- [ ] PR opened against `develop` with two commits: the pin bump, then the feature
+- [x] PR opened against `develop`: #156 (to be squash-merged, so commits are per task)
 
 ---
 

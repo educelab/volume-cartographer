@@ -34,5 +34,6 @@
     "294a82ac: feat(apps): add --uv-repair-overlaps to vc_render (abf-overlap-repair_20261215)",
     "85aefa54: feat(apps): add overlap repair flags to vc_generate_ppm and vc_flatten_mesh (abf-overlap-repair_20261215)",
     "877cc996: docs: describe ABF overlap check and repair (abf-overlap-repair_20261215)"
-  ]
+  ],
+  "pull_request": 156
 }
