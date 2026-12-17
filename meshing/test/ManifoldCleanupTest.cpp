@@ -3,12 +3,19 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <set>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include <spdlog/sinks/ostream_sink.h>
+
 #include "vc/core/shapes/Arch.hpp"
+#include "vc/core/shapes/Plane.hpp"
 #include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/util/Logging.hpp"
 #include "vc/meshing/ManifoldCleanup.hpp"
 #include "vc/meshing/NonManifold.hpp"
 #include "vc/testing/ManifoldFixtures.hpp"
@@ -56,6 +63,52 @@ void ExpectSameMesh(const ITKMesh::Pointer& a, const ITKMesh::Pointer& b)
     for (std::size_t i = 0; i < a->GetNumberOfCells(); ++i) {
         EXPECT_EQ(GetFace(a, i), GetFace(b, i)) << "face " << i;
     }
+}
+
+/** Copies everything logged while in scope, as "level: message" lines */
+class LogCapture
+{
+public:
+    LogCapture()
+        : sink_{std::make_shared<spdlog::sinks::ostream_sink_mt>(stream_)}
+    {
+        sink_->set_pattern("%l: %v");
+        Logger()->sinks().push_back(sink_);
+    }
+    ~LogCapture()
+    {
+        auto& sinks = Logger()->sinks();
+        sinks.erase(
+            std::remove(sinks.begin(), sinks.end(), sink_), sinks.end());
+    }
+    LogCapture(const LogCapture&) = delete;
+    auto operator=(const LogCapture&) -> LogCapture& = delete;
+
+    [[nodiscard]] auto str() const -> std::string { return stream_.str(); }
+
+private:
+    std::ostringstream stream_;
+    std::shared_ptr<spdlog::sinks::ostream_sink_mt> sink_;
+};
+
+/** A 242-face plane with a separate triangle, which has the highest IDs */
+auto PlaneWithSpeck() -> ITKMesh::Pointer
+{
+    auto mesh = shapes::Plane(12, 12).itkMesh();
+    const auto v = mesh->GetNumberOfPoints();
+    for (const double x : {20.0, 21.0, 20.0}) {
+        ITKPoint p;
+        p[0] = x;
+        p[1] = 0;
+        p[2] = mesh->GetNumberOfPoints() == v + 2 ? 1 : 0;
+        mesh->SetPoint(mesh->GetNumberOfPoints(), p);
+        mesh->SetPointData(mesh->GetNumberOfPoints() - 1, ITKPixel());
+    }
+    ITKCell::CellAutoPointer cell;
+    cell.TakeOwnership(new ITKTriangle);
+    mesh->SetCell(mesh->GetNumberOfCells(), cell);
+    SetFace(mesh, mesh->GetNumberOfCells() - 1, {v, v + 1, v + 2});
+    return mesh;
 }
 
 /** Manifold, one component, consistently wound, and no unused vertices */
@@ -175,6 +228,59 @@ TEST(ManifoldCleanupTest, KeepsLargestComponent)
     ExpectSameMesh(out, CleanDisk());
     EXPECT_EQ(cleanup.removedFaces(), 2U);
     EXPECT_EQ(cleanup.removedComponents(), 1U);
+    EXPECT_EQ(cleanup.removedComponentFaces(), 2U);
+}
+
+// The bowtie faces aren't counted as part of a dropped piece
+TEST(ManifoldCleanupTest, CountsCausesSeparately)
+{
+    ManifoldCleanup cleanup;
+    cleanup.setInputMesh(BowtieDisk());
+    LogCapture log;
+    cleanup.compute();
+    EXPECT_EQ(cleanup.removedFaces(), 2U);
+    EXPECT_EQ(cleanup.removedComponents(), 0U);
+    EXPECT_EQ(cleanup.removedComponentFaces(), 0U);
+    EXPECT_EQ(
+        log.str(),
+        "info: Manifold cleanup: Removed 2 of 31 degenerate or non-manifold "
+        "faces\n");
+}
+
+TEST(ManifoldCleanupTest, WarnsWhenDroppingLargePieces)
+{
+    // The square is 2 of 34 faces
+    ManifoldCleanup cleanup;
+    cleanup.setInputMesh(TwoComponents());
+    LogCapture log;
+    cleanup.compute();
+    EXPECT_EQ(
+        log.str(),
+        "warning: Manifold cleanup: Kept only the largest connected piece. "
+        "Pieces dropped: 1, with 2 of 34 faces (5.9%)\n");
+}
+
+TEST(ManifoldCleanupTest, InfoWhenDroppingSmallPieces)
+{
+    ManifoldCleanup cleanup;
+    cleanup.setInputMesh(PlaneWithSpeck());
+    LogCapture log;
+    const auto out = cleanup.compute();
+    EXPECT_EQ(out->GetNumberOfCells(), 242U);
+    EXPECT_EQ(cleanup.removedComponentFaces(), 1U);
+    EXPECT_EQ(
+        log.str(),
+        "info: Manifold cleanup: Kept only the largest connected piece. "
+        "Pieces dropped: 1, with 1 of 243 faces (0.4%)\n");
+}
+
+TEST(ManifoldCleanupTest, LogsNothingWhenUnchanged)
+{
+    ManifoldCleanup cleanup;
+    cleanup.setInputMesh(CleanDisk());
+    LogCapture log;
+    cleanup.compute();
+    EXPECT_EQ(log.str(), "");
 }
 
 // Removing the faces around one bowtie can make another
@@ -254,4 +360,5 @@ TEST(ManifoldCleanupTest, CountsResetOnCompute)
     cleanup.compute();
     EXPECT_EQ(cleanup.removedFaces(), 0U);
     EXPECT_EQ(cleanup.removedComponents(), 0U);
+    EXPECT_EQ(cleanup.removedComponentFaces(), 0U);
 }

@@ -156,7 +156,9 @@ Mesh resampling can make these where the input has a small hole, a narrow slit,
 or a thin neck, even if the input mesh is manifold. For this reason,
 `vc_render` cleans up the mesh after resampling it. It removes the faces around
 each problem, keeps only the largest connected piece of the mesh, and reports
-how many faces it removed. Meshes without problems aren't changed.
+how many faces it removed for each reason. If the dropped pieces have 1% or
+more of the mesh's faces, this is logged as a warning, because they are likely
+real surface. Meshes without problems aren't changed.
 
 To keep the resampled mesh as is, use `--mesh-resample-no-cleanup`. The cleanup
 is also skipped for Orthographic Projection (`--uv-algorithm 2`), which can

@@ -20,6 +20,15 @@ using detail::Face;
 
 namespace
 {
+// Dropping pieces with more of the mesh than this is logged as a warning
+constexpr double LARGE_DROP_FRACTION{0.01};
+
+/** Number of components and faces removed by KeepLargestComponent */
+struct Removed {
+    std::size_t components{0};
+    std::size_t faces{0};
+};
+
 /** Remove the faces for which the predicate is true */
 template <typename Predicate>
 void RemoveFaces(std::vector<Face>& faces, Predicate predicate)
@@ -58,12 +67,9 @@ void RemoveNonManifoldFaces(std::vector<Face>& faces)
     }
 }
 
-/**
- * Remove all but the component with the most faces, and return the number of
- * components removed
- */
+/** Remove all but the component with the most faces */
 auto KeepLargestComponent(std::vector<Face>& faces, std::size_t numVertices)
-    -> std::size_t
+    -> Removed
 {
     std::vector<std::size_t> parents(numVertices);
     std::iota(parents.begin(), parents.end(), 0);
@@ -81,14 +87,15 @@ auto KeepLargestComponent(std::vector<Face>& faces, std::size_t numVertices)
     const auto components =
         sizes.size() - std::count(sizes.begin(), sizes.end(), 0);
     if (components < 2) {
-        return 0;
+        return {};
     }
     const std::size_t largest = std::distance(
         sizes.begin(), std::max_element(sizes.begin(), sizes.end()));
+    const auto before = faces.size();
     RemoveFaces(faces, [&](const Face& f) {
         return detail::FindRoot(parents, f[0]) != largest;
     });
-    return components - 1;
+    return {static_cast<std::size_t>(components - 1), before - faces.size()};
 }
 
 /** Whether a face winds from the low vertex of an edge to the high one */
@@ -228,13 +235,28 @@ auto ManifoldCleanup::compute() -> ITKMesh::Pointer
         return detail::IsDegenerate(f, numVertices);
     });
     RemoveNonManifoldFaces(faces);
-    removedComponents_ = KeepLargestComponent(faces, numVertices);
+    const auto nonManifold = numInput - faces.size();
+    const auto [components, componentFaces] =
+        KeepLargestComponent(faces, numVertices);
+    removedComponents_ = components;
+    removedComponentFaces_ = componentFaces;
     removedFaces_ = numInput - faces.size();
-    if (removedFaces_ > 0) {
+
+    if (nonManifold > 0) {
         Logger()->info(
-            "Manifold cleanup: Removed {} of {} faces (disconnected pieces "
-            "dropped: {})",
-            removedFaces_, numInput, removedComponents_);
+            "Manifold cleanup: Removed {} of {} degenerate or non-manifold "
+            "faces",
+            nonManifold, numInput);
+    }
+    if (components > 0) {
+        const auto fraction =
+            static_cast<double>(componentFaces) / static_cast<double>(numInput);
+        Logger()->log(
+            fraction >= LARGE_DROP_FRACTION ? spdlog::level::warn
+                                            : spdlog::level::info,
+            "Manifold cleanup: Kept only the largest connected piece. Pieces "
+            "dropped: {}, with {} of {} faces ({:.1f}%)",
+            components, componentFaces, numInput, 100 * fraction);
     }
 
     const auto flipped = OrientFaces(faces);
@@ -258,4 +280,9 @@ auto ManifoldCleanup::removedFaces() const -> std::size_t
 auto ManifoldCleanup::removedComponents() const -> std::size_t
 {
     return removedComponents_;
+}
+
+auto ManifoldCleanup::removedComponentFaces() const -> std::size_t
+{
+    return removedComponentFaces_;
 }

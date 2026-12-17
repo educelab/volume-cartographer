@@ -45,6 +45,12 @@ public:
      */
     [[nodiscard]] auto removedComponents() const -> std::size_t;
 
+    /**
+     * @brief Number of faces in the connected components dropped by the last
+     * call to compute(). They are included in removedFaces().
+     */
+    [[nodiscard]] auto removedComponentFaces() const -> std::size_t;
+
 private:
     /** Input mesh */
     ITKMesh::Pointer input_;
@@ -54,5 +60,7 @@ private:
     std::size_t removedFaces_{0};
     /** Number of removed components */
     std::size_t removedComponents_{0};
+    /** Number of faces in removed components */
+    std::size_t removedComponentFaces_{0};
 };
 }  // namespace volcart::meshing
