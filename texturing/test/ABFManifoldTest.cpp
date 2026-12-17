@@ -2,18 +2,117 @@
 
 #include <cmath>
 #include <cstddef>
+#include <stdexcept>
+#include <string>
 
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/util/MeshMath.hpp"
 #include "vc/meshing/ManifoldCleanup.hpp"
 #include "vc/meshing/NonManifold.hpp"
+#include "vc/testing/ManifoldFixtures.hpp"
 #include "vc/texturing/AngleBasedFlattening.hpp"
 
 using namespace volcart;
 using volcart::meshing::FindNonManifold;
 using volcart::meshing::ManifoldCleanup;
 using volcart::texturing::AngleBasedFlattening;
+
+namespace
+{
+/** Flatten a mesh that should be rejected, and return the error message */
+auto FlattenError(const ITKMesh::Pointer& mesh, bool useABF = true)
+    -> std::string
+{
+    AngleBasedFlattening abf(mesh);
+    abf.setUseABF(useABF);
+    try {
+        abf.compute();
+    } catch (const std::runtime_error& e) {
+        return e.what();
+    }
+    return "no error";
+}
+
+void ExpectContains(const std::string& text, const std::string& part)
+{
+    EXPECT_NE(text.find(part), std::string::npos) << text;
+}
+
+/** A strip with a half twist, which is manifold but has only one side */
+auto MoebiusStrip() -> ITKMesh::Pointer
+{
+    constexpr std::size_t steps{12};
+    auto mesh = ITKMesh::New();
+    for (std::size_t i = 0; i < steps; ++i) {
+        const auto t = 2 * M_PI * static_cast<double>(i) / steps;
+        for (const auto w : {-1.0, 1.0}) {
+            const auto r = 5 + w * std::cos(t / 2);
+            const double p[]{
+                r * std::cos(t), r * std::sin(t), w * std::sin(t / 2)};
+            mesh->SetPoint(mesh->GetNumberOfPoints(), p);
+        }
+    }
+    const auto addFace = [&](std::size_t a, std::size_t b, std::size_t c) {
+        ITKCell::CellAutoPointer cell;
+        cell.TakeOwnership(new ITKTriangle);
+        cell->SetPointId(0, a);
+        cell->SetPointId(1, b);
+        cell->SetPointId(2, c);
+        mesh->SetCell(mesh->GetNumberOfCells(), cell);
+    };
+    for (std::size_t i = 0; i < steps; ++i) {
+        const auto a = 2 * i;
+        // The last pair of faces joins the strip's ends, swapping its sides
+        const auto wrap = i + 1 == steps;
+        const auto c = wrap ? 1 : a + 2;
+        const auto d = wrap ? 0 : a + 3;
+        addFace(a, c, a + 1);
+        addFace(a + 1, c, d);
+    }
+    return mesh;
+}
+
+constexpr auto NOT_MANIFOLD = "Input mesh is not manifold.";
+}  // namespace
+
+TEST(ABFManifoldTest, RejectsBowtieVertex)
+{
+    for (const auto useABF : {true, false}) {
+        const auto error = FlattenError(volcart::testing::BowtieDisk(), useABF);
+        ExpectContains(error, NOT_MANIFOLD);
+        ExpectContains(error, "bowtie vertices: 1 (first: 2)");
+    }
+}
+
+TEST(ABFManifoldTest, RejectsOverusedEdge)
+{
+    const auto error = FlattenError(volcart::testing::OverusedEdgeDisk());
+    ExpectContains(error, NOT_MANIFOLD);
+    ExpectContains(error, "overused edges: 1 (first: 12-13)");
+}
+
+TEST(ABFManifoldTest, RejectsDegenerateFace)
+{
+    const auto error = FlattenError(volcart::testing::DegenerateFaceDisk());
+    ExpectContains(error, NOT_MANIFOLD);
+    ExpectContains(error, "degenerate faces: 1 (first: 32)");
+}
+
+// Passes the connectivity check, but OpenABF can't wind it consistently
+TEST(ABFManifoldTest, RejectsOneSidedMesh)
+{
+    const auto mesh = MoebiusStrip();
+    ASSERT_TRUE(FindNonManifold(mesh).isManifold());
+    ExpectContains(FlattenError(mesh), NOT_MANIFOLD);
+}
+
+TEST(ABFManifoldTest, RejectsRawACVDMesh)
+{
+    const auto error = FlattenError(ReadMesh("ACVDBowtie.obj").mesh);
+    ExpectContains(error, NOT_MANIFOLD);
+    ExpectContains(error, "bowtie vertices: 1 (first: 64)");
+}
 
 // Part of a real ACVD result that ABF couldn't flatten (#151)
 TEST(ABFManifoldTest, FlattensCleanedACVDMesh)
