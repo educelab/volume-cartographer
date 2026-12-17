@@ -1,4 +1,6 @@
 #include <cstddef>
+#include <cstdlib>
+#include <exception>
 
 #include <boost/program_options.hpp>
 #include <educelab/core/utils/String.hpp>
@@ -120,7 +122,12 @@ auto main(int argc, char* argv[]) -> int
         abf.setSolver(solver);
         abf.setRepairOverlaps(parsed.count("uv-repair-overlaps") > 0);
         abf.setMesh(mesh);
-        abf.compute();
+        try {
+            abf.compute();
+        } catch (const std::exception& e) {
+            vc::Logger()->error("Failed to flatten mesh: {}", e.what());
+            return EXIT_FAILURE;
+        }
 
         // Get UV map
         uvMap = abf.getUVMap();
