@@ -227,6 +227,9 @@ public:
      *
      * The layout is always checked for overlap after LSCM, and a warning is
      * logged if any is found. See @ref overlapReport().
+     *
+     * @throws std::runtime_error If the input mesh is not manifold. Use
+     * meshing::ManifoldCleanup to fix it.
      */
     auto compute() -> ITKMesh::Pointer override;
     /**@}*/
