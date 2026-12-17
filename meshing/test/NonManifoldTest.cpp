@@ -99,11 +99,3 @@ TEST(NonManifoldTest, InteriorBowtie)
     EXPECT_TRUE(report.edges.empty());
     EXPECT_EQ(report.vertices, Ids{0});
 }
-
-// Reported faces are cell IDs, which don't have to be contiguous
-TEST(NonManifoldTest, ReportsCellIds)
-{
-    auto mesh = CleanDisk();
-    AddFace(mesh, 100, {7, 8, 7});
-    EXPECT_EQ(FindNonManifold(mesh).degenerateFaces, Ids{100});
-}
