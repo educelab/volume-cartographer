@@ -40,7 +40,11 @@
     "f05ec03e: chore: record PR in track plan (acvd-manifold_20261202)",
     "2d79671f: test(meshing): add failing tests for collapsed triangles (acvd-manifold_20261202)",
     "17d6031c: fix(meshing): handle collapsed triangles from ACVD (acvd-manifold_20261202)",
-    "2d8f85e4: fix(apps): skip manifold cleanup for orthographic projection (acvd-manifold_20261202)"
+    "2d8f85e4: fix(apps): skip manifold cleanup for orthographic projection (acvd-manifold_20261202)",
+    "a1dca610: chore: update track after review (acvd-manifold_20261202)",
+    "643d7cbb: test(meshing): fix VTK2ITK test link error in shared builds (acvd-manifold_20261202)",
+    "0df0acb0: fix(texturing): reject unused vertices and rewind faces before flattening (acvd-manifold_20261202)",
+    "6403770b: fix(apps): measure clearance against the mesh from before cleanup (acvd-manifold_20261202)"
   ],
   "pull_request": 163
 }
