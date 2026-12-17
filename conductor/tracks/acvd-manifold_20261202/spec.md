@@ -16,7 +16,7 @@ Came out of rendering fitted surface meshes from an external segmentation tool. 
 
 ## Problem Description
 
-ACVD clusters collapse boundary features about one cluster wide (a small hole, a thin neck, the tip of a narrow slit) into **bowtie vertices**: two fans of faces meeting only at that vertex. No non-manifold edges or winding flips have been seen, only boundary bowties.
+ACVD clusters collapse boundary features about one cluster wide (a small hole, a thin neck, the tip of a narrow slit) into **bowtie vertices**: two fans of faces meeting only at that vertex. The full-roll mesh also has 6 edges used by more than two faces. No winding flips have been seen.
 
 | mesh | ACVD output | bowties |
 |---|---|---|

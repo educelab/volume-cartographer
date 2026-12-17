@@ -27,14 +27,14 @@ Shared by the cleanup and the ABF pre-check.
 
 ### Tasks
 
-- [ ] Task 2.1: Write failing tests for the cleanup: each fixture comes out manifold, single-component, consistently oriented, with no unreferenced vertices; the clean disk is unchanged; removed-face count is reported
-- [ ] Task 2.2: Implement `meshing::` cleanup class: drop degenerate faces, iterate removal of offending faces until stable, keep the largest component, re-orient by BFS over face adjacency, compact vertices
-- [ ] Task 2.3: Regression test on a reduced copy of the real ACVD output (to be added as a fixture): result flattens with ABF
+- [x] Task 2.1: Write failing tests for the cleanup: each fixture comes out manifold, single-component, consistently oriented, with no unreferenced vertices; the clean disk is unchanged; removed-face count is reported
+- [x] Task 2.2: Implement `meshing::` cleanup class: drop degenerate faces, iterate removal of offending faces until stable, keep the largest component, re-orient by BFS over face adjacency, compact vertices
+- [x] Task 2.3: Regression test on a reduced copy of the real ACVD output (to be added as a fixture): result flattens with ABF
 
 ### Verification
 
-- [ ] Cleanup tests pass
-- [ ] `vc_flatten_mesh` succeeds on the cleaned crop mesh
+- [x] Cleanup tests pass
+- [x] `vc_flatten_mesh` succeeds on the cleaned crop mesh
 
 ## Phase 3: Graph Node and vc_render
 
