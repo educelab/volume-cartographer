@@ -164,7 +164,7 @@ TEST(ManifoldCleanupTest, KeepsLargestComponent)
 TEST(ManifoldCleanupTest, RepeatsUntilStable)
 {
     // With these holes, vertex 6 is a bowtie. Removing the faces around it
-    // makes vertex 7 one too.
+    // makes vertex 7 one too, and fixing that cuts off the corner face.
     const auto disk = CleanDisk();
     const auto mesh = DeepCopy(disk, true, false);
     std::size_t id{0};
@@ -183,9 +183,9 @@ TEST(ManifoldCleanupTest, RepeatsUntilStable)
     cleanup.setInputMesh(mesh);
     const auto out = cleanup.compute();
     ExpectClean(out);
-    EXPECT_EQ(cleanup.removedFaces(), 7U);
-    EXPECT_EQ(cleanup.removedComponents(), 0U);
-    EXPECT_EQ(out->GetNumberOfCells(), 22U);
+    EXPECT_EQ(cleanup.removedFaces(), 8U);
+    EXPECT_EQ(cleanup.removedComponents(), 1U);
+    EXPECT_EQ(out->GetNumberOfCells(), 21U);
 }
 
 TEST(ManifoldCleanupTest, OrientsConsistently)
