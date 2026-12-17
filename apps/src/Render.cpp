@@ -153,6 +153,11 @@ auto GetMeshingOpts() -> po::options_description
             "  1 = Before mesh resampling\n"
             "  2 = After mesh resampling\n"
             "  3 = Both before and after mesh resampling")
+        ("mesh-resample-no-cleanup", "Keep the resampled mesh as is. By "
+            "default, faces that make it non-manifold are removed, along "
+            "with all but its largest connected piece, because ABF and LSCM "
+            "can't flatten it otherwise. Orthographic Projection always "
+            "keeps the mesh as is.")
         ("intermediate-mesh", po::value<std::string>(),"Output file path for the "
             "intermediate (i.e. scale + resampled) mesh. File is saved prior "
             "to flattening. Useful for testing meshing parameters.")
@@ -266,7 +271,8 @@ auto GetAdaptiveNeighborhoodOpts() -> po::options_description
         ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
             "Additional surface which neighborhoods must not sample, in the "
             "same space as the mesh the PPM was generated from. May be given "
-            "multiple times.")
+            "multiple times. Pieces dropped by the manifold cleanup after "
+            "resampling aren't included unless given here.")
         ("clearance-max-distance", po::value<double>()->default_value(50),
             "Farthest distance at which to look for the next surface.")
         ("clearance-margin", po::value<double>()->default_value(0.5),
@@ -728,6 +734,19 @@ auto main(int argc, char* argv[]) -> int
             auto smooth = graph->insertNode<LaplacianSmoothMeshNode>();
             smooth->input = *results["mesh"];
             results["mesh"] = &smooth->output;
+        }
+
+        // Resampling can make a manifold mesh non-manifold. Orthographic
+        // projection doesn't mind, and can also use disconnected pieces.
+        const auto orthographic = static_cast<FlatteningAlgorithm>(
+                                      parsed["uv-algorithm"].as<int>()) ==
+                                  FlatteningAlgorithm::Orthographic;
+        if (parsed.count("mesh-resample-no-cleanup") == 0 and
+            not orthographic) {
+            Logger()->debug("Adding manifold cleanup node");
+            auto cleanup = graph->insertNode<ManifoldCleanupNode>();
+            cleanup->input = *results["mesh"];
+            results["mesh"] = &cleanup->output;
         }
     }
 

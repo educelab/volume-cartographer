@@ -2,16 +2,53 @@
   "id": "acvd-manifold_20261202",
   "title": "Manifold-Safe ACVD Resampling",
   "type": "bug",
-  "status": "pending",
+  "status": "complete",
   "created": "2026-12-02T00:00:00Z",
-  "updated": "2026-12-02T00:00:00Z",
+  "updated": "2026-12-17T21:13:49Z",
   "phases": {
     "total": 4,
-    "completed": 0
+    "completed": 4
   },
   "tasks": {
     "total": 13,
-    "completed": 0
+    "completed": 13
   },
-  "github_issue": 151
+  "github_issue": 151,
+  "current_phase": 4,
+  "current_task": null,
+  "commits": [
+    "adc186f2: test(testing): add manifold and non-manifold mesh fixtures (acvd-manifold_20261202)",
+    "911da025: test(meshing): add failing non-manifold detection tests (acvd-manifold_20261202)",
+    "cbdfa513: feat(meshing): add FindNonManifold mesh check (acvd-manifold_20261202)",
+    "90da6798: chore: mark phase 1 complete (acvd-manifold_20261202)",
+    "cb427085: test(meshing): add failing manifold cleanup tests (acvd-manifold_20261202)",
+    "651d8f64: feat(meshing): add ManifoldCleanup (acvd-manifold_20261202)",
+    "57eb8273: test(texturing): add ACVD bowtie regression test (acvd-manifold_20261202)",
+    "37dc87cd: chore: mark phase 2 complete (acvd-manifold_20261202)",
+    "378ad2e0: feat(graph): add ManifoldCleanupNode (acvd-manifold_20261202)",
+    "37c997cf: feat(apps): clean up resampled meshes in vc_render (acvd-manifold_20261202)",
+    "cb5ef005: feat(meshing): log the number of faces removed by ManifoldCleanup (acvd-manifold_20261202)",
+    "7efbb6fe: chore: mark phase 3 complete (acvd-manifold_20261202)",
+    "2d1e3974: test(texturing): add failing tests for non-manifold ABF input (acvd-manifold_20261202)",
+    "3a0cc7fe: fix(texturing): reject non-manifold meshes before flattening (acvd-manifold_20261202)",
+    "70bc715e: fix(utils): report flattening errors in vc_flatten_mesh (acvd-manifold_20261202)",
+    "b5823a63: fix(apps): report flattening errors in vc_generate_ppm (acvd-manifold_20261202)",
+    "7447eaa3: docs: describe manifold cleanup and non-manifold errors (acvd-manifold_20261202)",
+    "1f4f7078: fix(texturing): reject meshes with no faces before flattening (acvd-manifold_20261202)",
+    "8cf2748b: chore: complete phase 4 and final verification (acvd-manifold_20261202)",
+    "f32ba6ce: chore: update track index (acvd-manifold_20261202)",
+    "f05ec03e: chore: record PR in track plan (acvd-manifold_20261202)",
+    "2d79671f: test(meshing): add failing tests for collapsed triangles (acvd-manifold_20261202)",
+    "17d6031c: fix(meshing): handle collapsed triangles from ACVD (acvd-manifold_20261202)",
+    "2d8f85e4: fix(apps): skip manifold cleanup for orthographic projection (acvd-manifold_20261202)",
+    "a1dca610: chore: update track after review (acvd-manifold_20261202)",
+    "643d7cbb: test(meshing): fix VTK2ITK test link error in shared builds (acvd-manifold_20261202)",
+    "0df0acb0: fix(texturing): reject unused vertices and rewind faces before flattening (acvd-manifold_20261202)",
+    "6403770b: fix(apps): measure clearance against the mesh from before cleanup (acvd-manifold_20261202)",
+    "0ee5c447: chore: update track commits (acvd-manifold_20261202)",
+    "9278405e: feat(meshing): report dropped pieces separately and warn when large (acvd-manifold_20261202)",
+    "d0229511: chore: update track commits (acvd-manifold_20261202)",
+    "74888b40: revert(apps): measure clearance against the cleaned mesh (acvd-manifold_20261202)"
+  ],
+  "pull_request": 163
 }

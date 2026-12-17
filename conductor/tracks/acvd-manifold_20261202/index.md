@@ -1,8 +1,9 @@
 # Track: Manifold-Safe ACVD Resampling
 
 **ID:** acvd-manifold_20261202
-**Status:** Pending
+**Status:** Complete
 **GitHub Issue:** #151
+**Pull Request:** [#163](https://github.com/educelab/volume-cartographer/pull/163)
 
 ## Documents
 
@@ -11,8 +12,8 @@
 
 ## Progress
 
-- Phases: 0/4 complete
-- Tasks: 0/13 complete
+- Phases: 4/4 complete
+- Tasks: 13/13 complete
 
 ## Quick Links
 

@@ -6,7 +6,7 @@
 | [ ] | vol-cache-parallel_20260320 | Volume Cache Parallel Read-Path | 2026-03-20 | 2026-03-20 |
 | [ ] | vol-zarr-backend_20260320 | Zarr Volume Backend | 2026-03-20 | 2026-03-20 |
 | [ ] | texturing-parallel_20260320 | Parallel PPM Generation & Texturing | 2026-03-20 | 2026-03-20 |
-| [ ] | acvd-manifold_20261202 | Manifold-Safe ACVD Resampling | 2026-12-02 | 2026-12-02 |
+| [x] | acvd-manifold_20261202 | Manifold-Safe ACVD Resampling | 2026-12-02 | 2026-12-17 |
 | [x] | abf-overlap-repair_20261215 | ABF UV Overlap Detection and Repair | 2026-12-15 | 2026-12-15 |
 
 ## Dependency Order

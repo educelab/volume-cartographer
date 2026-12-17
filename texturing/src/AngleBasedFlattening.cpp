@@ -1,12 +1,19 @@
 #include "vc/texturing/AngleBasedFlattening.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <iterator>
+#include <stdexcept>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <Eigen/IterativeLinearSolvers>
 #include <OpenABF/OpenABF.hpp>
 
 #include "vc/core/util/Logging.hpp"
 #include "vc/core/util/MeshMath.hpp"
+#include "vc/meshing/NonManifold.hpp"
 #include "vc/meshing/ScaleMesh.hpp"
 
 using namespace volcart;
@@ -66,6 +73,82 @@ auto MakeRelax(const OverlapRepairSettings& s) -> Relax
     relax.set_stall_iterations(s.relaxStallIterations);
     relax.set_tolerance(s.relaxTolerance);
     return relax;
+}
+
+// Throws if the mesh has degenerate faces, overused edges, or bowties
+void RequireManifold(const ITKMesh::Pointer& mesh)
+{
+    const auto report = FindNonManifold(mesh);
+    if (report.isManifold()) {
+        return;
+    }
+
+    std::string found;
+    const auto add = [&found](auto name, auto count, const auto& first) {
+        found += fmt::format(
+            "{}{}: {} (first: {})", found.empty() ? "" : ", ", name, count,
+            first);
+    };
+    if (not report.vertices.empty()) {
+        add("bowtie vertices", report.vertices.size(), report.vertices[0]);
+    }
+    if (not report.edges.empty()) {
+        const auto& [a, b] = report.edges[0];
+        add("overused edges", report.edges.size(), fmt::format("{}-{}", a, b));
+    }
+    if (not report.degenerateFaces.empty()) {
+        add("degenerate faces", report.degenerateFaces.size(),
+            report.degenerateFaces[0]);
+    }
+    throw std::runtime_error("Input mesh is not manifold. Found " + found);
+}
+
+// Throws if a vertex isn't part of any face. All vertex IDs must be valid.
+void RequireUsedVertices(const ITKMesh::Pointer& mesh)
+{
+    std::vector<bool> used(mesh->GetNumberOfPoints(), false);
+    for (const auto cell : *mesh->GetCells()) {
+        for (const auto id : cell->GetPointIdsContainer()) {
+            used[id] = true;
+        }
+    }
+    const auto count = std::count(used.begin(), used.end(), false);
+    if (count > 0) {
+        const auto first = std::find(used.begin(), used.end(), false);
+        throw std::runtime_error(
+            fmt::format(
+                "Input mesh has vertices that no face uses: {} (first: {})",
+                count, std::distance(used.begin(), first)));
+    }
+}
+
+// Insert a face, reversing it if it's wound against its neighbors. OpenABF
+// does this too, but can crash if the face's first edge isn't in conflict.
+void InsertFace(
+    const HalfEdgeMesh::Pointer& hem,
+    ITKCell::PointIdentifierContainerType ids,
+    std::size_t faceId)
+{
+    const auto conflicts = [&hem, &ids]() {
+        for (std::size_t i = 0; i < 3; ++i) {
+            const auto edge = hem->edge(ids[i], ids[(i + 1) % 3]);
+            if (edge and edge->face) {
+                return true;
+            }
+        }
+        return false;
+    };
+    if (conflicts()) {
+        std::reverse(ids.begin(), ids.end());
+        if (conflicts()) {
+            throw std::runtime_error(
+                fmt::format(
+                    "Input mesh is not manifold. Face {} can't be wound the "
+                    "same way as its neighbors.",
+                    faceId));
+        }
+    }
+    hem->insert_face(std::move(ids));
 }
 
 auto Describe(const OverlapReport& r) -> std::string
@@ -147,6 +230,15 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 {
     overlapReport_ = {};
 
+    if (mesh_->GetNumberOfCells() == 0) {
+        throw std::runtime_error("Input mesh has no faces.");
+    }
+
+    // OpenABF can crash on these meshes, so check before building one
+    Logger()->debug("Checking that input mesh is manifold");
+    RequireManifold(mesh_);
+    RequireUsedVertices(mesh_);
+
     // Construct HEM
     auto hem = HalfEdgeMesh::New();
 
@@ -163,10 +255,16 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 
     // Copy the faces
     Logger()->debug("Inserting faces into half-edge mesh");
-    for (const auto cell : *mesh_->GetCells()) {
-        hem->insert_face(cell->GetPointIdsContainer());
+    try {
+        std::size_t faceId{0};
+        for (const auto cell : *mesh_->GetCells()) {
+            InsertFace(hem, cell->GetPointIdsContainer(), faceId++);
+        }
+        hem->update_boundary();
+    } catch (const OpenABF::MeshException& e) {
+        throw std::runtime_error(
+            std::string("Input mesh is not manifold. ") + e.what());
     }
-    hem->update_boundary();
 
     // Sanity check
     Logger()->debug("Checking that half-edge mesh is manifold");

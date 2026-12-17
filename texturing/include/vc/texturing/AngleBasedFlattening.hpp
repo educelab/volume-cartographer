@@ -227,6 +227,10 @@ public:
      *
      * The layout is always checked for overlap after LSCM, and a warning is
      * logged if any is found. See @ref overlapReport().
+     *
+     * @throws std::runtime_error If the input mesh has no faces, is not
+     * manifold, can't be wound consistently, or has vertices that no face
+     * uses. meshing::ManifoldCleanup fixes these where possible.
      */
     auto compute() -> ITKMesh::Pointer override;
     /**@}*/

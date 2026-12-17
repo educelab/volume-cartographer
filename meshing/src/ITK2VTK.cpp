@@ -1,3 +1,4 @@
+#include <vtkCellType.h>
 #include <vtkDoubleArray.h>
 #include <vtkPointData.h>
 
@@ -70,7 +71,12 @@ void VTK2ITK(vtkSmartPointer<vtkPolyData> input, ITKMesh::Pointer output)
 
     // cells
     ITKCell::CellAutoPointer cell;
+    ITKMesh::CellIdentifier outputId{0};
     for (vtkIdType cellId = 0; cellId < input->GetNumberOfCells(); ++cellId) {
+        // VTK filters can turn collapsed triangles into lines and points
+        if (input->GetCellType(cellId) != VTK_TRIANGLE) {
+            continue;
+        }
         auto inputCell = input->GetCell(cellId);  // input cell
         cell.TakeOwnership(new ITKTriangle);      // output cell
 
@@ -81,7 +87,7 @@ void VTK2ITK(vtkSmartPointer<vtkPolyData> input, ITKMesh::Pointer output)
                 inputCell->GetPointId(pointId));  // assign the point id's
         }
 
-        output->SetCell(cellId, cell);
+        output->SetCell(outputId++, cell);
     }
 }
 auto ITK2VTK(ITKMesh::Pointer input) -> vtkSmartPointer<vtkPolyData>

@@ -137,6 +137,51 @@ abf.setSolver(AngleBasedFlattening::Solver::ConjugateGradient);
 result = abf.compute();
 ```
 
+## Non-manifold meshes
+
+ABF and LSCM need a manifold mesh: no edge can be used by more than two faces,
+and the faces around each vertex must form a single fan. If the input mesh
+isn't manifold, flattening stops with an error that counts the problems and
+gives the ID of the first of each kind (IDs start at 0):
+
+```{.unparsed}
+Input mesh is not manifold. Found bowtie vertices: 3 (first: 3092)
+```
+
+Flattening also stops if the mesh is one-sided, like a Moebius strip, or if it
+has vertices that no face uses.
+
+A *bowtie* is a vertex where two parts of the surface touch at a single point.
+Mesh resampling can make these where the input has a small hole, a narrow slit,
+or a thin neck, even if the input mesh is manifold. For this reason,
+`vc_render` cleans up the mesh after resampling it. It removes the faces around
+each problem, keeps only the largest connected piece of the mesh, and reports
+how many faces it removed for each reason. If the dropped pieces have 1% or
+more of the mesh's faces, this is logged as a warning, because they are likely
+real surface. Meshes without problems aren't changed.
+
+Dropped pieces aren't textured. They're also not considered by
+`--adaptive-neighborhood` and `--unmix-neighborhood`, which only look for the
+textured mesh and any surfaces given with `--clearance-mesh`. If a dropped piece
+is real surface next to the textured one, pass a mesh of it with
+`--clearance-mesh`.
+
+To keep the resampled mesh as is, use `--mesh-resample-no-cleanup`. The cleanup
+is also skipped for Orthographic Projection (`--uv-algorithm 2`), which can
+flatten non-manifold meshes and meshes with several pieces. In both cases, the
+mesh saved by `--intermediate-mesh` may not be manifold.
+
+`vc_flatten_mesh` and `vc_generate_ppm` don't clean up their input. In C++, use
+`volcart::meshing::ManifoldCleanup`:
+
+```{.cpp}
+#include <vc/meshing/ManifoldCleanup.hpp>
+
+volcart::meshing::ManifoldCleanup cleanup;
+cleanup.setInputMesh(mesh);
+auto clean = cleanup.compute();
+```
+
 ## Overlap check and repair
 
 A flattened layout can overlap itself even when every triangle faces the right

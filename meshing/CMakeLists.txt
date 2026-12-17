@@ -6,6 +6,8 @@ set(srcs
     src/ITK2VTK.cpp
     src/ScaleMesh.cpp
     src/SmoothNormals.cpp
+    src/ManifoldCleanup.cpp
+    src/NonManifold.cpp
     src/OrderedResampling.cpp
     src/OrderedPointSetMesher.cpp
     src/OrientNormals.cpp
@@ -67,6 +69,8 @@ set(test_srcs
     test/CalculateNormalsTest.cpp
     test/OrderedResamplingTest.cpp
     test/ITK2VTKTest.cpp
+    test/ManifoldCleanupTest.cpp
+    test/NonManifoldTest.cpp
     test/ScaleMeshTest.cpp
     test/SmoothNormalsTest.cpp
     test/OrderedPointSetMesherTest.cpp

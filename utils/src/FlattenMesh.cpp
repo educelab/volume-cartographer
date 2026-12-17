@@ -1,3 +1,5 @@
+#include <cstdlib>
+#include <exception>
 #include <iostream>
 
 #include <Eigen/Eigen>
@@ -121,7 +123,12 @@ auto main(int argc, char** argv) -> int
     abf.setSolver(solver);
     abf.setRepairOverlaps(parsed.count("repair-overlaps") > 0);
     abf.setMesh(mesh);
-    mesh = abf.compute();
+    try {
+        mesh = abf.compute();
+    } catch (const std::exception& e) {
+        vc::Logger()->error("Failed to flatten mesh: {}", e.what());
+        return EXIT_FAILURE;
+    }
 
     vc::Logger()->info("Writing mesh...");
     fs::path outputPath = parsed["output-mesh"].as<std::string>();

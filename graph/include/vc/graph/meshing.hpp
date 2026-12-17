@@ -12,6 +12,7 @@
 #include "vc/core/util/MeshMath.hpp"
 #include "vc/meshing/ACVD.hpp"
 #include "vc/meshing/LaplacianSmooth.hpp"
+#include "vc/meshing/ManifoldCleanup.hpp"
 #include "vc/meshing/OrderedPointSetMesher.hpp"
 #include "vc/meshing/OrientNormals.hpp"
 #include "vc/meshing/UVMapToITKMesh.hpp"
@@ -214,6 +215,41 @@ public:
 
     /** Constructor */
     ResampleMeshNode();
+
+private:
+    /** smgl custom serialization */
+    auto serialize_(bool useCache, const filesystem::path& cacheDir)
+        -> smgl::Metadata override;
+
+    /** smgl custom deserialization */
+    void deserialize_(
+        const smgl::Metadata& meta, const filesystem::path& cacheDir) override;
+};
+
+/**
+ * @copybrief meshing::ManifoldCleanup
+ *
+ * @see meshing::ManifoldCleanup
+ * @ingroup Graph
+ */
+class ManifoldCleanupNode : public smgl::Node
+{
+private:
+    /** Cleanup class type */
+    using Cleanup = meshing::ManifoldCleanup;
+    /** Mesh cleanup */
+    Cleanup cleanup_;
+    /** Output mesh */
+    ITKMesh::Pointer mesh_{nullptr};
+
+public:
+    /** @brief Input mesh */
+    smgl::InputPort<ITKMesh::Pointer> input;
+    /** @brief Cleaned mesh */
+    smgl::OutputPort<ITKMesh::Pointer> output;
+
+    /** Constructor */
+    ManifoldCleanupNode();
 
 private:
     /** smgl custom serialization */

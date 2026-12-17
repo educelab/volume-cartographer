@@ -49,6 +49,7 @@ auto RegisterNodesImpl() -> bool
         SMGL_NODE(volcart::CalculateNumVertsNode),
         SMGL_NODE(volcart::LaplacianSmoothMeshNode),
         SMGL_NODE(volcart::ResampleMeshNode),
+        SMGL_NODE(volcart::ManifoldCleanupNode),
         SMGL_NODE(volcart::UVMapToMeshNode),
         SMGL_NODE(volcart::OrientNormalsNode));
 

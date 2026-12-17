@@ -2,6 +2,11 @@
 
 #include <cstddef>
 
+#include <vtkCellArray.h>
+#include <vtkNew.h>
+#include <vtkPoints.h>
+#include <vtkPolyData.h>
+
 #include "vc/core/shapes/Arch.hpp"
 #include "vc/core/shapes/Cone.hpp"
 #include "vc/core/shapes/Cube.hpp"
@@ -879,4 +884,31 @@ TEST_F(NoNormalsFixture, MeshWithNoNormals)
     // VTK to ITK
     ITKMesh::Pointer itk_Mesh2 = ITKMesh::New();
     volcart::meshing::VTK2ITK(vtk_Mesh, itk_Mesh2);
+}
+
+// VTK filters can turn triangles with coincident corners into lines, which
+// vtkPolyData stores before the triangles
+TEST(VTK2ITKTest, SkipsCellsThatAreNotTriangles)
+{
+    vtkNew<vtkPoints> points;
+    points->InsertNextPoint(0, 0, 0);
+    points->InsertNextPoint(1, 0, 0);
+    points->InsertNextPoint(0, 1, 0);
+    vtkNew<vtkCellArray> lines;
+    lines->InsertNextCell({0, 1});
+    vtkNew<vtkCellArray> polys;
+    polys->InsertNextCell({0, 1, 2});
+    vtkNew<vtkPolyData> mesh;
+    mesh->SetPoints(points);
+    mesh->SetLines(lines);
+    mesh->SetPolys(polys);
+    ASSERT_EQ(mesh->GetNumberOfCells(), 2);
+
+    const auto out = volcart::meshing::VTK2ITK(mesh.Get());
+    EXPECT_EQ(out->GetNumberOfPoints(), 3U);
+    ASSERT_EQ(out->GetNumberOfCells(), 1U);
+    const auto* ids = out->GetCells()->ElementAt(0)->GetPointIds();
+    EXPECT_EQ(ids[0], 0U);
+    EXPECT_EQ(ids[1], 1U);
+    EXPECT_EQ(ids[2], 2U);
 }
