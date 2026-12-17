@@ -228,6 +228,12 @@ auto ManifoldCleanup::compute() -> ITKMesh::Pointer
     removedComponents_ =
         KeepLargestComponent(faces, input_->GetNumberOfPoints());
     removedFaces_ = numInput - faces.size();
+    if (removedFaces_ > 0) {
+        Logger()->info(
+            "Manifold cleanup: Removed {} of {} faces (disconnected pieces "
+            "dropped: {})",
+            removedFaces_, numInput, removedComponents_);
+    }
 
     const auto flipped = OrientFaces(faces);
     output_ = BuildMesh(input_, faces);
