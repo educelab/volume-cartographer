@@ -271,7 +271,8 @@ auto GetAdaptiveNeighborhoodOpts() -> po::options_description
         ("clearance-mesh", po::value<std::vector<std::string>>()->composing(),
             "Additional surface which neighborhoods must not sample, in the "
             "same space as the mesh the PPM was generated from. May be given "
-            "multiple times.")
+            "multiple times. Pieces dropped by the manifold cleanup after "
+            "resampling aren't included unless given here.")
         ("clearance-max-distance", po::value<double>()->default_value(50),
             "Farthest distance at which to look for the next surface.")
         ("clearance-margin", po::value<double>()->default_value(0.5),
@@ -743,7 +744,6 @@ auto main(int argc, char* argv[]) -> int
         if (parsed.count("mesh-resample-no-cleanup") == 0 and
             not orthographic) {
             Logger()->debug("Adding manifold cleanup node");
-            results["uncleanedMesh"] = results["mesh"];
             auto cleanup = graph->insertNode<ManifoldCleanupNode>();
             cleanup->input = *results["mesh"];
             results["mesh"] = &cleanup->output;
@@ -953,20 +953,9 @@ auto main(int argc, char* argv[]) -> int
         Logger()->debug("Adding surface clearance nodes");
         const auto maxDist = parsed["clearance-max-distance"].as<double>();
 
-        // The PPM's own mesh finds adjacent wraps of the same surface. Parts
-        // removed by the manifold cleanup are still there in the volume.
+        // The PPM's own mesh finds adjacent wraps of the same surface
         auto meshes = graph->insertNode<CollectMeshesNode>();
-        if (results.count("uncleanedMesh") == 0) {
-            meshes->item = *results["mesh"];
-        } else if (useTfm and tfmInputType == TransformInput::Resampled) {
-            Logger()->debug("Adding transform clearance mesh node");
-            auto tfmNode = graph->insertNode<TransformMeshNode>();
-            tfmNode->input = *results["uncleanedMesh"];
-            tfmNode->transform = *results["transform"];
-            meshes->item = tfmNode->output;
-        } else {
-            meshes->item = *results["uncleanedMesh"];
-        }
+        meshes->item = *results["mesh"];
 
         // Other surfaces
         if (hasClearanceMeshes) {

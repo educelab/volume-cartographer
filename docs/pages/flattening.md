@@ -160,6 +160,12 @@ how many faces it removed for each reason. If the dropped pieces have 1% or
 more of the mesh's faces, this is logged as a warning, because they are likely
 real surface. Meshes without problems aren't changed.
 
+Dropped pieces aren't textured. They're also not considered by
+`--adaptive-neighborhood` and `--unmix-neighborhood`, which only look for the
+textured mesh and any surfaces given with `--clearance-mesh`. If a dropped piece
+is real surface next to the textured one, pass a mesh of it with
+`--clearance-mesh`.
+
 To keep the resampled mesh as is, use `--mesh-resample-no-cleanup`. The cleanup
 is also skipped for Orthographic Projection (`--uv-algorithm 2`), which can
 flatten non-manifold meshes and meshes with several pieces. In both cases, the
