@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
@@ -37,6 +39,21 @@ auto FlattenError(const ITKMesh::Pointer& mesh, bool useABF = true)
 void ExpectContains(const std::string& text, const std::string& part)
 {
     EXPECT_NE(text.find(part), std::string::npos) << text;
+}
+
+/** Reverse a face, or start it from a different corner */
+void RewindFace(
+    const ITKMesh::Pointer& mesh, std::size_t id, int start, bool reverse)
+{
+    auto* cell = mesh->GetCells()->ElementAt(id);
+    const auto* ids = cell->GetPointIds();
+    std::array<std::size_t, 3> face{ids[0], ids[1], ids[2]};
+    if (reverse) {
+        std::reverse(face.begin(), face.end());
+    }
+    for (int i = 0; i < 3; ++i) {
+        cell->SetPointId(i, face[(start + i) % 3]);
+    }
 }
 
 /** A strip with a half twist, which is manifold but has only one side */
@@ -99,12 +116,48 @@ TEST(ABFManifoldTest, RejectsDegenerateFace)
     ExpectContains(error, "degenerate faces: 1 (first: 32)");
 }
 
-// Passes the connectivity check, but OpenABF can't wind it consistently
+// Passes the connectivity check, but can't be wound consistently. OpenABF
+// crashed or threw depending on which corner each face started from.
 TEST(ABFManifoldTest, RejectsOneSidedMesh)
 {
-    const auto mesh = MoebiusStrip();
+    for (const int start : {0, 1, 2}) {
+        const auto mesh = MoebiusStrip();
+        for (std::size_t f = 0; f < mesh->GetNumberOfCells(); ++f) {
+            RewindFace(mesh, f, start, false);
+        }
+        ASSERT_TRUE(FindNonManifold(mesh).isManifold());
+        ExpectContains(FlattenError(mesh), NOT_MANIFOLD);
+
+        ManifoldCleanup cleanup;
+        cleanup.setInputMesh(mesh);
+        ExpectContains(FlattenError(cleanup.compute()), NOT_MANIFOLD);
+    }
+}
+
+TEST(ABFManifoldTest, FlattensInconsistentWinding)
+{
+    const auto numFaces = volcart::testing::CleanDisk()->GetNumberOfCells();
+    for (std::size_t f = 0; f < numFaces; ++f) {
+        for (const int start : {0, 1, 2}) {
+            const auto mesh = volcart::testing::CleanDisk();
+            RewindFace(mesh, f, start, true);
+            AngleBasedFlattening abf(mesh);
+            ASSERT_NO_THROW(abf.compute()) << "face " << f;
+            EXPECT_FALSE(abf.overlapReport().first.hasOverlap()) << f;
+        }
+    }
+}
+
+TEST(ABFManifoldTest, RejectsUnusedVertex)
+{
+    auto mesh = volcart::testing::CleanDisk();
+    mesh->SetPoint(25, ITKPoint());
     ASSERT_TRUE(FindNonManifold(mesh).isManifold());
-    ExpectContains(FlattenError(mesh), NOT_MANIFOLD);
+    for (const auto useABF : {true, false}) {
+        ExpectContains(
+            FlattenError(mesh, useABF),
+            "vertices that no face uses: 1 (first: 25)");
+    }
 }
 
 // Cleanup removes every face if they all touch a bowtie

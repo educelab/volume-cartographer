@@ -148,6 +148,9 @@ gives the ID of the first of each kind (IDs start at 0):
 Input mesh is not manifold. Found bowtie vertices: 3 (first: 3092)
 ```
 
+Flattening also stops if the mesh is one-sided, like a Moebius strip, or if it
+has vertices that no face uses.
+
 A *bowtie* is a vertex where two parts of the surface touch at a single point.
 Mesh resampling can make these where the input has a small hole, a narrow slit,
 or a thin neck, even if the input mesh is manifold. For this reason,
