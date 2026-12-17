@@ -70,6 +70,7 @@ Shared by the cleanup and the ABF pre-check.
 - [x] `vc_render` option documented in `--help`
 - [x] The external two-pass workaround can be dropped
 - [x] Ready for review
+- [x] PR opened against `develop`: #163
 
 ---
 

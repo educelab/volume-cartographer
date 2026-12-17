@@ -34,6 +34,9 @@
     "70bc715e: fix(utils): report flattening errors in vc_flatten_mesh (acvd-manifold_20261202)",
     "b5823a63: fix(apps): report flattening errors in vc_generate_ppm (acvd-manifold_20261202)",
     "7447eaa3: docs: describe manifold cleanup and non-manifold errors (acvd-manifold_20261202)",
-    "1f4f7078: fix(texturing): reject meshes with no faces before flattening (acvd-manifold_20261202)"
-  ]
+    "1f4f7078: fix(texturing): reject meshes with no faces before flattening (acvd-manifold_20261202)",
+    "8cf2748b: chore: complete phase 4 and final verification (acvd-manifold_20261202)",
+    "f32ba6ce: chore: update track index (acvd-manifold_20261202)"
+  ],
+  "pull_request": 163
 }
