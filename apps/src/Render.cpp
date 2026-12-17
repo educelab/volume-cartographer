@@ -156,7 +156,8 @@ auto GetMeshingOpts() -> po::options_description
         ("mesh-resample-no-cleanup", "Keep the resampled mesh as is. By "
             "default, faces that make it non-manifold are removed, along "
             "with all but its largest connected piece, because ABF and LSCM "
-            "can't flatten it otherwise.")
+            "can't flatten it otherwise. Orthographic Projection always "
+            "keeps the mesh as is.")
         ("intermediate-mesh", po::value<std::string>(),"Output file path for the "
             "intermediate (i.e. scale + resampled) mesh. File is saved prior "
             "to flattening. Useful for testing meshing parameters.")
@@ -734,8 +735,13 @@ auto main(int argc, char* argv[]) -> int
             results["mesh"] = &smooth->output;
         }
 
-        // Resampling can make a manifold mesh non-manifold
-        if (parsed.count("mesh-resample-no-cleanup") == 0) {
+        // Resampling can make a manifold mesh non-manifold. Orthographic
+        // projection doesn't mind, and can also use disconnected pieces.
+        const auto orthographic = static_cast<FlatteningAlgorithm>(
+                                      parsed["uv-algorithm"].as<int>()) ==
+                                  FlatteningAlgorithm::Orthographic;
+        if (parsed.count("mesh-resample-no-cleanup") == 0 and
+            not orthographic) {
             Logger()->debug("Adding manifold cleanup node");
             auto cleanup = graph->insertNode<ManifoldCleanupNode>();
             cleanup->input = *results["mesh"];

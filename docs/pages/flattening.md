@@ -155,8 +155,10 @@ or a thin neck, even if the input mesh is manifold. For this reason,
 each problem, keeps only the largest connected piece of the mesh, and reports
 how many faces it removed. Meshes without problems aren't changed.
 
-To keep the resampled mesh as is, such as when using Orthographic Projection on
-a mesh with several pieces, use `--mesh-resample-no-cleanup`.
+To keep the resampled mesh as is, use `--mesh-resample-no-cleanup`. The cleanup
+is also skipped for Orthographic Projection (`--uv-algorithm 2`), which can
+flatten non-manifold meshes and meshes with several pieces. In both cases, the
+mesh saved by `--intermediate-mesh` may not be manifold.
 
 `vc_flatten_mesh` and `vc_generate_ppm` don't clean up their input. In C++, use
 `volcart::meshing::ManifoldCleanup`:
