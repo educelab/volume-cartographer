@@ -137,6 +137,38 @@ abf.setSolver(AngleBasedFlattening::Solver::ConjugateGradient);
 result = abf.compute();
 ```
 
+## Non-manifold meshes
+
+ABF and LSCM need a manifold mesh: no edge can be used by more than two faces,
+and the faces around each vertex must form a single fan. If the input mesh
+isn't manifold, flattening stops with an error that counts the problems and
+gives the ID of the first of each kind (IDs start at 0):
+
+```{.unparsed}
+Input mesh is not manifold. Found bowtie vertices: 3 (first: 3092)
+```
+
+A *bowtie* is a vertex where two parts of the surface touch at a single point.
+Mesh resampling can make these where the input has a small hole, a narrow slit,
+or a thin neck, even if the input mesh is manifold. For this reason,
+`vc_render` cleans up the mesh after resampling it. It removes the faces around
+each problem, keeps only the largest connected piece of the mesh, and reports
+how many faces it removed. Meshes without problems aren't changed.
+
+To keep the resampled mesh as is, such as when using Orthographic Projection on
+a mesh with several pieces, use `--mesh-resample-no-cleanup`.
+
+`vc_flatten_mesh` and `vc_generate_ppm` don't clean up their input. In C++, use
+`volcart::meshing::ManifoldCleanup`:
+
+```{.cpp}
+#include <vc/meshing/ManifoldCleanup.hpp>
+
+volcart::meshing::ManifoldCleanup cleanup;
+cleanup.setInputMesh(mesh);
+auto clean = cleanup.compute();
+```
+
 ## Overlap check and repair
 
 A flattened layout can overlap itself even when every triangle faces the right
