@@ -2,20 +2,20 @@
   "id": "acvd-manifold_20261202",
   "title": "Manifold-Safe ACVD Resampling",
   "type": "bug",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-12-02T00:00:00Z",
-  "updated": "2026-12-17T21:06:27Z",
+  "updated": "2026-12-17T21:13:49Z",
   "phases": {
     "total": 4,
-    "completed": 3
+    "completed": 4
   },
   "tasks": {
     "total": 13,
-    "completed": 9
+    "completed": 13
   },
   "github_issue": 151,
   "current_phase": 4,
-  "current_task": "4.1",
+  "current_task": null,
   "commits": [
     "adc186f2: test(testing): add manifold and non-manifold mesh fixtures (acvd-manifold_20261202)",
     "911da025: test(meshing): add failing non-manifold detection tests (acvd-manifold_20261202)",
@@ -27,6 +27,13 @@
     "37dc87cd: chore: mark phase 2 complete (acvd-manifold_20261202)",
     "378ad2e0: feat(graph): add ManifoldCleanupNode (acvd-manifold_20261202)",
     "37c997cf: feat(apps): clean up resampled meshes in vc_render (acvd-manifold_20261202)",
-    "cb5ef005: feat(meshing): log the number of faces removed by ManifoldCleanup (acvd-manifold_20261202)"
+    "cb5ef005: feat(meshing): log the number of faces removed by ManifoldCleanup (acvd-manifold_20261202)",
+    "7efbb6fe: chore: mark phase 3 complete (acvd-manifold_20261202)",
+    "2d1e3974: test(texturing): add failing tests for non-manifold ABF input (acvd-manifold_20261202)",
+    "3a0cc7fe: fix(texturing): reject non-manifold meshes before flattening (acvd-manifold_20261202)",
+    "70bc715e: fix(utils): report flattening errors in vc_flatten_mesh (acvd-manifold_20261202)",
+    "b5823a63: fix(apps): report flattening errors in vc_generate_ppm (acvd-manifold_20261202)",
+    "7447eaa3: docs: describe manifold cleanup and non-manifold errors (acvd-manifold_20261202)",
+    "1f4f7078: fix(texturing): reject meshes with no faces before flattening (acvd-manifold_20261202)"
   ]
 }

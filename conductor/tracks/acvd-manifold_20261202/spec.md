@@ -46,13 +46,13 @@ vc_flatten_mesh -i crop_clean.obj -o flat.obj
 
 ## Acceptance Criteria
 
-- [ ] A `meshing::` cleanup class removes degenerate faces, faces on edges used by more than 2 faces, and faces touching a non-manifold vertex (repeated until stable), keeps the largest connected component, re-orients consistently, and drops unreferenced vertices
-- [ ] The cleanup reports how many faces it removed
-- [ ] A graph node wraps it, and `vc_render` runs it after resampling and post-smoothing, before the intermediate-mesh writer, on by default with an opt-out flag
-- [ ] `vc_render --enable-mesh-resampling` on the crop mesh (factor 50) flattens without a second pass
-- [ ] `AngleBasedFlattening::compute()` reports a non-manifold input as the existing "Input mesh is not manifold." error (naming the offending vertex where possible) and never segfaults on bowtie input
-- [ ] `vc_flatten_mesh` catches and reports the error instead of terminating on an uncaught exception
-- [ ] A manifold mesh passes through the cleanup unchanged
+- [x] A `meshing::` cleanup class removes degenerate faces, faces on edges used by more than 2 faces, and faces touching a non-manifold vertex (repeated until stable), keeps the largest connected component, re-orients consistently, and drops unreferenced vertices
+- [x] The cleanup reports how many faces it removed
+- [x] A graph node wraps it, and `vc_render` runs it after resampling and post-smoothing, before the intermediate-mesh writer, on by default with an opt-out flag
+- [x] `vc_render --enable-mesh-resampling` on the crop mesh (factor 50) flattens without a second pass
+- [x] `AngleBasedFlattening::compute()` reports a non-manifold input as the existing "Input mesh is not manifold." error (naming the offending vertex where possible) and never segfaults on bowtie input
+- [x] `vc_flatten_mesh` catches and reports the error instead of terminating on an uncaught exception
+- [x] A manifold mesh passes through the cleanup unchanged
 
 ## Dependencies
 

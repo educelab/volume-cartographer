@@ -3,7 +3,7 @@
 **Track ID:** acvd-manifold_20261202
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-02
-**Status:** [~] In Progress
+**Status:** [x] Complete
 
 ## Overview
 
@@ -53,23 +53,23 @@ Shared by the cleanup and the ABF pre-check.
 
 ### Tasks
 
-- [ ] Task 4.1: Write failing tests: `AngleBasedFlattening::compute()` on the bowtie and over-used-edge fixtures throws "Input mesh is not manifold." and does not crash
-- [ ] Task 4.2: Pre-check the ITK mesh with the Phase 1 query before building the half-edge mesh; name the offending vertex in the error
-- [ ] Task 4.3: Catch `OpenABF::MeshException` from `insert_face` / `update_boundary` and rethrow as the same error
-- [ ] Task 4.4: Catch and report the error in `vc_flatten_mesh`
+- [x] Task 4.1: Write failing tests: `AngleBasedFlattening::compute()` on the bowtie and over-used-edge fixtures throws "Input mesh is not manifold." and does not crash
+- [x] Task 4.2: Pre-check the ITK mesh with the Phase 1 query before building the half-edge mesh; name the offending vertex in the error
+- [x] Task 4.3: Catch `OpenABF::MeshException` from `insert_face` / `update_boundary` and rethrow as the same error
+- [x] Task 4.4: Catch and report the error in `vc_flatten_mesh`
 
 ### Verification
 
-- [ ] `vc_flatten_mesh` on the ACVD crop output exits with a clear message, no abort
-- [ ] The full-roll factor-50 case no longer segfaults
+- [x] `vc_flatten_mesh` on the ACVD crop output exits with a clear message, no abort
+- [x] The full-roll factor-50 case no longer segfaults (the original input is gone: checked with a later fit of the same roll, and with another roll's ACVD mesh that segfaults the old version)
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] Tests passing in Docker
-- [ ] `vc_render` option documented in `--help`
-- [ ] The external two-pass workaround can be dropped
-- [ ] Ready for review
+- [x] All acceptance criteria met
+- [x] Tests passing in Docker, except the known `PPMGeneratorTest.RegressionTest` failure on arm64
+- [x] `vc_render` option documented in `--help`
+- [x] The external two-pass workaround can be dropped
+- [x] Ready for review
 
 ---
 
