@@ -1,6 +1,7 @@
 project(libvc_testing VERSION ${VC_VERSION} LANGUAGES CXX)
 
 set(srcs
+    src/ManifoldFixtures.cpp
     src/ParsingHelpers.cpp
     src/TestingUtils.cpp
 )
