@@ -44,7 +44,9 @@
     "a1dca610: chore: update track after review (acvd-manifold_20261202)",
     "643d7cbb: test(meshing): fix VTK2ITK test link error in shared builds (acvd-manifold_20261202)",
     "0df0acb0: fix(texturing): reject unused vertices and rewind faces before flattening (acvd-manifold_20261202)",
-    "6403770b: fix(apps): measure clearance against the mesh from before cleanup (acvd-manifold_20261202)"
+    "6403770b: fix(apps): measure clearance against the mesh from before cleanup (acvd-manifold_20261202)",
+    "0ee5c447: chore: update track commits (acvd-manifold_20261202)",
+    "9278405e: feat(meshing): report dropped pieces separately and warn when large (acvd-manifold_20261202)"
   ],
   "pull_request": 163
 }
