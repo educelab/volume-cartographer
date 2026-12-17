@@ -153,6 +153,10 @@ auto GetMeshingOpts() -> po::options_description
             "  1 = Before mesh resampling\n"
             "  2 = After mesh resampling\n"
             "  3 = Both before and after mesh resampling")
+        ("mesh-resample-no-cleanup", "Keep the resampled mesh as is. By "
+            "default, faces that make it non-manifold are removed, along "
+            "with all but its largest connected piece, because ABF and LSCM "
+            "can't flatten it otherwise.")
         ("intermediate-mesh", po::value<std::string>(),"Output file path for the "
             "intermediate (i.e. scale + resampled) mesh. File is saved prior "
             "to flattening. Useful for testing meshing parameters.")
@@ -728,6 +732,14 @@ auto main(int argc, char* argv[]) -> int
             auto smooth = graph->insertNode<LaplacianSmoothMeshNode>();
             smooth->input = *results["mesh"];
             results["mesh"] = &smooth->output;
+        }
+
+        // Resampling can make a manifold mesh non-manifold
+        if (parsed.count("mesh-resample-no-cleanup") == 0) {
+            Logger()->debug("Adding manifold cleanup node");
+            auto cleanup = graph->insertNode<ManifoldCleanupNode>();
+            cleanup->input = *results["mesh"];
+            results["mesh"] = &cleanup->output;
         }
     }
 
