@@ -79,6 +79,7 @@ if(VC_BUILD_TESTS)
 # Set source files
 set(test_srcs
     test/ABFTest.cpp
+    test/ABFManifoldTest.cpp
     test/ABFOverlapTest.cpp
     test/FlatteningErrorTest.cpp
     test/PPMGeneratorTest.cpp
@@ -109,6 +110,7 @@ endforeach()
 
 # Set test resource files
 set(VC_TEXTURING_TEST_RES
+    test/res/ACVDBowtie.obj
     test/res/abf_Plane.obj
     test/res/abf_Plane_LSCMOnly.obj
     test/res/abf_Arch.obj
