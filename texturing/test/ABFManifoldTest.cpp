@@ -107,6 +107,29 @@ TEST(ABFManifoldTest, RejectsOneSidedMesh)
     ExpectContains(FlattenError(mesh), NOT_MANIFOLD);
 }
 
+// Cleanup removes every face if they all touch a bowtie
+TEST(ABFManifoldTest, RejectsMeshEmptiedByCleanup)
+{
+    auto mesh = ITKMesh::New();
+    for (std::size_t i = 0; i < 5; ++i) {
+        mesh->SetPoint(i, ITKPoint());
+    }
+    for (const std::size_t i : {0, 1}) {
+        ITKCell::CellAutoPointer cell;
+        cell.TakeOwnership(new ITKTriangle);
+        cell->SetPointId(0, 0);
+        cell->SetPointId(1, 2 * i + 1);
+        cell->SetPointId(2, 2 * i + 2);
+        mesh->SetCell(i, cell);
+    }
+    ManifoldCleanup cleanup;
+    cleanup.setInputMesh(mesh);
+    const auto empty = cleanup.compute();
+    EXPECT_EQ(cleanup.removedFaces(), 2U);
+    EXPECT_EQ(empty->GetNumberOfCells(), 0U);
+    ExpectContains(FlattenError(empty), "Input mesh has no faces.");
+}
+
 TEST(ABFManifoldTest, RejectsRawACVDMesh)
 {
     const auto error = FlattenError(ReadMesh("ACVDBowtie.obj").mesh);

@@ -177,6 +177,10 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 {
     overlapReport_ = {};
 
+    if (mesh_->GetNumberOfCells() == 0) {
+        throw std::runtime_error("Input mesh has no faces.");
+    }
+
     // OpenABF can crash on a non-manifold mesh, so check before building one
     Logger()->debug("Checking that input mesh is manifold");
     RequireManifold(mesh_);
