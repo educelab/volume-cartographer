@@ -238,6 +238,37 @@ void ResampleMeshNode::deserialize_(
     }
 }
 
+ManifoldCleanupNode::ManifoldCleanupNode()
+    : Node{true}, input{&cleanup_, &Cleanup::setInputMesh}, output{&mesh_}
+{
+    registerInputPort("input", input);
+    registerOutputPort("output", output);
+    compute = [&]() {
+        Logger()->debug("[graph.meshing] removing non-manifold faces");
+        mesh_ = cleanup_.compute();
+    };
+}
+
+auto ManifoldCleanupNode::serialize_(bool useCache, const fs::path& cacheDir)
+    -> smgl::Metadata
+{
+    smgl::Metadata meta;
+    if (useCache and mesh_) {
+        WriteMesh(cacheDir / "manifold.obj", mesh_);
+        meta["mesh"] = "manifold.obj";
+    }
+    return meta;
+}
+
+void ManifoldCleanupNode::deserialize_(
+    const smgl::Metadata& meta, const fs::path& cacheDir)
+{
+    if (meta.contains("mesh")) {
+        auto meshFile = meta["mesh"].get<std::string>();
+        mesh_ = ReadMesh(cacheDir / meshFile).mesh;
+    }
+}
+
 UVMapToMeshNode::UVMapToMeshNode()
     : Node{true}
     , inputMesh{&mesher_, &UVMapToITKMesh::setMesh}
