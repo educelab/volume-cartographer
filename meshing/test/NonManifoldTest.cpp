@@ -99,3 +99,14 @@ TEST(NonManifoldTest, InteriorBowtie)
     EXPECT_TRUE(report.edges.empty());
     EXPECT_EQ(report.vertices, Ids{0});
 }
+
+// Both neighbors of the edge {12, 13} are fine, so it isn't overused
+TEST(NonManifoldTest, MissingVertexIsDegenerate)
+{
+    auto mesh = CleanDisk();
+    AddFace(mesh, 32, {12, 13, 25});
+    const auto report = FindNonManifold(mesh);
+    EXPECT_EQ(report.degenerateFaces, Ids{32});
+    EXPECT_TRUE(report.edges.empty());
+    EXPECT_TRUE(report.vertices.empty());
+}

@@ -150,6 +150,23 @@ TEST(ManifoldCleanupTest, DegenerateFace)
     EXPECT_EQ(cleanup.removedFaces(), 1U);
 }
 
+// An unset vertex ID is the largest possible one
+TEST(ManifoldCleanupTest, MissingVertex)
+{
+    for (const std::size_t other : {1, 13}) {
+        auto mesh = CleanDisk();
+        ITKCell::CellAutoPointer cell;
+        cell.TakeOwnership(new ITKTriangle);
+        cell->SetPointId(0, other - 1);
+        cell->SetPointId(1, other);
+        mesh->SetCell(32, cell);
+        ManifoldCleanup cleanup;
+        cleanup.setInputMesh(mesh);
+        ExpectSameMesh(cleanup.compute(), CleanDisk());
+        EXPECT_EQ(cleanup.removedFaces(), 1U);
+    }
+}
+
 TEST(ManifoldCleanupTest, KeepsLargestComponent)
 {
     ManifoldCleanup cleanup;
