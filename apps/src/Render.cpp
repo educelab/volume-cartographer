@@ -743,6 +743,7 @@ auto main(int argc, char* argv[]) -> int
         if (parsed.count("mesh-resample-no-cleanup") == 0 and
             not orthographic) {
             Logger()->debug("Adding manifold cleanup node");
+            results["uncleanedMesh"] = results["mesh"];
             auto cleanup = graph->insertNode<ManifoldCleanupNode>();
             cleanup->input = *results["mesh"];
             results["mesh"] = &cleanup->output;
@@ -952,9 +953,20 @@ auto main(int argc, char* argv[]) -> int
         Logger()->debug("Adding surface clearance nodes");
         const auto maxDist = parsed["clearance-max-distance"].as<double>();
 
-        // The PPM's own mesh finds adjacent wraps of the same surface
+        // The PPM's own mesh finds adjacent wraps of the same surface. Parts
+        // removed by the manifold cleanup are still there in the volume.
         auto meshes = graph->insertNode<CollectMeshesNode>();
-        meshes->item = *results["mesh"];
+        if (results.count("uncleanedMesh") == 0) {
+            meshes->item = *results["mesh"];
+        } else if (useTfm and tfmInputType == TransformInput::Resampled) {
+            Logger()->debug("Adding transform clearance mesh node");
+            auto tfmNode = graph->insertNode<TransformMeshNode>();
+            tfmNode->input = *results["uncleanedMesh"];
+            tfmNode->transform = *results["transform"];
+            meshes->item = tfmNode->output;
+        } else {
+            meshes->item = *results["uncleanedMesh"];
+        }
 
         // Other surfaces
         if (hasClearanceMeshes) {
