@@ -40,14 +40,14 @@ Shared by the cleanup and the ABF pre-check.
 
 ### Tasks
 
-- [ ] Task 3.1: Add a graph node wrapping the cleanup and register it
-- [ ] Task 3.2: Insert it in `Render.cpp` after `ResampleMeshNode` and post-smoothing, before the intermediate-mesh writer; on by default when resampling runs, with an opt-out flag
-- [ ] Task 3.3: Log the number of faces removed
+- [x] Task 3.1: Add a graph node wrapping the cleanup and register it
+- [x] Task 3.2: Insert it in `Render.cpp` after `ResampleMeshNode` and post-smoothing, before the intermediate-mesh writer; on by default when resampling runs, with an opt-out flag
+- [x] Task 3.3: Log the number of faces removed
 
 ### Verification
 
-- [ ] `vc_render --enable-mesh-resampling` on the crop mesh (factor 50) completes in one pass
-- [ ] `--intermediate-mesh` output is manifold
+- [x] `vc_render --enable-mesh-resampling` on the crop mesh (factor 50) completes in one pass
+- [x] `--intermediate-mesh` output is manifold
 
 ## Phase 4: Fail Cleanly in ABF
 

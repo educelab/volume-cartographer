@@ -4,18 +4,18 @@
   "type": "bug",
   "status": "in_progress",
   "created": "2026-12-02T00:00:00Z",
-  "updated": "2026-12-17T21:02:42Z",
+  "updated": "2026-12-17T21:06:27Z",
   "phases": {
     "total": 4,
-    "completed": 2
+    "completed": 3
   },
   "tasks": {
     "total": 13,
-    "completed": 6
+    "completed": 9
   },
   "github_issue": 151,
-  "current_phase": 3,
-  "current_task": "3.1",
+  "current_phase": 4,
+  "current_task": "4.1",
   "commits": [
     "adc186f2: test(testing): add manifold and non-manifold mesh fixtures (acvd-manifold_20261202)",
     "911da025: test(meshing): add failing non-manifold detection tests (acvd-manifold_20261202)",
@@ -23,6 +23,10 @@
     "90da6798: chore: mark phase 1 complete (acvd-manifold_20261202)",
     "cb427085: test(meshing): add failing manifold cleanup tests (acvd-manifold_20261202)",
     "651d8f64: feat(meshing): add ManifoldCleanup (acvd-manifold_20261202)",
-    "57eb8273: test(texturing): add ACVD bowtie regression test (acvd-manifold_20261202)"
+    "57eb8273: test(texturing): add ACVD bowtie regression test (acvd-manifold_20261202)",
+    "37dc87cd: chore: mark phase 2 complete (acvd-manifold_20261202)",
+    "378ad2e0: feat(graph): add ManifoldCleanupNode (acvd-manifold_20261202)",
+    "37c997cf: feat(apps): clean up resampled meshes in vc_render (acvd-manifold_20261202)",
+    "cb5ef005: feat(meshing): log the number of faces removed by ManifoldCleanup (acvd-manifold_20261202)"
   ]
 }
