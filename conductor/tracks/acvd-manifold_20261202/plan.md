@@ -3,7 +3,7 @@
 **Track ID:** acvd-manifold_20261202
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-02
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -15,13 +15,13 @@ Shared by the cleanup and the ABF pre-check.
 
 ### Tasks
 
-- [ ] Task 1.1: Add small test meshes as fixtures: a bowtie vertex, an edge shared by 3 faces, a degenerate face, two components, and a clean disk
-- [ ] Task 1.2: Write failing tests for a `meshing::` query that returns degenerate faces, over-used edges, and non-manifold (bowtie) vertices of an `ITKMesh`
-- [ ] Task 1.3: Implement the query (edge use counts; per-vertex face-fan connectivity)
+- [x] Task 1.1: Add small test meshes as fixtures: a bowtie vertex, an edge shared by 3 faces, a degenerate face, two components, and a clean disk
+- [x] Task 1.2: Write failing tests for a `meshing::` query that returns degenerate faces, over-used edges, and non-manifold (bowtie) vertices of an `ITKMesh`
+- [x] Task 1.3: Implement the query (edge use counts; per-vertex face-fan connectivity)
 
 ### Verification
 
-- [ ] Detection tests pass; the clean disk reports nothing
+- [x] Detection tests pass; the clean disk reports nothing
 
 ## Phase 2: Manifold Cleanup
 

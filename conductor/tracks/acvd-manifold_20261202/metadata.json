@@ -2,16 +2,23 @@
   "id": "acvd-manifold_20261202",
   "title": "Manifold-Safe ACVD Resampling",
   "type": "bug",
-  "status": "pending",
+  "status": "in_progress",
   "created": "2026-12-02T00:00:00Z",
-  "updated": "2026-12-02T00:00:00Z",
+  "updated": "2026-12-17T20:57:00Z",
   "phases": {
     "total": 4,
-    "completed": 0
+    "completed": 1
   },
   "tasks": {
     "total": 13,
-    "completed": 0
+    "completed": 3
   },
-  "github_issue": 151
+  "github_issue": 151,
+  "current_phase": 2,
+  "current_task": "2.1",
+  "commits": [
+    "adc186f2: test(testing): add manifold and non-manifold mesh fixtures (acvd-manifold_20261202)",
+    "911da025: test(meshing): add failing non-manifold detection tests (acvd-manifold_20261202)",
+    "cbdfa513: feat(meshing): add FindNonManifold mesh check (acvd-manifold_20261202)"
+  ]
 }
