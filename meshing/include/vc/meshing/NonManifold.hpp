@@ -13,7 +13,7 @@ namespace volcart::meshing
 
 /** @brief The parts of a triangle mesh that keep it from being manifold */
 struct NonManifoldReport {
-    /** IDs of faces that use the same vertex more than once */
+    /** IDs of faces that repeat a vertex or use one that doesn't exist */
     std::vector<std::size_t> degenerateFaces;
     /** Edges used by more than two faces, as {low, high} vertex IDs */
     std::vector<std::array<std::size_t, 2>> edges;

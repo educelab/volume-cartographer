@@ -28,8 +28,8 @@ struct EdgeUse {
 /** Get all faces, in order of cell ID */
 auto GetFaces(const ITKMesh::Pointer& mesh) -> std::vector<Face>;
 
-/** Whether a face uses a vertex more than once */
-auto IsDegenerate(const Face& f) -> bool;
+/** Whether a face repeats a vertex or uses one that doesn't exist */
+auto IsDegenerate(const Face& f, std::size_t numVertices) -> bool;
 
 /** Get all edge uses, sorted so that uses of the same edge are adjacent */
 auto SortedEdgeUses(const std::vector<Face>& faces) -> std::vector<EdgeUse>;

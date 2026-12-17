@@ -17,18 +17,20 @@ auto NonManifoldReport::isManifold() const -> bool
 auto meshing::FindNonManifold(const ITKMesh::Pointer& mesh) -> NonManifoldReport
 {
     // Set aside the degenerate faces
-    auto faces = detail::GetFaces(mesh);
+    const auto faces = detail::GetFaces(mesh);
+    const auto numVertices = mesh->GetNumberOfPoints();
     std::vector<std::size_t> degenerate;
+    std::vector<detail::Face> valid;
+    valid.reserve(faces.size());
     for (std::size_t f = 0; f < faces.size(); ++f) {
-        if (detail::IsDegenerate(faces[f])) {
+        if (detail::IsDegenerate(faces[f], numVertices)) {
             degenerate.push_back(f);
+        } else {
+            valid.push_back(faces[f]);
         }
     }
-    faces.erase(
-        std::remove_if(faces.begin(), faces.end(), detail::IsDegenerate),
-        faces.end());
 
-    auto report = detail::FindNonManifold(faces);
+    auto report = detail::FindNonManifold(valid);
     report.degenerateFaces = std::move(degenerate);
     return report;
 }
@@ -48,9 +50,10 @@ auto detail::GetFaces(const ITKMesh::Pointer& mesh) -> std::vector<Face>
     return faces;
 }
 
-auto detail::IsDegenerate(const Face& f) -> bool
+auto detail::IsDegenerate(const Face& f, std::size_t numVertices) -> bool
 {
-    return f[0] == f[1] or f[1] == f[2] or f[2] == f[0];
+    return f[0] == f[1] or f[1] == f[2] or f[2] == f[0] or
+           *std::max_element(f.begin(), f.end()) >= numVertices;
 }
 
 auto detail::SortedEdgeUses(const std::vector<Face>& faces)

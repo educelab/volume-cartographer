@@ -222,11 +222,13 @@ auto ManifoldCleanup::compute() -> ITKMesh::Pointer
 {
     auto faces = detail::GetFaces(input_);
     const auto numInput = faces.size();
+    const auto numVertices = input_->GetNumberOfPoints();
 
-    RemoveFaces(faces, detail::IsDegenerate);
+    RemoveFaces(faces, [numVertices](const Face& f) {
+        return detail::IsDegenerate(f, numVertices);
+    });
     RemoveNonManifoldFaces(faces);
-    removedComponents_ =
-        KeepLargestComponent(faces, input_->GetNumberOfPoints());
+    removedComponents_ = KeepLargestComponent(faces, numVertices);
     removedFaces_ = numInput - faces.size();
     if (removedFaces_ > 0) {
         Logger()->info(

@@ -27,7 +27,8 @@ auto ITK2VTK(ITKMesh::Pointer input) -> vtkSmartPointer<vtkPolyData>;
 /**
  * @brief Convert from a VTK PolyData to an ITKMesh.
  *
- * Copy vertices, vertex normals, and faces (cells) from input to output.
+ * Copy vertices, vertex normals, and faces (cells) from input to output. Cells
+ * that aren't triangles are skipped.
  *
  * @see  examples/src/ITK2VTKExample.cpp
  *       meshing/test/ITK2VTKTest.cpp
