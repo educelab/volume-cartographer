@@ -36,7 +36,11 @@
     "7447eaa3: docs: describe manifold cleanup and non-manifold errors (acvd-manifold_20261202)",
     "1f4f7078: fix(texturing): reject meshes with no faces before flattening (acvd-manifold_20261202)",
     "8cf2748b: chore: complete phase 4 and final verification (acvd-manifold_20261202)",
-    "f32ba6ce: chore: update track index (acvd-manifold_20261202)"
+    "f32ba6ce: chore: update track index (acvd-manifold_20261202)",
+    "f05ec03e: chore: record PR in track plan (acvd-manifold_20261202)",
+    "2d79671f: test(meshing): add failing tests for collapsed triangles (acvd-manifold_20261202)",
+    "17d6031c: fix(meshing): handle collapsed triangles from ACVD (acvd-manifold_20261202)",
+    "2d8f85e4: fix(apps): skip manifold cleanup for orthographic projection (acvd-manifold_20261202)"
   ],
   "pull_request": 163
 }
