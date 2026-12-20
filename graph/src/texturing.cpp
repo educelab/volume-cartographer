@@ -39,6 +39,8 @@ NLOHMANN_JSON_SERIALIZE_ENUM(Direction, {
 NLOHMANN_JSON_SERIALIZE_ENUM(Interpolation, {
     {Interpolation::Trilinear, "trilinear"},
     {Interpolation::NearestNeighbor, "nearest_neighbor"},
+    {Interpolation::QuadraticBSpline, "quadratic_bspline"},
+    {Interpolation::CubicBSpline, "cubic_bspline"},
 })
 // clang-format on
 }  // namespace volcart

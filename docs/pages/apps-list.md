@@ -103,13 +103,17 @@ vc_render -v my-project.volpkg -s 20230315130225 -o first-result.obj
 Textures made with the max or min filter can show moiré: contour rings that 
 follow the surface's depth, and fine stripes. These come from trilinear 
 interpolation, which smooths volume noise by different amounts depending on 
-where each sample lands between voxels. To remove the pattern, either:
+where each sample lands between voxels. To remove the pattern, use one of 
+these:
 
-- Pass `--jitter 0.5` to move each sample by a small offset of up to half a 
-  voxel along each axis. This keeps subvoxel detail. The offsets are 
-  reproducible: the same `--jitter-seed` always gives the same image.
-- Pass `--interpolation 1` to sample the nearest voxel. This loses subvoxel 
-  detail.
+- `--interpolation 2` or `--interpolation 3` blends voxels with a quadratic or 
+  cubic B-spline, which smooths noise by nearly the same amount everywhere. 
+  Quadratic removes most of the pattern and cubic removes almost all of it. 
+  Both blur slightly more than trilinear and are slower.
+- `--jitter 0.5` moves each sample by a small offset of up to half a voxel 
+  along each axis. The offsets are reproducible: the same `--jitter-seed` 
+  always gives the same image.
+- `--interpolation 1` samples the nearest voxel. This loses subvoxel detail.
 
 These options are also available in `vc_render_from_ppm` and 
 `vc_layers_from_ppm`.

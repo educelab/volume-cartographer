@@ -188,6 +188,11 @@ auto main(int argc, char* argv[]) -> int
         static_cast<Interpolation>(parsed["interpolation"].as<int>());
     auto jitter = parsed["jitter"].as<double>();
     auto jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
+    if (interpolation < Interpolation::Trilinear or
+        interpolation > Interpolation::CubicBSpline) {
+        Logger()->error("--interpolation must be between 0 and 3");
+        return EXIT_FAILURE;
+    }
     if (jitter < 0) {
         Logger()->error("--jitter cannot be negative");
         return EXIT_FAILURE;
@@ -343,10 +348,18 @@ auto main(int argc, char* argv[]) -> int
             ss << "Both";
         }
         ss << " || Interpolation: ";
-        if (interpolation == Interpolation::NearestNeighbor) {
-            ss << "Nearest neighbor";
-        } else {
-            ss << "Trilinear";
+        switch (interpolation) {
+            case Interpolation::NearestNeighbor:
+                ss << "Nearest neighbor";
+                break;
+            case Interpolation::QuadraticBSpline:
+                ss << "Quadratic B-spline";
+                break;
+            case Interpolation::CubicBSpline:
+                ss << "Cubic B-spline";
+                break;
+            default:
+                ss << "Trilinear";
         }
         if (jitter > 0) {
             ss << " || Jitter: " << jitter << " (seed " << jitterSeed << ")";
