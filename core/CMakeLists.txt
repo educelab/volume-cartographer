@@ -183,6 +183,7 @@ set(test_srcs
     test/OBJReaderTest.cpp
     test/NDArrayTest.cpp
     test/VolumeMaskTest.cpp
+    test/VolumeInterpolationTest.cpp
     test/LoggingTest.cpp
     test/SignalsTest.cpp
     test/IterationTest.cpp

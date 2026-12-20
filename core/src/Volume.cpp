@@ -211,14 +211,22 @@ auto Volume::interpolateAt(const double x, const double y, const double z) const
     const auto z0 = static_cast<int>(intPart);
     const int z1 = z0 + 1;
 
-    const auto c00 =
-        intensityAt(x0, y0, z0) * (1 - dx) + intensityAt(x1, y0, z0) * dx;
-    const auto c01 =
-        intensityAt(x0, y0, z1) * (1 - dx) + intensityAt(x1, y0, z1) * dx;
-    const auto c10 =
-        intensityAt(x0, y1, z0) * (1 - dx) + intensityAt(x1, y1, z0) * dx;
-    const auto c11 =
-        intensityAt(x0, y1, z1) * (1 - dx) + intensityAt(x1, y1, z1) * dx;
+    // Fetch each slice once rather than once per voxel. Voxels past the last
+    // index on any axis read as 0, as in intensityAt().
+    const auto s0 = getSliceData(z0);
+    const auto s1 = z1 < numSlices() ? getSliceData(z1) : cv::Mat();
+    const auto at = [w = sliceWidth(), h = sliceHeight()](
+                        const cv::Mat& s, int x, int y) -> std::uint16_t {
+        if (s.empty() or x >= w or y >= h) {
+            return 0;
+        }
+        return s.at<std::uint16_t>(y, x);
+    };
+
+    const auto c00 = at(s0, x0, y0) * (1 - dx) + at(s0, x1, y0) * dx;
+    const auto c01 = at(s1, x0, y0) * (1 - dx) + at(s1, x1, y0) * dx;
+    const auto c10 = at(s0, x0, y1) * (1 - dx) + at(s0, x1, y1) * dx;
+    const auto c11 = at(s1, x0, y1) * (1 - dx) + at(s1, x1, y1) * dx;
 
     const auto c0 = c00 * (1 - dy) + c10 * dy;
     const auto c1 = c01 * (1 - dy) + c11 * dy;
