@@ -32,6 +32,11 @@ auto GetFilteringOpts() -> po::options_description
                 " -1 = Negative\n"
                 "  0 = Omni\n"
                 "  1 = Positive")
+        ("interpolation", po::value<int>()->default_value(0),
+            "Sample interpolation:\n"
+                "  0 = Trilinear\n"
+                "  1 = Nearest neighbor (avoids moire patterns from "
+                "max/min filtering, loses subvoxel detail)")
         ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"

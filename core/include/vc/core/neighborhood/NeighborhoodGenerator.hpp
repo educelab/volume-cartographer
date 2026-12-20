@@ -34,6 +34,21 @@ enum class Direction {
 };
 
 /**
+ * @brief How samples between voxel centers are computed
+ */
+enum class Interpolation {
+    /** @brief Blend the 8 surrounding voxels */
+    Trilinear = 0,
+    /**
+     * @brief Use the closest voxel
+     *
+     * Avoids the moiré that trilinear sampling can add to filtered textures,
+     * at the cost of subvoxel detail.
+     */
+    NearestNeighbor
+};
+
+/**
  * @brief Base class for neighborhood generating classes
  *
  * @ingroup Neighborhoods
@@ -118,6 +133,19 @@ public:
      * Derived classes are not guaranteed to make use of this functionality
      */
     void setAutoGenAxes(bool b) { autoGenAxes_ = b; }
+
+    /**
+     * @brief Set how samples between voxel centers are computed
+     *
+     * Default: Trilinear
+     */
+    void setInterpolation(Interpolation i) { interp_ = i; }
+
+    /** @copybrief setInterpolation() */
+    [[nodiscard]] auto interpolation() const -> Interpolation
+    {
+        return interp_;
+    }
     /**@}*/
 
     /**@{*/
@@ -134,6 +162,16 @@ protected:
 
     virtual ~NeighborhoodGenerator() = default;
 
+    /** @brief Sample the volume using the configured interpolation */
+    [[nodiscard]] auto sample_(
+        const Volume::Pointer& v, const cv::Vec3d& p) const -> std::uint16_t
+    {
+        if (interp_ == Interpolation::NearestNeighbor) {
+            return v->intensityAt(cvRound(p[0]), cvRound(p[1]), cvRound(p[2]));
+        }
+        return v->interpolateAt(p);
+    }
+
     /** Dimensionality of the generator */
     const std::size_t dim_{0};
 
@@ -148,6 +186,9 @@ protected:
 
     /** Auto-generate Axes flag */
     bool autoGenAxes_{true};
+
+    /** Sample interpolation */
+    Interpolation interp_{Interpolation::Trilinear};
 };
 
 }  // namespace volcart

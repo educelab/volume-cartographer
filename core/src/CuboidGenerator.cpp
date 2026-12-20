@@ -71,7 +71,7 @@ auto CuboidGenerator::compute(
                          (bases[0] * zOffset);
 
                 // Assign to the subvolume array
-                output(z, y, x) = v->interpolateAt(p);
+                output(z, y, x) = sample_(v, p);
             }
         }
     }

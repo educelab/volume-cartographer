@@ -75,7 +75,12 @@ auto main(int argc, char* argv[]) -> int
             "Sample Direction:\n"
                 " -1 = Negative\n"
                 "  0 = Omni\n"
-                "  1 = Positive");
+                "  1 = Positive")
+        ("interpolation", po::value<int>()->default_value(0),
+            "Sample interpolation:\n"
+                "  0 = Trilinear\n"
+                "  1 = Nearest neighbor (avoids moire patterns from "
+                "max/min filtering, loses subvoxel detail)");
 
     po::options_description ppmOptions("PPM Generation Options");
     ppmOptions.add_options()
@@ -201,6 +206,8 @@ auto main(int argc, char* argv[]) -> int
 
     auto interval = parsed["interval"].as<double>();
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
+    auto interpolation =
+        static_cast<Interpolation>(parsed["interpolation"].as<int>());
 
     // Read the ppm
     Logger()->info("Loading PPM...");
@@ -234,6 +241,7 @@ auto main(int argc, char* argv[]) -> int
     line->setSamplingRadius(radius);
     line->setSamplingInterval(interval);
     line->setSamplingDirection(direction);
+    line->setInterpolation(interpolation);
 
     // Layer texture
     texturing::LayerTexture layerGen;

@@ -246,6 +246,11 @@ auto GetFilteringOpts() -> po::options_description
                 " -1 = Negative\n"
                 "  0 = Omni\n"
                 "  1 = Positive")
+        ("interpolation", po::value<int>()->default_value(0),
+            "Sample interpolation:\n"
+                "  0 = Trilinear\n"
+                "  1 = Nearest neighbor (avoids moire patterns from "
+                "max/min filtering, loses subvoxel detail)")
         ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"
@@ -1081,6 +1086,8 @@ auto main(int argc, char* argv[]) -> int
         neighborGen->interval = parsed["interval"].as<double>();
         neighborGen->direction =
             static_cast<Direction>(parsed["direction"].as<int>());
+        neighborGen->interpolation =
+            static_cast<Interpolation>(parsed["interpolation"].as<int>());
 
         // Calculate neighbordhood radius
         if (parsed.count("radius") > 0) {

@@ -375,6 +375,8 @@ private:
     double interval_{1};
     /** Sampling direction */
     Direction dir_{Direction::Bidirectional};
+    /** Sample interpolation */
+    Interpolation interp_{Interpolation::Trilinear};
     /** Generator */
     Generator::Pointer gen_;
 
@@ -390,6 +392,11 @@ public:
      * @see Direction
      */
     smgl::InputPort<Direction> direction;
+    /**
+     * @brief Sample interpolation
+     * @see Interpolation
+     */
+    smgl::InputPort<Interpolation> interpolation;
     /** @brief Configured neighborhood generator */
     smgl::OutputPort<Generator::Pointer> generator;
 

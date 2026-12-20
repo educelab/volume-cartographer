@@ -184,6 +184,8 @@ auto main(int argc, char* argv[]) -> int
 
     auto interval = parsed["interval"].as<double>();
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
+    auto interpolation =
+        static_cast<Interpolation>(parsed["interpolation"].as<int>());
     auto shape = static_cast<Shape>(parsed["neighborhood-shape"].as<int>());
 
     ///// Composite options /////
@@ -301,6 +303,7 @@ auto main(int argc, char* argv[]) -> int
     generator->setSamplingRadius(radius);
     generator->setSamplingInterval(interval);
     generator->setSamplingDirection(direction);
+    generator->setInterpolation(interpolation);
 
     ///// Generate texture /////
     Logger()->info("Generating texture...");
@@ -330,6 +333,12 @@ auto main(int argc, char* argv[]) -> int
             ss << "Negative";
         } else {
             ss << "Both";
+        }
+        ss << " || Interpolation: ";
+        if (interpolation == Interpolation::NearestNeighbor) {
+            ss << "Nearest neighbor";
+        } else {
+            ss << "Trilinear";
         }
     }
     Logger()->info(ss.str());

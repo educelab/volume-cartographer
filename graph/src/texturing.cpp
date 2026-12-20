@@ -35,6 +35,11 @@ NLOHMANN_JSON_SERIALIZE_ENUM(Direction, {
     {Direction::Bidirectional, "bidirectional"},
     {Direction::Positive, "positive"},
 })
+
+NLOHMANN_JSON_SERIALIZE_ENUM(Interpolation, {
+    {Interpolation::Trilinear, "trilinear"},
+    {Interpolation::NearestNeighbor, "nearest_neighbor"},
+})
 // clang-format on
 }  // namespace volcart
 
@@ -476,12 +481,14 @@ NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
     , radius{&radius_}
     , interval{&interval_}
     , direction{&dir_}
+    , interpolation{&interp_}
     , generator{&gen_}
 {
     registerInputPort("shape", shape);
     registerInputPort("radius", radius);
     registerInputPort("interval", interval);
     registerInputPort("direction", direction);
+    registerInputPort("interpolation", interpolation);
     registerOutputPort("generator", generator);
 
     compute = [&]() {
@@ -495,6 +502,7 @@ NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
         gen_->setSamplingRadius(radius_);
         gen_->setSamplingInterval(interval_);
         gen_->setSamplingDirection(dir_);
+        gen_->setInterpolation(interp_);
     };
 }
 
@@ -506,6 +514,7 @@ auto NeighborhoodGeneratorNode::serialize_(
     meta["radius"] = {radius_[0], radius_[1], radius_[2]};
     meta["interval"] = interval_;
     meta["direction"] = dir_;
+    meta["interpolation"] = interp_;
     return meta;
 }
 
@@ -522,6 +531,10 @@ void NeighborhoodGeneratorNode::deserialize_(
 
     interval_ = meta["interval"].get<double>();
     dir_ = meta["direction"].get<Direction>();
+    // Graphs saved before this setting existed use trilinear
+    if (meta.contains("interpolation")) {
+        interp_ = meta["interpolation"].get<Interpolation>();
+    }
 }
 
 CompositeTextureNode::CompositeTextureNode()
