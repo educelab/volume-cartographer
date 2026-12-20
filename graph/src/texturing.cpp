@@ -482,6 +482,8 @@ NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
     , interval{&interval_}
     , direction{&dir_}
     , interpolation{&interp_}
+    , jitter{&jitter_}
+    , jitterSeed{&jitterSeed_}
     , generator{&gen_}
 {
     registerInputPort("shape", shape);
@@ -489,6 +491,8 @@ NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
     registerInputPort("interval", interval);
     registerInputPort("direction", direction);
     registerInputPort("interpolation", interpolation);
+    registerInputPort("jitter", jitter);
+    registerInputPort("jitterSeed", jitterSeed);
     registerOutputPort("generator", generator);
 
     compute = [&]() {
@@ -503,6 +507,8 @@ NeighborhoodGeneratorNode::NeighborhoodGeneratorNode()
         gen_->setSamplingInterval(interval_);
         gen_->setSamplingDirection(dir_);
         gen_->setInterpolation(interp_);
+        gen_->setSamplingJitter(jitter_);
+        gen_->setJitterSeed(jitterSeed_);
     };
 }
 
@@ -515,6 +521,8 @@ auto NeighborhoodGeneratorNode::serialize_(
     meta["interval"] = interval_;
     meta["direction"] = dir_;
     meta["interpolation"] = interp_;
+    meta["jitter"] = jitter_;
+    meta["jitterSeed"] = jitterSeed_;
     return meta;
 }
 
@@ -531,9 +539,15 @@ void NeighborhoodGeneratorNode::deserialize_(
 
     interval_ = meta["interval"].get<double>();
     dir_ = meta["direction"].get<Direction>();
-    // Graphs saved before this setting existed use trilinear
+    // Graphs saved before these settings existed keep the defaults
     if (meta.contains("interpolation")) {
         interp_ = meta["interpolation"].get<Interpolation>();
+    }
+    if (meta.contains("jitter")) {
+        jitter_ = meta["jitter"].get<double>();
+    }
+    if (meta.contains("jitterSeed")) {
+        jitterSeed_ = meta["jitterSeed"].get<std::uint64_t>();
     }
 }
 

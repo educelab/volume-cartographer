@@ -186,6 +186,12 @@ auto main(int argc, char* argv[]) -> int
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
     auto interpolation =
         static_cast<Interpolation>(parsed["interpolation"].as<int>());
+    auto jitter = parsed["jitter"].as<double>();
+    auto jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
+    if (jitter < 0) {
+        Logger()->error("--jitter cannot be negative");
+        return EXIT_FAILURE;
+    }
     auto shape = static_cast<Shape>(parsed["neighborhood-shape"].as<int>());
 
     ///// Composite options /////
@@ -304,6 +310,8 @@ auto main(int argc, char* argv[]) -> int
     generator->setSamplingInterval(interval);
     generator->setSamplingDirection(direction);
     generator->setInterpolation(interpolation);
+    generator->setSamplingJitter(jitter);
+    generator->setJitterSeed(jitterSeed);
 
     ///// Generate texture /////
     Logger()->info("Generating texture...");
@@ -339,6 +347,9 @@ auto main(int argc, char* argv[]) -> int
             ss << "Nearest neighbor";
         } else {
             ss << "Trilinear";
+        }
+        if (jitter > 0) {
+            ss << " || Jitter: " << jitter << " (seed " << jitterSeed << ")";
         }
     }
     Logger()->info(ss.str());

@@ -146,6 +146,37 @@ public:
     {
         return interp_;
     }
+
+    /**
+     * @brief Set the sampling jitter, in voxels
+     *
+     * Moves each sample by a pseudo-random offset in [-j, j] along each volume
+     * axis. A jitter of 0.5 removes the moiré that trilinear sampling can add
+     * to filtered textures while keeping subvoxel detail. Offsets depend only
+     * on the seed, the neighborhood's center, and the sample's index, so
+     * results are reproducible.
+     *
+     * Default: 0 (disabled)
+     *
+     * @throws std::invalid_argument if the jitter is negative
+     */
+    void setSamplingJitter(double j);
+
+    /** @copybrief setSamplingJitter() */
+    [[nodiscard]] auto samplingJitter() const -> double { return jitter_; }
+
+    /**
+     * @brief Set the seed for the sampling jitter
+     *
+     * Default: 0
+     */
+    void setJitterSeed(std::uint64_t s) { jitterSeed_ = s; }
+
+    /** @copybrief setJitterSeed() */
+    [[nodiscard]] auto jitterSeed() const -> std::uint64_t
+    {
+        return jitterSeed_;
+    }
     /**@}*/
 
     /**@{*/
@@ -162,15 +193,15 @@ protected:
 
     virtual ~NeighborhoodGenerator() = default;
 
-    /** @brief Sample the volume using the configured interpolation */
+    /**
+     * @brief Sample the volume at p, the idx-th sample of the neighborhood
+     * centered on pt, applying the configured jitter and interpolation
+     */
     [[nodiscard]] auto sample_(
-        const Volume::Pointer& v, const cv::Vec3d& p) const -> std::uint16_t
-    {
-        if (interp_ == Interpolation::NearestNeighbor) {
-            return v->intensityAt(cvRound(p[0]), cvRound(p[1]), cvRound(p[2]));
-        }
-        return v->interpolateAt(p);
-    }
+        const Volume::Pointer& v,
+        const cv::Vec3d& pt,
+        const cv::Vec3d& p,
+        std::size_t idx) const -> std::uint16_t;
 
     /** Dimensionality of the generator */
     const std::size_t dim_{0};
@@ -189,6 +220,12 @@ protected:
 
     /** Sample interpolation */
     Interpolation interp_{Interpolation::Trilinear};
+
+    /** Sampling jitter */
+    double jitter_{0};
+
+    /** Sampling jitter seed */
+    std::uint64_t jitterSeed_{0};
 };
 
 }  // namespace volcart

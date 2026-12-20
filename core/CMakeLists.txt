@@ -21,6 +21,7 @@ set(math_srcs
 
 set(neighborhood_srcs
     src/CuboidGenerator.cpp
+    src/NeighborhoodGenerator.cpp
     src/LineGenerator.cpp
 )
 
@@ -166,6 +167,7 @@ if(VC_BUILD_TESTS)
 set(test_srcs
     test/LRUCacheTest.cpp
     test/NeighborhoodInterpolationTest.cpp
+    test/NeighborhoodJitterTest.cpp
     test/NeighborhoodOffsetsTest.cpp
     test/OBJWriterTest.cpp
     test/MetadataTest.cpp

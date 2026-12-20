@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdint>
 #include <sstream>
 
 #include <boost/program_options.hpp>
@@ -80,7 +81,13 @@ auto main(int argc, char* argv[]) -> int
             "Sample interpolation:\n"
                 "  0 = Trilinear\n"
                 "  1 = Nearest neighbor (avoids moire patterns from "
-                "max/min filtering, loses subvoxel detail)");
+                "max/min filtering, loses subvoxel detail)")
+        ("jitter", po::value<double>()->default_value(0),
+            "Move each sample by a reproducible pseudo-random offset of up "
+            "to this many voxels along each axis. 0.5 avoids moire "
+            "patterns from max/min filtering and keeps subvoxel detail.")
+        ("jitter-seed", po::value<std::uint64_t>()->default_value(0),
+            "Seed for --jitter");
 
     po::options_description ppmOptions("PPM Generation Options");
     ppmOptions.add_options()
@@ -208,6 +215,12 @@ auto main(int argc, char* argv[]) -> int
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
     auto interpolation =
         static_cast<Interpolation>(parsed["interpolation"].as<int>());
+    auto jitter = parsed["jitter"].as<double>();
+    auto jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
+    if (jitter < 0) {
+        Logger()->error("--jitter cannot be negative");
+        return EXIT_FAILURE;
+    }
 
     // Read the ppm
     Logger()->info("Loading PPM...");
@@ -242,6 +255,8 @@ auto main(int argc, char* argv[]) -> int
     line->setSamplingInterval(interval);
     line->setSamplingDirection(direction);
     line->setInterpolation(interpolation);
+    line->setSamplingJitter(jitter);
+    line->setJitterSeed(jitterSeed);
 
     // Layer texture
     texturing::LayerTexture layerGen;

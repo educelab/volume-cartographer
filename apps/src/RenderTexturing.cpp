@@ -37,6 +37,12 @@ auto GetFilteringOpts() -> po::options_description
                 "  0 = Trilinear\n"
                 "  1 = Nearest neighbor (avoids moire patterns from "
                 "max/min filtering, loses subvoxel detail)")
+        ("jitter", po::value<double>()->default_value(0),
+            "Move each sample by a reproducible pseudo-random offset of up "
+            "to this many voxels along each axis. 0.5 avoids moire "
+            "patterns from max/min filtering and keeps subvoxel detail.")
+        ("jitter-seed", po::value<std::uint64_t>()->default_value(0),
+            "Seed for --jitter")
         ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"

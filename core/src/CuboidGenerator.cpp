@@ -71,7 +71,8 @@ auto CuboidGenerator::compute(
                          (bases[0] * zOffset);
 
                 // Assign to the subvolume array
-                output(z, y, x) = sample_(v, p);
+                const auto idx = (z * extent[1] + y) * extent[2] + x;
+                output(z, y, x) = sample_(v, pt, p, idx);
             }
         }
     }
