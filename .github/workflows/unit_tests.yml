@@ -177,9 +177,7 @@ jobs:
         if: needs.changes.outputs.code != 'false'
         run: |
           ccache --zero-stats
-          # opencv@4 is keg-only, so CMake needs to be told where it is
-          cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS \
-            -DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"
+          cmake -S . -B build/ -GNinja $EXTRA_CMAKE_FLAGS
           cmake --build build/
           # Keep only what this build used
           ccache --evict-older-than 3600s

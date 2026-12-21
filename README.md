@@ -100,7 +100,7 @@ platforms.
 **Required**
 * C++17 compiler
 * CMake 3.28+
-* OpenCV 3+
+* OpenCV 3, 4, or 5
 * Insight Toolkit (itk) 4.10+
 * Visualization Toolkit (vtk) 9
 * [ACVD](https://gitlab.com/educelab/acvd) mesh simplification library
@@ -134,9 +134,6 @@ which are published on our `educelab/code` tap.
 cd volume-cartographer/
 brew bundle
 ```
-
-Homebrew does not link `opencv@4` into its prefix, so add
-`-DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"` when configuring with CMake.
 
 #### Compilation
 This project is built and installed using the CMake build system. If you have
