@@ -29,7 +29,7 @@ Establish a complete picture of the current `Volume` public API and all call sit
 
 ### Tasks
 
-- [ ] Task 2.1: Create `core/include/vc/core/types/IVolume.hpp` (or rename existing header) with pure virtual interface — `sliceWidth()`, `sliceHeight()`, `numSlices()`, `voxelSize()`, `bounds()`, `getSliceData()`, `getSliceDataCopy()`, `intensityAt()`, `interpolateAt()`, `reslice()` — all `= 0`
+- [ ] Task 2.1: Create `core/include/vc/core/types/IVolume.hpp` (or rename existing header). Metadata (`sliceWidth()`, `sliceHeight()`, `numSlices()`, `voxelSize()`, `bounds()`) and the block read are pure virtual. Sampling (`intensityAt()`, `interpolateAt()`, `reslice()`) is non-virtual and implemented on the base over the block read (see spec: Sampling design)
 - [ ] Task 2.2: Decide (and document) whether cache-control methods (`setCacheSize`, `setCacheMemoryInBytes`) belong on the base or only `TIFFVolume`; default recommendation: base provides no-op virtual defaults, `TIFFVolume` overrides
 - [ ] Task 2.3: Ensure `Volume::Pointer = std::shared_ptr<Volume>` and `Volume::New(...)` factory pattern are defined on the base
 
@@ -70,6 +70,20 @@ Establish a complete picture of the current `Volume` public API and all call sit
 - [ ] Full test suite passes: `ctest -V --test-dir build/`
 - [ ] Project compiles with `-Wall -Wextra` without new warnings
 - [ ] `git clang-format develop --diff` shows no formatting violations
+
+## Phase 5: Per-Thread Sampling Accessor
+
+### Tasks
+
+- [ ] Task 5.1: Write `vc_core_VolumeAccessorTest`: `accessor.sample(p, i)` matches `Volume::interpolateAt(p, i)` exactly for every `Interpolation` at random points (including edges and outside the volume); the pinned cache never holds more than its capacity; destroying an accessor lets its blocks be evicted
+- [ ] Task 5.2: Implement `VolumeAccessor` with a small pinned-block cache; move the sampling kernels onto it and have `Volume::interpolateAt()` use a temporary accessor
+- [ ] Task 5.3: Make `NeighborhoodGenerator::compute()` `const` and take a `VolumeAccessor&`; keep a `compute(const Volume::Pointer&, ...)` overload that uses a temporary accessor, so existing callers and tests are unchanged. Texturing algorithms create one accessor per `compute()` call
+- [ ] Task 5.4: Benchmark `vc_render_from_ppm` with each `--interpolation` mode before and after; outputs must be byte-identical
+
+### Verification
+
+- [ ] All `vc_core_*` and `vc_texturing_*` tests pass
+- [ ] Renders are byte-identical to before this phase
 
 ## Final Verification
 

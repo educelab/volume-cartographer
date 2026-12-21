@@ -19,6 +19,9 @@ The current `Volume` class in `core/include/vc/core/types/Volume.hpp` is simulta
 - [ ] `TIFFVolume` is a concrete subclass of `Volume` containing all existing TIFF/LRU/mmap implementation
 - [ ] All existing call sites (apps, texturing, segmentation, graph, utils) use `Volume::Pointer` (base type)
 - [ ] `VolumePkg` creates and returns `TIFFVolume` instances as `Volume::Pointer`
+- [ ] Sampling (`intensityAt()`, `interpolateAt(p, Interpolation)`) is implemented once, non-virtually, on the base, on top of a virtual block read that each backend implements (a slice for TIFF, a chunk for Zarr)
+- [ ] A `VolumeAccessor`, created per thread with `volume->accessor()`, samples voxels through a small cache of pinned blocks, so the hot path doesn't touch the shared cache
+- [ ] `NeighborhoodGenerator::compute()` is `const` and samples through a `VolumeAccessor&`, so one generator can be shared by all threads
 - [ ] All existing unit tests pass without modification
 - [ ] No behavior change: this is a pure refactor
 
@@ -39,6 +42,33 @@ The current `Volume` public interface to preserve in the abstract base:
 - Metadata: `sliceWidth()`, `sliceHeight()`, `numSlices()`, `voxelSize()`, `bounds()`
 - Sampling: `getSliceData(int)`, `getSliceDataCopy(int)`, `intensityAt(x,y,z)`, `interpolateAt(x,y,z)`, `reslice(...)`
 - Cache control: `setCacheSize()`, `setCacheMemoryInBytes()` — consider whether these belong on the base or only on `TIFFVolume`
+
+**Sampling design** (agreed during #164, which added `Interpolation` and `Volume::interpolateAt(p, Interpolation)`):
+
+```cpp
+class Volume {                         // shared and thread-safe
+public:
+    auto accessor() const -> VolumeAccessor;
+    auto interpolateAt(const cv::Vec3d& p, Interpolation i = Interpolation::Trilinear) const
+        -> std::uint16_t;              // convenience; uses a temporary accessor
+protected:
+    virtual auto block(int index) const -> Block = 0;   // backend-specific
+};
+
+class VolumeAccessor {                 // one per thread; not thread-safe
+public:
+    auto at(int x, int y, int z) -> std::uint16_t;
+    auto sample(const cv::Vec3d& p, Interpolation i) -> std::uint16_t;
+private:
+    const Volume* vol_;
+    SmallCache<Block, 8> pinned_;      // last few blocks this thread used
+};
+```
+
+- Kernels (nearest, trilinear, quadratic/cubic B-spline) are written once against the accessor, so all backends share them. They must not be virtual.
+- #164 showed the cost of going through the shared cache per voxel: fetching each slice once per sample made trilinear 2.9× faster. The accessor extends that reuse across samples and pixels. `CompositeTexture` already sorts mappings by z, so a thread's pinned blocks will almost always hit.
+- `OnEvict` already refuses to evict a slice that is still referenced, so pinned blocks can't be unmapped while in use. Memory can exceed the cache limit by at most (threads × pinned blocks). Accessors must release their blocks on destruction.
+- Jitter (`NeighborhoodGenerator::setSamplingJitter()`) stays on the generator: it decides where samples go, not how one is computed. It's a pure hash of seed, center and sample index, so it's already thread-safe and independent of the order pixels are computed in.
 
 `Volume::Pointer` is likely already `std::shared_ptr<Volume>` via an ITK-style `using Pointer = std::shared_ptr<Volume>` — verify and preserve this pattern on the base class.
 
