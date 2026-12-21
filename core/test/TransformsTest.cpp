@@ -1,7 +1,11 @@
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <stdexcept>
+#include <string>
 
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
@@ -694,4 +698,88 @@ TEST(Transforms, PerPixelMapClearanceIsRemeasured)
     const auto same = ApplyTransform(ppm, inPlane).clearanceMap();
     EXPECT_FLOAT_EQ(same.at<cv::Vec2f>(0, 0)[0], 2.F);
     EXPECT_FLOAT_EQ(same.at<cv::Vec2f>(0, 0)[1], 3.F);
+}
+
+//////////////////////////////////////////////
+///////////// Loading JSON files /////////////
+//////////////////////////////////////////////
+
+namespace
+{
+// Write a transform JSON file for a test to load
+auto WriteTransformFile(const std::string& name, const std::string& json)
+    -> fs::path
+{
+    const fs::path path{"vc_core_Transforms_" + name + ".json"};
+    std::ofstream file{path.string()};
+    file << json;
+    return path;
+}
+
+// Load a file which should fail and return the error message
+auto LoadError(const fs::path& path) -> std::string
+{
+    try {
+        Transform3D::Load(path);
+    } catch (const std::runtime_error& e) {
+        return e.what();
+    }
+    ADD_FAILURE() << "Expected an error when loading " << path;
+    return {};
+}
+}  // namespace
+
+TEST(Transforms, LoadWithoutSourceAndTarget)
+{
+    const auto path = WriteTransformFile("NoSourceTarget", R"({
+        "type": "Transform3D",
+        "transform-type": "AffineTransform",
+        "params": [[2.0, 0.0, 0.0, 0.0],
+                   [0.0, 2.0, 0.0, 0.0],
+                   [0.0, 0.0, 2.0, 0.0],
+                   [0.0, 0.0, 0.0, 1.0]]
+    })");
+
+    const auto tfm = Transform3D::Load(path);
+    EXPECT_EQ(tfm->source(), "");
+    EXPECT_EQ(tfm->target(), "");
+    EXPECT_EQ(tfm->applyPoint({1, 2, 3}), cv::Vec3d(2, 4, 6));
+}
+
+TEST(Transforms, LoadErrorsNameFileAndField)
+{
+    using ::testing::AllOf;
+    using ::testing::HasSubstr;
+
+    // Missing required fields
+    auto path = WriteTransformFile(
+        "NoType", R"({"transform-type": "IdentityTransform"})");
+    EXPECT_THAT(
+        LoadError(path), AllOf(HasSubstr(path.string()), HasSubstr("'type'")));
+
+    path = WriteTransformFile("NoTransformType", R"({"type": "Transform3D"})");
+    EXPECT_THAT(
+        LoadError(path),
+        AllOf(HasSubstr(path.string()), HasSubstr("'transform-type'")));
+
+    path = WriteTransformFile(
+        "NoParams",
+        R"({"type": "Transform3D", "transform-type": "AffineTransform"})");
+    EXPECT_THAT(
+        LoadError(path),
+        AllOf(HasSubstr(path.string()), HasSubstr("'params'")));
+
+    // Optional field with the wrong type
+    path = WriteTransformFile("BadSource", R"({
+        "type": "Transform3D",
+        "transform-type": "IdentityTransform",
+        "source": 1
+    })");
+    EXPECT_THAT(
+        LoadError(path),
+        AllOf(HasSubstr(path.string()), HasSubstr("'source'")));
+
+    // Unreadable file
+    path = "vc_core_Transforms_DoesNotExist.json";
+    EXPECT_THAT(LoadError(path), HasSubstr(path.string()));
 }

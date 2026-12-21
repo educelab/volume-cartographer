@@ -165,3 +165,30 @@ TEST(VolumePkg, TransformByComplexPath)
     EXPECT_EQ(tfms[2].first, id2 + "->" + id3 + "->" + id4);
     EXPECT_EQ(tfms[3].first, id6 + "->" + id7 + "->" + id8);
 }
+TEST(VolumePkg, TransformWithoutSourceAndTarget)
+{
+    // Initialize new volpkg
+    fs::path p("TransformWithoutSourceAndTarget.volpkg");
+    fs::remove_all(p);
+    auto vpkg = VolumePkg::New(p, VOLPKG_VERSION_LATEST);
+
+    Transform3D::Pointer tfm = IdentityTransform::New();
+    tfm->source("a");
+    tfm->target("b");
+    auto id = vpkg->addTransform(tfm);
+
+    // addTransform() requires a source and target, so write the files directly
+    Transform3D::Save(p / "transforms" / "none.json", IdentityTransform::New());
+    auto noTarget = IdentityTransform::New();
+    noTarget->source("a");
+    Transform3D::Save(p / "transforms" / "no-target.json", noTarget);
+
+    // Available by ID, but never part of a volume-to-volume path
+    vpkg = VolumePkg::New(p);
+    EXPECT_TRUE(vpkg->hasTransform("none"));
+    EXPECT_TRUE(vpkg->hasTransform("no-target"));
+    auto tfms = vpkg->transform("a", "b");
+    ASSERT_EQ(tfms.size(), 1);
+    EXPECT_EQ(tfms[0].first, id);
+    EXPECT_TRUE(vpkg->transform("a", "").empty());
+}

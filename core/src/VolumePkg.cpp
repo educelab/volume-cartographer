@@ -311,11 +311,9 @@ auto FindShortestPaths(
     std::list<Node::Ptr> queue;
     for (const auto& [id, val] : tfms) {
         // Skip transforms without source and target IDs
-        /* Not currently possible to have empty src/tgt in VolPkg
         if (val->source().empty() or val->target().empty()) {
             continue;
         }
-        */
 
         // Queue transforms which start at our source
         if (val->source() == src) {
@@ -373,6 +371,11 @@ auto FindShortestPaths(
         for (const auto& [id, val] : tfms) {
             // Skip visited nodes
             if (visited.count(id) > 0 or visited.count(id + "*") > 0) {
+                continue;
+            }
+
+            // Skip transforms without source and target IDs
+            if (val->source().empty() or val->target().empty()) {
                 continue;
             }
 
