@@ -67,7 +67,7 @@ private:
 
 - Kernels (nearest, trilinear, quadratic/cubic B-spline) are written once against the accessor, so all backends share them. They must not be virtual.
 - #164 showed the cost of going through the shared cache per voxel: fetching each slice once per sample made trilinear 2.9× faster. The accessor extends that reuse across samples and pixels. `CompositeTexture` already sorts mappings by z, so a thread's pinned blocks will almost always hit.
-- `OnEvict` already refuses to evict a slice that is still referenced, so pinned blocks can't be unmapped while in use. Memory can exceed the cache limit by at most (threads × pinned blocks). Accessors must release their blocks on destruction.
+- `OnEvict` refuses to evict a slice that is still referenced only when the slice was read into memory. Memory-mapped slices (the default for uncompressed TIFFs) wrap the mapping without a refcount, so `OnEvict` would unmap a block an accessor still holds. Pinning needs a count the cache can see, such as a per-block pin count that `OnEvict` checks. Memory can exceed the cache limit by at most (threads × pinned blocks). Accessors must release their pins on destruction.
 - Jitter (`NeighborhoodGenerator::setSamplingJitter()`) stays on the generator: it decides where samples go, not how one is computed. It's a pure hash of seed, center and sample index, so it's already thread-safe and independent of the order pixels are computed in.
 
 `Volume::Pointer` is likely already `std::shared_ptr<Volume>` via an ITK-style `using Pointer = std::shared_ptr<Volume>` — verify and preserve this pattern on the base class.

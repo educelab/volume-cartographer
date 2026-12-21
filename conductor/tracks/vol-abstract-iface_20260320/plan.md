@@ -75,9 +75,9 @@ Establish a complete picture of the current `Volume` public API and all call sit
 
 ### Tasks
 
-- [ ] Task 5.1: Write `vc_core_VolumeAccessorTest`: `accessor.sample(p, i)` matches `Volume::interpolateAt(p, i)` exactly for every `Interpolation` at random points (including edges and outside the volume); the pinned cache never holds more than its capacity; destroying an accessor lets its blocks be evicted
+- [ ] Task 5.1: Write `vc_core_VolumeAccessorTest`: `accessor.sample(p, i)` matches `Volume::interpolateAt(p, i)` exactly for every `Interpolation` at random points (including edges and outside the volume), also with memory-mapped slices and a shared cache capacity of 1; the pinned cache never holds more than its capacity; destroying an accessor lets its blocks be evicted
 - [ ] Task 5.2: Implement `VolumeAccessor` with a small pinned-block cache; move the sampling kernels onto it and have `Volume::interpolateAt()` use a temporary accessor
-- [ ] Task 5.3: Make `NeighborhoodGenerator::compute()` `const` and take a `VolumeAccessor&`; keep a `compute(const Volume::Pointer&, ...)` overload that uses a temporary accessor, so existing callers and tests are unchanged. Texturing algorithms create one accessor per `compute()` call
+- [ ] Task 5.3: Make `NeighborhoodGenerator::compute()` `const` and have it and `sample()` (used by eager `LayerTexture`) take a `VolumeAccessor&`; keep a `compute(const Volume::Pointer&, ...)` overload that uses a temporary accessor, so existing callers and tests are unchanged. Texturing algorithms create one accessor per `compute()` call
 - [ ] Task 5.4: Benchmark `vc_render_from_ppm` with each `--interpolation` mode before and after; outputs must be byte-identical
 
 ### Verification
