@@ -19,7 +19,7 @@ TEST(FlatteningError, MetricsNoDistortion)
 {
     // Construct arch
     Arch arch;
-    auto mesh3D = arch.itkMesh();
+    auto mesh3D = arch.mesh();
     // Flatten
     AngleBasedFlattening abf;
     abf.setMesh(mesh3D);
@@ -42,12 +42,12 @@ TEST(FlatteningError, MetricsScale)
 
     // Construct plane
     Plane plane;
-    auto mesh3D = plane.itkMesh();
+    auto mesh3D = plane.mesh();
 
     // Double distortion: 2D->3D
     auto factor = 0.5;
     auto expected = 1.0 / factor;
-    auto mesh2D = MeshToITKMesh(ScaleMesh(ITKMeshToMesh(mesh3D), factor));
+    auto mesh2D = ScaleMesh(mesh3D, factor);
     auto metrics = LStretch(mesh3D, mesh2D);
     SmallOrClose(metrics.l2, expected);
     SmallOrClose(metrics.lInf, expected);
@@ -57,7 +57,7 @@ TEST(FlatteningError, MetricsScale)
     // Half distortion: 2D->3D
     factor = 2.0;
     expected = 1.0 / factor;
-    mesh2D = MeshToITKMesh(ScaleMesh(ITKMeshToMesh(mesh3D), factor));
+    mesh2D = ScaleMesh(mesh3D, factor);
     metrics = LStretch(mesh3D, mesh2D);
     SmallOrClose(metrics.l2, expected);
     SmallOrClose(metrics.lInf, expected);

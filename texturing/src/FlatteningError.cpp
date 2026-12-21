@@ -14,9 +14,8 @@ using namespace volcart;
 using namespace volcart::texturing;
 namespace vct = volcart::texturing;
 
-auto GetCellVertices(
-    const ITKMesh::Pointer& mesh,
-    const ITKCell::PointIdentifierContainerType& ids) -> std::vector<cv::Vec3d>
+static auto GetCellVertices(const Mesh::Pointer& mesh, const Mesh::Face& ids)
+    -> std::vector<cv::Vec3d>
 {
 
     // Output vector
@@ -24,7 +23,7 @@ auto GetCellVertices(
 
     // For each id, add a new vec3d
     for (const auto& id : ids) {
-        auto p = mesh->GetPoint(id);
+        const auto& p = mesh->vertex(id);
         pts.emplace_back(p[0], p[1], p[2]);
     }
 
@@ -83,31 +82,26 @@ static auto TriLStretch(
     return {std::sqrt(0.5 * (a + c)), max};
 }
 
-auto vct::LStretch(
-    const ITKMesh::Pointer& mesh3D, const ITKMesh::Pointer& mesh2D)
+auto vct::LStretch(const Mesh::Pointer& mesh3D, const Mesh::Pointer& mesh2D)
     -> LStretchMetrics
 {
-    if (mesh3D->GetNumberOfCells() != mesh2D->GetNumberOfCells()) {
+    if (mesh3D->num_faces() != mesh2D->num_faces()) {
         throw std::runtime_error(
             "Original and flattened meshes have mismatched number of faces");
     }
 
-    if (mesh3D->GetNumberOfPoints() != mesh2D->GetNumberOfPoints()) {
+    if (mesh3D->num_vertices() != mesh2D->num_vertices()) {
         throw std::runtime_error(
             "Original and flattened meshes have mismatched number of vertices");
     }
-
-    // Iterate over the faces
-    auto cell = mesh3D->GetCells()->Begin();
-    auto end = mesh3D->GetCells()->End();
 
     // Calculate metrics
     LStretchMetrics metrics;
     double sumL2{0};
     double area3DTotal{0};
-    for (; cell != end; ++cell) {
+    for (std::size_t f = 0; f < mesh3D->num_faces(); ++f) {
         // Get the vertices
-        auto vIds = cell.Value()->GetPointIdsContainer();
+        const auto& vIds = mesh3D->face(f);
         auto p = GetCellVertices(mesh2D, vIds);
         auto q = GetCellVertices(mesh3D, vIds);
 

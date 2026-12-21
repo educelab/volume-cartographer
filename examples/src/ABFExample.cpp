@@ -26,66 +26,63 @@ auto main() -> int
 
     //// Plane tests ////
     // Plane ABF & LSCM
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(true);
     abf.compute();
-    volcart::WriteMesh("abf_Plane.obj", volcart::ITKMeshToMesh(abf.getMesh()));
+    volcart::WriteMesh("abf_Plane.obj", abf.getMesh());
 
     // Plane LSCM only
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(false);
     abf.compute();
-    volcart::WriteMesh(
-        "abf_Plane_LSCMOnly.obj", volcart::ITKMeshToMesh(abf.getMesh()));
+    volcart::WriteMesh("abf_Plane_LSCMOnly.obj", abf.getMesh());
 
     //// Arch tests ////
     // Arch ABF & LSCM
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(true);
     abf.compute();
-    volcart::WriteMesh("abf_Arch.obj", volcart::ITKMeshToMesh(abf.getMesh()));
+    volcart::WriteMesh("abf_Arch.obj", abf.getMesh());
 
     // Arch LSCM only
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(false);
     abf.compute();
-    volcart::WriteMesh(
-        "abf_Arch_LSCMOnly.obj", volcart::ITKMeshToMesh(abf.getMesh()));
+    volcart::WriteMesh("abf_Arch_LSCMOnly.obj", abf.getMesh());
 
     //// Spiral tests ////
     // Spiral ABF & LSCM
-    abf.setMesh(spiral.itkMesh());
+    abf.setMesh(spiral.mesh());
     abf.setUseABF(true);
     abf.compute();
-    volcart::WriteMesh("abf_Spiral.obj", volcart::ITKMeshToMesh(abf.getMesh()));
+    volcart::WriteMesh("abf_Spiral.obj", abf.getMesh());
 
     // Spiral LSCM only
-    abf.setMesh(spiral.itkMesh());
+    abf.setMesh(spiral.mesh());
     abf.setUseABF(false);
     abf.compute();
-    volcart::WriteMesh(
-        "abf_Spiral_LSCMOnly.obj", volcart::ITKMeshToMesh(abf.getMesh()));
+    volcart::WriteMesh("abf_Spiral_LSCMOnly.obj", abf.getMesh());
 
     //// HierarchicalLSCM examples ////
     abf.setUseHLSCM(true);
 
     // Plane ABF + HierarchicalLSCM
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(true);
     abf.compute();
 
     // Plane HierarchicalLSCM only
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(false);
     abf.compute();
 
     // Arch ABF + HierarchicalLSCM
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(true);
     abf.compute();
 
     // Arch HierarchicalLSCM only
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(false);
     abf.compute();
 

@@ -71,15 +71,15 @@ auto main(int argc, char* argv[]) -> int
     // Load mesh
     vc::Logger()->info("Loading mesh");
     auto meshFile = vc::ReadMesh(meshPath);
-    auto mesh = vc::MeshToITKMesh(meshFile.mesh);
+    auto mesh = meshFile.mesh;
     auto uvMap = meshFile.uv;
 
     // Reorient the surface normals
     if (parsed.count("orient-normals") > 0) {
         vcm::OrientNormals orient;
         orient.setReferenceMode(vcm::OrientNormals::ReferenceMode::Centroid);
-        orient.setMesh(vc::ITKMeshToMesh(mesh));
-        mesh = vc::MeshToITKMesh(orient.compute());
+        orient.setMesh(mesh);
+        mesh = orient.compute();
     }
 
     // Parse flattening method
@@ -145,7 +145,7 @@ auto main(int argc, char* argv[]) -> int
     vc::Logger()->info("Generating per-pixel map");
     vct::PPMGenerator p;
     p.setDimensions(height, width);
-    p.setMesh(mesh);
+    p.setMesh(vc::MeshToITKMesh(mesh));
     p.setUVMap(uvMap);
     p.compute();
 

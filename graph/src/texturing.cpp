@@ -141,7 +141,9 @@ void LoadAdaptiveSettings(const smgl::Metadata& meta, TexturingAlgorithm& t)
 
 ABFNode::ABFNode()
     : Node{true}
-    , input{&abf_, &ABF::setMesh}
+    , input{[this](const ITKMesh::Pointer& m) {
+        abf_.setMesh(ITKMeshToMesh(m));
+    }}
     , useABF{&abf_, &ABF::setUseABF}
     , useHLSCM{&abf_, &ABF::setUseHLSCM}
     , solver{&abf_, &ABF::setSolver}
@@ -159,7 +161,7 @@ ABFNode::ABFNode()
 
     compute = [&]() {
         Logger()->debug("[graph.texturing] flattening mesh with ABF/LSCM");
-        mesh_ = abf_.compute();
+        mesh_ = MeshToITKMesh(abf_.compute());
         uvMap_ = abf_.getUVMap();
     };
 }
@@ -215,7 +217,9 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
 
 OrthographicFlatteningNode::OrthographicFlatteningNode()
     : Node{true}
-    , input{&ortho_, &Ortho::setMesh}
+    , input{[this](const ITKMesh::Pointer& m) {
+        ortho_.setMesh(ITKMeshToMesh(m));
+    }}
     , output{&mesh_}
     , uvMap{&uvMap_}
 {
@@ -226,7 +230,7 @@ OrthographicFlatteningNode::OrthographicFlatteningNode()
     compute = [&]() {
         Logger()->debug(
             "[graph.texturing] flattening mesh with orthographic projection");
-        mesh_ = ortho_.compute();
+        mesh_ = MeshToITKMesh(ortho_.compute());
         uvMap_ = ortho_.getUVMap();
     };
 }
@@ -268,7 +272,7 @@ FlatteningErrorNode::FlatteningErrorNode()
     compute = [&]() {
         if (mesh3D_ and mesh2D_) {
             Logger()->debug("[graph.texturing] computing flattening error");
-            error_ = LStretch(mesh3D_, mesh2D_);
+            error_ = LStretch(ITKMeshToMesh(mesh3D_), ITKMeshToMesh(mesh2D_));
             Logger()->info(
                 "L2 Norm: {:.5g}, LInf Norm: {:.5g}", error_.l2, error_.lInf);
         }

@@ -17,7 +17,7 @@
 
 #include "vc/core/shapes/Plane.hpp"
 #include "vc/core/shapes/ShapePrimitive.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/SimpleMesh.hpp"
 #include "vc/core/util/Logging.hpp"
 #include "vc/core/util/MeshMath.hpp"
@@ -99,22 +99,22 @@ public:
 };
 
 /** Check a flattened (XZ) output mesh for overlap, independently of ABF */
-auto CheckLayout(const ITKMesh::Pointer& flat) -> OpenABF::InjectivityResult
+auto CheckLayout(const Mesh::Pointer& flat) -> OpenABF::InjectivityResult
 {
     auto hem = OpenABF::HalfEdgeMesh<double>::New();
-    for (auto pt = flat->GetPoints()->Begin(); pt != flat->GetPoints()->End();
-         ++pt) {
-        hem->insert_vertex(pt->Value()[0], pt->Value()[2], 0.0);
+    for (std::size_t i = 0; i < flat->num_vertices(); ++i) {
+        const auto& v = flat->vertex(i);
+        hem->insert_vertex(v[0], v[2], 0.0);
     }
-    for (const auto cell : *flat->GetCells()) {
-        hem->insert_face(cell->GetPointIdsContainer());
+    for (std::size_t f = 0; f < flat->num_faces(); ++f) {
+        hem->insert_face(flat->face(f));
     }
     hem->update_boundary();
     return OpenABF::CheckInjectivity(hem);
 }
 
 auto Flatten(
-    const ITKMesh::Pointer& mesh,
+    const Mesh::Pointer& mesh,
     bool useABF,
     bool useHLSCM = false,
     bool repair = false) -> AngleBasedFlattening
@@ -127,16 +127,16 @@ auto Flatten(
     return abf;
 }
 
-void ExpectMatchesSaved(const ITKMesh::Pointer& out, const std::string& path)
+void ExpectMatchesSaved(const Mesh::Pointer& out, const std::string& path)
 {
     std::vector<SimpleMesh::Vertex> saved;
     std::vector<SimpleMesh::Cell> savedCells;
     volcart::testing::ParsingHelpers::ParseOBJFile(path, saved, savedCells);
-    ASSERT_EQ(out->GetNumberOfPoints(), saved.size());
+    ASSERT_EQ(out->num_vertices(), saved.size());
     for (std::size_t i = 0; i < saved.size(); ++i) {
-        volcart::testing::SmallOrClose(out->GetPoint(i)[0], saved[i].x);
-        volcart::testing::SmallOrClose(out->GetPoint(i)[1], saved[i].y);
-        volcart::testing::SmallOrClose(out->GetPoint(i)[2], saved[i].z);
+        volcart::testing::SmallOrClose(out->vertex(i)[0], saved[i].x);
+        volcart::testing::SmallOrClose(out->vertex(i)[1], saved[i].y);
+        volcart::testing::SmallOrClose(out->vertex(i)[2], saved[i].z);
     }
 }
 
@@ -175,7 +175,7 @@ constexpr std::array<std::pair<bool, bool>, 4> PATHS{
 
 TEST(ABFOverlapTest, HelixReportsOverlap)
 {
-    auto mesh = HelixStrip().itkMesh();
+    auto mesh = HelixStrip().mesh();
     for (const auto& [useABF, useHLSCM] : PATHS) {
         SCOPED_TRACE(
             "useABF: " + std::to_string(useABF) +
@@ -195,7 +195,7 @@ TEST(ABFOverlapTest, HelixReportsOverlap)
 TEST(ABFOverlapTest, PlaneReportsNoOverlap)
 {
     LogCapture log;
-    auto abf = Flatten(shapes::Plane().itkMesh(), true);
+    auto abf = Flatten(shapes::Plane().mesh(), true);
     const auto& [check, recheck] = abf.overlapReport();
     EXPECT_FALSE(check.hasOverlap());
     EXPECT_FALSE(recheck.has_value());
@@ -205,11 +205,11 @@ TEST(ABFOverlapTest, PlaneReportsNoOverlap)
 
 TEST(ABFOverlapTest, ReportResetsOnCompute)
 {
-    AngleBasedFlattening abf(HelixStrip().itkMesh());
+    AngleBasedFlattening abf(HelixStrip().mesh());
     abf.compute();
     ASSERT_TRUE(abf.overlapReport().first.hasOverlap());
 
-    abf.setMesh(shapes::Plane().itkMesh());
+    abf.setMesh(shapes::Plane().mesh());
     abf.compute();
     EXPECT_FALSE(abf.overlapReport().first.hasOverlap());
     EXPECT_FALSE(abf.overlapReport().second.has_value());
@@ -222,8 +222,8 @@ TEST(ABFOverlapTest, RepairDefaultsOff)
 
 TEST(ABFOverlapTest, RepairRemovesHelixOverlap)
 {
-    auto mesh = HelixStrip().itkMesh();
-    const auto inArea = meshmath::SurfaceArea(ITKMeshToMesh(mesh));
+    auto mesh = HelixStrip().mesh();
+    const auto inArea = meshmath::SurfaceArea(mesh);
     for (const auto useABF : {true, false}) {
         SCOPED_TRACE("useABF: " + std::to_string(useABF));
         LogCapture log;
@@ -236,15 +236,14 @@ TEST(ABFOverlapTest, RepairRemovesHelixOverlap)
 
         auto out = abf.getMesh();
         EXPECT_TRUE(CheckLayout(out).is_injective());
-        ASSERT_EQ(out->GetNumberOfPoints(), mesh->GetNumberOfPoints());
-        for (std::size_t i = 0; i < out->GetNumberOfPoints(); ++i) {
-            const auto p = out->GetPoint(i);
+        ASSERT_EQ(out->num_vertices(), mesh->num_vertices());
+        for (std::size_t i = 0; i < out->num_vertices(); ++i) {
+            const auto& p = out->vertex(i);
             EXPECT_TRUE(std::isfinite(p[0])) << "point " << i;
             EXPECT_DOUBLE_EQ(p[1], 0.0) << "point " << i;
             EXPECT_TRUE(std::isfinite(p[2])) << "point " << i;
         }
-        EXPECT_NEAR(
-            meshmath::SurfaceArea(ITKMeshToMesh(out)), inArea, inArea * 1e-9);
+        EXPECT_NEAR(meshmath::SurfaceArea(out), inArea, inArea * 1e-9);
     }
 }
 
@@ -254,7 +253,7 @@ TEST(ABFOverlapTest, RepairLeavesPlaneUnchanged)
          {std::pair{true, "abf_Plane.obj"},
           std::pair{false, "abf_Plane_LSCMOnly.obj"}}) {
         SCOPED_TRACE(path);
-        auto abf = Flatten(shapes::Plane().itkMesh(), useABF, false, true);
+        auto abf = Flatten(shapes::Plane().mesh(), useABF, false, true);
         EXPECT_FALSE(abf.overlapReport().first.hasOverlap());
         EXPECT_FALSE(abf.overlapReport().second.has_value());
         ExpectMatchesSaved(abf.getMesh(), path);
@@ -264,7 +263,7 @@ TEST(ABFOverlapTest, RepairLeavesPlaneUnchanged)
 // Repair can only separate crossing boundaries
 TEST(ABFOverlapTest, RepairSkippedWithoutCrossings)
 {
-    auto mesh = BumpySheet().itkMesh();
+    auto mesh = BumpySheet().mesh();
     for (const auto repair : {false, true}) {
         SCOPED_TRACE("repair: " + std::to_string(repair));
         LogCapture log;
@@ -335,7 +334,7 @@ TEST(ABFOverlapTest, SettingsRejectInvalidValues)
 
 TEST(ABFOverlapTest, RepairFailureKeepsLSCMLayout)
 {
-    auto mesh = HelixStrip().itkMesh();
+    auto mesh = HelixStrip().mesh();
     auto expected = Flatten(mesh, true).getMesh();
 
     AngleBasedFlattening abf(mesh);
@@ -345,7 +344,7 @@ TEST(ABFOverlapTest, RepairFailureKeepsLSCMLayout)
     abf.setRepairOverlaps(true);
 
     LogCapture log;
-    ITKMesh::Pointer out;
+    Mesh::Pointer out;
     ASSERT_NO_THROW(out = abf.compute());
     const auto& [check, recheck] = abf.overlapReport();
     EXPECT_TRUE(check.hasOverlap());
@@ -355,8 +354,11 @@ TEST(ABFOverlapTest, RepairFailureKeepsLSCMLayout)
     EXPECT_TRUE(log.contains("Overlap repair failed"));
     EXPECT_TRUE(log.contains("remain"));
 
-    ASSERT_EQ(out->GetNumberOfPoints(), expected->GetNumberOfPoints());
-    for (std::size_t i = 0; i < out->GetNumberOfPoints(); ++i) {
-        EXPECT_EQ(out->GetPoint(i), expected->GetPoint(i)) << "point " << i;
+    ASSERT_EQ(out->num_vertices(), expected->num_vertices());
+    for (std::size_t i = 0; i < out->num_vertices(); ++i) {
+        for (std::size_t k = 0; k < 3; ++k) {
+            EXPECT_EQ(out->vertex(i)[k], expected->vertex(i)[k])
+                << "point " << i;
+        }
     }
 }

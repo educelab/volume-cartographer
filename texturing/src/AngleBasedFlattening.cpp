@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -76,9 +77,9 @@ auto MakeRelax(const OverlapRepairSettings& s) -> Relax
 }
 
 // Throws if the mesh has degenerate faces, overused edges, or bowties
-void RequireManifold(const ITKMesh::Pointer& mesh)
+void RequireManifold(const Mesh::Pointer& mesh)
 {
-    const auto report = FindNonManifold(ITKMeshToMesh(mesh));
+    const auto report = FindNonManifold(mesh);
     if (report.isManifold()) {
         return;
     }
@@ -104,11 +105,11 @@ void RequireManifold(const ITKMesh::Pointer& mesh)
 }
 
 // Throws if a vertex isn't part of any face. All vertex IDs must be valid.
-void RequireUsedVertices(const ITKMesh::Pointer& mesh)
+void RequireUsedVertices(const Mesh::Pointer& mesh)
 {
-    std::vector<bool> used(mesh->GetNumberOfPoints(), false);
-    for (const auto cell : *mesh->GetCells()) {
-        for (const auto id : cell->GetPointIdsContainer()) {
+    std::vector<bool> used(mesh->num_vertices(), false);
+    for (std::size_t f = 0; f < mesh->num_faces(); ++f) {
+        for (const auto id : mesh->face(f)) {
             used[id] = true;
         }
     }
@@ -125,9 +126,7 @@ void RequireUsedVertices(const ITKMesh::Pointer& mesh)
 // Insert a face, reversing it if it's wound against its neighbors. OpenABF
 // does this too, but can crash if the face's first edge isn't in conflict.
 void InsertFace(
-    const HalfEdgeMesh::Pointer& hem,
-    ITKCell::PointIdentifierContainerType ids,
-    std::size_t faceId)
+    const HalfEdgeMesh::Pointer& hem, Mesh::Face ids, std::size_t faceId)
 {
     const auto conflicts = [&hem, &ids]() {
         for (std::size_t i = 0; i < 3; ++i) {
@@ -213,7 +212,7 @@ void RepairLayout(
 }
 }  // namespace
 
-AngleBasedFlattening::AngleBasedFlattening(const ITKMesh::Pointer& m)
+AngleBasedFlattening::AngleBasedFlattening(const Mesh::Pointer& m)
     : FlatteningAlgorithm(m)
 {
 }
@@ -226,11 +225,11 @@ void AngleBasedFlattening::setABFMaxIterations(std::size_t i)
 }
 
 ///// Process //////
-auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
+auto AngleBasedFlattening::compute() -> Mesh::Pointer
 {
     overlapReport_ = {};
 
-    if (mesh_->GetNumberOfCells() == 0) {
+    if (mesh_->num_faces() == 0) {
         throw std::runtime_error("Input mesh has no faces.");
     }
 
@@ -244,21 +243,16 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
 
     // Copy the points
     Logger()->debug("Inserting vertices into half-edge mesh");
-    OpenABF::Vec3d p;
-    for (auto pt = mesh_->GetPoints()->Begin(); pt != mesh_->GetPoints()->End();
-         ++pt) {
-        p[0] = pt->Value()[0];
-        p[1] = pt->Value()[1];
-        p[2] = pt->Value()[2];
-        hem->insert_vertex(p);
+    for (std::size_t i = 0; i < mesh_->num_vertices(); ++i) {
+        const auto& v = mesh_->vertex(i);
+        hem->insert_vertex(v[0], v[1], v[2]);
     }
 
     // Copy the faces
     Logger()->debug("Inserting faces into half-edge mesh");
     try {
-        std::size_t faceId{0};
-        for (const auto cell : *mesh_->GetCells()) {
-            InsertFace(hem, cell->GetPointIdsContainer(), faceId++);
+        for (std::size_t f = 0; f < mesh_->num_faces(); ++f) {
+            InsertFace(hem, mesh_->face(f), f);
         }
         hem->update_boundary();
     } catch (const OpenABF::MeshException& e) {
@@ -335,23 +329,19 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
     // Fill output
     // OpenABF flattens to XY, but we want it on XZ
     Logger()->debug("Converting half-edge mesh to output mesh");
-    auto flatMesh = DeepCopy(mesh_);
-    ITKPoint pt;
-    const cv::Vec3d norm{0.0, 1.0, 0.0};
+    auto flatMesh = std::make_shared<Mesh>(*mesh_);
     for (const auto& v : hem->vertices()) {
-        pt[0] = v->pos[0];
-        pt[1] = 0.0;
-        pt[2] = v->pos[1];
-        flatMesh->SetPoint(v->idx, pt);
-        flatMesh->SetPointData(v->idx, norm.val);
+        auto& out = flatMesh->vertex(v->idx);
+        out[0] = v->pos[0];
+        out[1] = 0.0;
+        out[2] = v->pos[1];
+        out.normal = educelab::Vec<double, 3>{0.0, 1.0, 0.0};
     }
 
     // Scale mesh surface area to same as original
-    auto scale = std::sqrt(
-        SurfaceArea(ITKMeshToMesh(mesh_)) /
-        SurfaceArea(ITKMeshToMesh(flatMesh)));
+    auto scale = std::sqrt(SurfaceArea(mesh_) / SurfaceArea(flatMesh));
     Logger()->debug("Scaling output mesh by scale factor {:.5g}", scale);
-    output_ = MeshToITKMesh(ScaleMesh(ITKMeshToMesh(flatMesh), scale));
+    output_ = ScaleMesh(flatMesh, scale);
 
     return output_;
 }

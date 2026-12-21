@@ -122,9 +122,9 @@ auto main(int argc, char** argv) -> int
     abf.setUseHLSCM(useHLSCM);
     abf.setSolver(solver);
     abf.setRepairOverlaps(parsed.count("repair-overlaps") > 0);
-    abf.setMesh(vc::MeshToITKMesh(mesh));
+    abf.setMesh(mesh);
     try {
-        mesh = vc::ITKMeshToMesh(abf.compute());
+        mesh = abf.compute();
     } catch (const std::exception& e) {
         vc::Logger()->error("Failed to flatten mesh: {}", e.what());
         return EXIT_FAILURE;

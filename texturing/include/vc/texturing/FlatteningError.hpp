@@ -5,7 +5,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/util/ColorMaps.hpp"
 #include "vc/core/util/Iteration.hpp"
 
@@ -93,7 +93,7 @@ struct LStretchMetrics {
  * @ingroup UV Parameterization
  */
 LStretchMetrics LStretch(
-    const ITKMesh::Pointer& mesh3D, const ITKMesh::Pointer& mesh2D);
+    const Mesh::Pointer& mesh3D, const Mesh::Pointer& mesh2D);
 
 /**
  * @brief Calculates the inverse LStretchMetrics plotting error relative to the

@@ -9,7 +9,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/UVMap.hpp"
 #include "vc/texturing/FlatteningAlgorithm.hpp"
 
@@ -126,7 +126,7 @@ public:
     AngleBasedFlattening() = default;
 
     /** @brief Construct and set the input mesh */
-    explicit AngleBasedFlattening(const ITKMesh::Pointer& m);
+    explicit AngleBasedFlattening(const Mesh::Pointer& m);
 
     /** Make a new shared instance */
     template <typename... Args>
@@ -232,7 +232,7 @@ public:
      * manifold, can't be wound consistently, or has vertices that no face
      * uses. meshing::ManifoldCleanup fixes these where possible.
      */
-    auto compute() -> ITKMesh::Pointer override;
+    auto compute() -> Mesh::Pointer override;
     /**@}*/
 
     /**@{*/
