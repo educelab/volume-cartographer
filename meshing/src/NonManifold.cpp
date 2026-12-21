@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <numeric>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "FaceConnectivity.hpp"
@@ -14,11 +16,11 @@ auto NonManifoldReport::isManifold() const -> bool
     return degenerateFaces.empty() and edges.empty() and vertices.empty();
 }
 
-auto meshing::FindNonManifold(const ITKMesh::Pointer& mesh) -> NonManifoldReport
+auto meshing::FindNonManifold(const Mesh::Pointer& mesh) -> NonManifoldReport
 {
     // Set aside the degenerate faces
     const auto faces = detail::GetFaces(mesh);
-    const auto numVertices = mesh->GetNumberOfPoints();
+    const auto numVertices = mesh->num_vertices();
     std::vector<std::size_t> degenerate;
     std::vector<detail::Face> valid;
     valid.reserve(faces.size());
@@ -35,17 +37,17 @@ auto meshing::FindNonManifold(const ITKMesh::Pointer& mesh) -> NonManifoldReport
     return report;
 }
 
-auto detail::GetFaces(const ITKMesh::Pointer& mesh) -> std::vector<Face>
+auto detail::GetFaces(const Mesh::Pointer& mesh) -> std::vector<Face>
 {
     std::vector<Face> faces;
-    const auto* cells = mesh->GetCells();
-    if (cells == nullptr) {
-        return faces;
-    }
-    faces.reserve(cells->Size());
-    for (auto it = cells->Begin(); it != cells->End(); ++it) {
-        const auto* ids = it->Value()->GetPointIds();
-        faces.push_back({ids[0], ids[1], ids[2]});
+    faces.reserve(mesh->num_faces());
+    for (std::size_t f = 0; f < mesh->num_faces(); ++f) {
+        const auto& face = mesh->face(f);
+        if (face.size() != 3) {
+            throw std::invalid_argument(
+                "Face " + std::to_string(f) + " is not a triangle");
+        }
+        faces.push_back({face[0], face[1], face[2]});
     }
     return faces;
 }

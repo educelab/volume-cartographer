@@ -2,7 +2,7 @@
 
 /** @file */
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/UVMap.hpp"
 
 namespace volcart::meshing
@@ -11,14 +11,15 @@ namespace volcart::meshing
 /**
  * @brief Convert a UVMap to a mesh
  *
- * Combines the UV coordinates from a UVMap and the face information from an
- * ITKMesh to produce a meshed UVMap.
+ * Combines the UV coordinates from a UVMap and the faces of a Mesh to produce
+ * a flat mesh in the XZ plane. Each UV becomes a vertex, so seams split the
+ * output.
  */
-class UVMapToITKMesh
+class UVMapToMesh
 {
 public:
     /** @brief Set the input mesh */
-    void setMesh(const ITKMesh::Pointer& m);
+    void setMesh(const Mesh::Pointer& m);
     /** @brief Set the input UV Map */
     void setUVMap(UVMap::Pointer u);
 
@@ -29,20 +30,20 @@ public:
     void setScaleToUVDimensions(bool b);
 
     /** @brief Compute the UV mesh */
-    auto compute() -> ITKMesh::Pointer;
+    auto compute() -> Mesh::Pointer;
 
     /** @brief Get the computed UV mesh */
-    [[nodiscard]] auto getUVMesh() const -> ITKMesh::Pointer;
+    [[nodiscard]] auto getUVMesh() const -> Mesh::Pointer;
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer inputMesh_;
+    Mesh::Pointer inputMesh_;
     /** UV map */
     UVMap::Pointer uvMap_;
     /** Do mesh scaling */
     bool scaleMesh_{false};
     /** Output mesh */
-    ITKMesh::Pointer outputMesh_;
+    Mesh::Pointer outputMesh_;
 };
 
 }  // namespace volcart::meshing

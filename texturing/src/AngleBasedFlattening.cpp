@@ -78,7 +78,7 @@ auto MakeRelax(const OverlapRepairSettings& s) -> Relax
 // Throws if the mesh has degenerate faces, overused edges, or bowties
 void RequireManifold(const ITKMesh::Pointer& mesh)
 {
-    const auto report = FindNonManifold(mesh);
+    const auto report = FindNonManifold(ITKMeshToMesh(mesh));
     if (report.isManifold()) {
         return;
     }

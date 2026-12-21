@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -38,7 +38,7 @@ public:
     ACVD() = default;
 
     /** @brief Set the input mesh */
-    void setInputMesh(ITKMesh::Pointer input);
+    void setInputMesh(Mesh::Pointer input);
 
     /** @brief Isotropy mode */
     void setMode(Mode m);
@@ -97,16 +97,16 @@ public:
     [[nodiscard]] auto quadricsOptimizationLevel() const -> std::size_t;
 
     /** @brief Compute the resampled mesh */
-    auto compute() -> ITKMesh::Pointer;
+    auto compute() -> Mesh::Pointer;
 
     /** @brief Get the output mesh */
-    [[nodiscard]] auto getOutputMesh() const -> ITKMesh::Pointer;
+    [[nodiscard]] auto getOutputMesh() const -> Mesh::Pointer;
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer inputMesh_;
+    Mesh::Pointer inputMesh_;
     /** Output mesh */
-    ITKMesh::Pointer outputMesh_;
+    Mesh::Pointer outputMesh_;
 
     /** Compute ACVD isotropic */
     void compute_isotropic_();

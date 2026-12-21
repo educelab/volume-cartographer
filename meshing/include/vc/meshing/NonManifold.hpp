@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -36,6 +36,6 @@ struct NonManifoldReport {
  *
  * @ingroup Meshing
  */
-auto FindNonManifold(const ITKMesh::Pointer& mesh) -> NonManifoldReport;
+auto FindNonManifold(const Mesh::Pointer& mesh) -> NonManifoldReport;
 
 }  // namespace volcart::meshing

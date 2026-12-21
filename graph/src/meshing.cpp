@@ -188,7 +188,9 @@ void LaplacianSmoothMeshNode::deserialize_(
 
 ResampleMeshNode::ResampleMeshNode()
     : Node{true}
-    , input{&acvd_, &ACVD::setInputMesh}
+    , input{[this](const ITKMesh::Pointer& m) {
+        acvd_.setInputMesh(ITKMeshToMesh(m));
+    }}
     , mode{&acvd_, &ACVD::setMode}
     , numVertices{&acvd_, &ACVD::setNumberOfClusters}
     , gradation{&acvd_, &ACVD::setGradation}
@@ -207,7 +209,7 @@ ResampleMeshNode::ResampleMeshNode()
         Logger()->debug(
             "[graph.meshing] resampling mesh to {} vertices",
             acvd_.numberOfClusters());
-        mesh_ = acvd_.compute();
+        mesh_ = MeshToITKMesh(acvd_.compute());
     };
 }
 
@@ -244,13 +246,17 @@ void ResampleMeshNode::deserialize_(
 }
 
 ManifoldCleanupNode::ManifoldCleanupNode()
-    : Node{true}, input{&cleanup_, &Cleanup::setInputMesh}, output{&mesh_}
+    : Node{true}
+    , input{[this](const ITKMesh::Pointer& m) {
+        cleanup_.setInputMesh(ITKMeshToMesh(m));
+    }}
+    , output{&mesh_}
 {
     registerInputPort("input", input);
     registerOutputPort("output", output);
     compute = [&]() {
         Logger()->debug("[graph.meshing] removing non-manifold faces");
-        mesh_ = cleanup_.compute();
+        mesh_ = MeshToITKMesh(cleanup_.compute());
     };
 }
 
@@ -276,8 +282,10 @@ void ManifoldCleanupNode::deserialize_(
 
 UVMapToMeshNode::UVMapToMeshNode()
     : Node{true}
-    , inputMesh{&mesher_, &UVMapToITKMesh::setMesh}
-    , uvMap{&mesher_, &UVMapToITKMesh::setUVMap}
+    , inputMesh{[this](const ITKMesh::Pointer& m) {
+        mesher_.setMesh(ITKMeshToMesh(m));
+    }}
+    , uvMap{&mesher_, &UVMapToMesh::setUVMap}
     , scaleToUVDimensions{&scaleDims_}
     , outputMesh{&output_}
 {
@@ -289,7 +297,7 @@ UVMapToMeshNode::UVMapToMeshNode()
     compute = [&]() {
         Logger()->debug("[graph.meshing] converting UV map to mesh");
         mesher_.setScaleToUVDimensions(scaleDims_);
-        output_ = mesher_.compute();
+        output_ = MeshToITKMesh(mesher_.compute());
     };
 }
 

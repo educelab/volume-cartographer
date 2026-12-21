@@ -11,7 +11,7 @@
 #include "vc/core/util/BarycentricCoordinates.hpp"
 #include "vc/core/util/ImageConversion.hpp"
 #include "vc/meshing/MeshToVTK.hpp"
-#include "vc/meshing/UVMapToITKMesh.hpp"
+#include "vc/meshing/UVMapToMesh.hpp"
 
 using namespace volcart;
 using namespace volcart::texturing;
@@ -67,7 +67,7 @@ auto AlignmentMarkerGenerator::compute() -> std::vector<cv::Mat>
     }
 
     // For each mesh...
-    vcm::UVMapToITKMesh uv2mesh;
+    vcm::UVMapToMesh uv2mesh;
     auto obb = vtkSmartPointer<vtkOBBTree>::New();
     for (const auto& m : input_) {
         // Convert image to 8bpc, 3-channel
@@ -77,11 +77,9 @@ auto AlignmentMarkerGenerator::compute() -> std::vector<cv::Mat>
         auto h = marked.rows;
 
         // Convert UVMap -> mesh -> vtkMesh (for convenience)
-        auto itkMesh = MeshToITKMesh(m.mesh);
-        uv2mesh.setMesh(itkMesh);
+        uv2mesh.setMesh(m.mesh);
         uv2mesh.setUVMap(m.uv);
-        auto uvMesh = uv2mesh.compute();
-        auto vtkUVMesh = vcm::MeshToVTK(ITKMeshToMesh(uvMesh));
+        auto vtkUVMesh = vcm::MeshToVTK(uv2mesh.compute());
 
         // Convert input mesh to vtkPolydata for OBBTree
         auto vtkMesh = vcm::MeshToVTK(m.mesh);

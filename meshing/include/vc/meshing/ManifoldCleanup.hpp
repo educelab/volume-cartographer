@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -28,13 +28,13 @@ class ManifoldCleanup
 {
 public:
     /** @brief Set the input mesh. It is not modified. */
-    void setInputMesh(const ITKMesh::Pointer& mesh);
+    void setInputMesh(const Mesh::Pointer& mesh);
 
     /** @brief Compute the cleaned mesh */
-    auto compute() -> ITKMesh::Pointer;
+    auto compute() -> Mesh::Pointer;
 
     /** @brief Get the cleaned mesh */
-    [[nodiscard]] auto getOutputMesh() const -> ITKMesh::Pointer;
+    [[nodiscard]] auto getOutputMesh() const -> Mesh::Pointer;
 
     /** @brief Number of faces removed by the last call to compute() */
     [[nodiscard]] auto removedFaces() const -> std::size_t;
@@ -53,9 +53,9 @@ public:
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer input_;
+    Mesh::Pointer input_;
     /** Output mesh */
-    ITKMesh::Pointer output_;
+    Mesh::Pointer output_;
     /** Number of removed faces */
     std::size_t removedFaces_{0};
     /** Number of removed components */

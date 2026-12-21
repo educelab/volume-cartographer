@@ -36,14 +36,14 @@ auto main(int argc, char* argv[]) -> int
     /** Process mesh **/
     std::cout << "Processing mesh..." << std::endl;
     vc::meshing::ACVD remesh;
-    remesh.setInputMesh(vc::MeshToITKMesh(loaded.mesh));
+    remesh.setInputMesh(loaded.mesh);
     remesh.setNumberOfClusters(numFaces);
     remesh.setMode(mode);
     auto outputMesh = remesh.compute();
 
     /** Save mesh **/
     std::cout << "Saving mesh..." << std::endl;
-    vc::WriteMesh(outPath, vc::ITKMeshToMesh(outputMesh));
+    vc::WriteMesh(outPath, outputMesh);
 
     return EXIT_SUCCESS;
 }

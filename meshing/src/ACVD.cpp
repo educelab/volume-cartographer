@@ -22,10 +22,7 @@
 using namespace volcart;
 using namespace volcart::meshing;
 
-void ACVD::setInputMesh(ITKMesh::Pointer input)
-{
-    inputMesh_ = std::move(input);
-}
+void ACVD::setInputMesh(Mesh::Pointer input) { inputMesh_ = std::move(input); }
 
 void ACVD::setMode(Mode m) { mode_ = m; }
 
@@ -40,13 +37,13 @@ void ACVD::setQuadricsOptimizationLevel(std::size_t l)
     quadricsOptLevel_ = l;
 }
 
-auto ACVD::getOutputMesh() const -> ITKMesh::Pointer { return outputMesh_; }
+auto ACVD::getOutputMesh() const -> Mesh::Pointer { return outputMesh_; }
 
-auto ACVD::compute() -> ITKMesh::Pointer
+auto ACVD::compute() -> Mesh::Pointer
 {
     Logger()->info(
-        "ACVD: Input: {} verts, {} faces", inputMesh_->GetNumberOfPoints(),
-        inputMesh_->GetNumberOfCells());
+        "ACVD: Input: {} verts, {} faces", inputMesh_->num_vertices(),
+        inputMesh_->num_faces());
     switch (mode_) {
         case Mode::Isotropic:
             compute_isotropic_();
@@ -56,15 +53,15 @@ auto ACVD::compute() -> ITKMesh::Pointer
             break;
     }
     Logger()->info(
-        "ACVD: Output: {} verts, {} faces", outputMesh_->GetNumberOfPoints(),
-        outputMesh_->GetNumberOfCells());
+        "ACVD: Output: {} verts, {} faces", outputMesh_->num_vertices(),
+        outputMesh_->num_faces());
     return outputMesh_;
 }
 
 void ACVD::compute_isotropic_()
 {
     // Convert to polydata
-    auto vtkMesh = MeshToVTK(ITKMeshToMesh(inputMesh_));
+    auto vtkMesh = MeshToVTK(inputMesh_);
 
     // ACVD's vtkSurface class used for resampling
     vtkNew<vtkSurface> mesh;
@@ -75,7 +72,7 @@ void ACVD::compute_isotropic_()
     // Validate clusters parameter
     auto clusters = clusters_;
     if (clusters_ == 0) {
-        clusters = inputMesh_->GetNumberOfPoints();
+        clusters = inputMesh_->num_vertices();
     }
 
     // Run ACVD
@@ -154,13 +151,13 @@ void ACVD::compute_isotropic_()
     cleaner->SetInputData(vtkOut);
     cleaner->Update();
 
-    outputMesh_ = MeshToITKMesh(VTKToMesh(cleaner->GetOutput()));
+    outputMesh_ = VTKToMesh(cleaner->GetOutput());
 }
 
 void ACVD::compute_anisotropic_()
 {
     // Convert to polydata
-    auto vtkMesh = MeshToVTK(ITKMeshToMesh(inputMesh_));
+    auto vtkMesh = MeshToVTK(inputMesh_);
 
     vtkNew<vtkSurface> mesh;
     mesh->CreateFromPolyData(vtkMesh);
@@ -170,7 +167,7 @@ void ACVD::compute_anisotropic_()
     // Validate clusters parameter
     auto clusters = clusters_;
     if (clusters_ == 0) {
-        clusters = inputMesh_->GetNumberOfPoints();
+        clusters = inputMesh_->num_vertices();
     }
 
     // Run remeshing
@@ -196,7 +193,7 @@ void ACVD::compute_anisotropic_()
     cleaner->SetInputData(vtkOut);
     cleaner->Update();
 
-    outputMesh_ = MeshToITKMesh(VTKToMesh(cleaner->GetOutput()));
+    outputMesh_ = VTKToMesh(cleaner->GetOutput());
 }
 
 auto ACVD::mode() const -> ACVD::Mode { return mode_; }

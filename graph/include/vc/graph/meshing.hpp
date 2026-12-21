@@ -15,7 +15,7 @@
 #include "vc/meshing/ManifoldCleanup.hpp"
 #include "vc/meshing/OrderedPointSetMesher.hpp"
 #include "vc/meshing/OrientNormals.hpp"
-#include "vc/meshing/UVMapToITKMesh.hpp"
+#include "vc/meshing/UVMapToMesh.hpp"
 
 namespace volcart
 {
@@ -262,16 +262,16 @@ private:
 };
 
 /**
- * @copydoc meshing::UVMapToITKMesh
+ * @copydoc meshing::UVMapToMesh
  *
- * @see meshing::UVMapToITKMesh
+ * @see meshing::UVMapToMesh
  * @ingroup Graph
  */
 class UVMapToMeshNode : public smgl::Node
 {
 private:
     /** Converter */
-    meshing::UVMapToITKMesh mesher_{};
+    meshing::UVMapToMesh mesher_{};
     /** Scale the output mesh to the dims of the UVMap */
     bool scaleDims_{false};
     /** Output mesh */
@@ -282,7 +282,7 @@ public:
     smgl::InputPort<ITKMesh::Pointer> inputMesh;
     /** @brief Input UVMap */
     smgl::InputPort<UVMap::Pointer> uvMap;
-    /** @copydoc meshing::UVMapToITKMesh::setScaleToUVDimensions(bool) */
+    /** @copydoc meshing::UVMapToMesh::setScaleToUVDimensions(bool) */
     smgl::InputPort<bool> scaleToUVDimensions;
     /** @brief UV mesh */
     smgl::OutputPort<ITKMesh::Pointer> outputMesh;

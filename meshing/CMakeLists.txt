@@ -11,7 +11,7 @@ set(srcs
     src/OrderedResampling.cpp
     src/OrderedPointSetMesher.cpp
     src/OrientNormals.cpp
-    src/UVMapToITKMesh.cpp
+    src/UVMapToMesh.cpp
     src/LaplacianSmooth.cpp
 )
 set(public_deps "")

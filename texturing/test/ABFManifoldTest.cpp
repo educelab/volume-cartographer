@@ -128,12 +128,13 @@ TEST(ABFManifoldTest, RejectsOneSidedMesh)
         for (std::size_t f = 0; f < mesh->GetNumberOfCells(); ++f) {
             RewindFace(mesh, f, start, false);
         }
-        ASSERT_TRUE(FindNonManifold(mesh).isManifold());
+        ASSERT_TRUE(FindNonManifold(ITKMeshToMesh(mesh)).isManifold());
         ExpectContains(FlattenError(mesh), NOT_MANIFOLD);
 
         ManifoldCleanup cleanup;
-        cleanup.setInputMesh(mesh);
-        ExpectContains(FlattenError(cleanup.compute()), NOT_MANIFOLD);
+        cleanup.setInputMesh(ITKMeshToMesh(mesh));
+        ExpectContains(
+            FlattenError(MeshToITKMesh(cleanup.compute())), NOT_MANIFOLD);
     }
 }
 
@@ -156,7 +157,7 @@ TEST(ABFManifoldTest, RejectsUnusedVertex)
 {
     auto mesh = MeshToITKMesh(volcart::testing::CleanDisk());
     mesh->SetPoint(25, ITKPoint());
-    ASSERT_TRUE(FindNonManifold(mesh).isManifold());
+    ASSERT_TRUE(FindNonManifold(ITKMeshToMesh(mesh)).isManifold());
     for (const auto useABF : {true, false}) {
         ExpectContains(
             FlattenError(mesh, useABF),
@@ -180,8 +181,8 @@ TEST(ABFManifoldTest, RejectsMeshEmptiedByCleanup)
         mesh->SetCell(i, cell);
     }
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(mesh);
-    const auto empty = cleanup.compute();
+    cleanup.setInputMesh(ITKMeshToMesh(mesh));
+    const auto empty = MeshToITKMesh(cleanup.compute());
     EXPECT_EQ(cleanup.removedFaces(), 2U);
     EXPECT_EQ(empty->GetNumberOfCells(), 0U);
     ExpectContains(FlattenError(empty), "Input mesh has no faces.");
@@ -198,13 +199,13 @@ TEST(ABFManifoldTest, RejectsRawACVDMesh)
 // Part of a real ACVD result that ABF couldn't flatten (#151)
 TEST(ABFManifoldTest, FlattensCleanedACVDMesh)
 {
-    const auto mesh = MeshToITKMesh(ReadMesh("ACVDBowtie.obj").mesh);
+    const auto mesh = ReadMesh("ACVDBowtie.obj").mesh;
     ASSERT_EQ(FindNonManifold(mesh).vertices.size(), 1U);
 
     ManifoldCleanup cleanup;
     cleanup.setInputMesh(mesh);
-    const auto clean = cleanup.compute();
-    EXPECT_TRUE(FindNonManifold(clean).isManifold());
+    const auto clean = MeshToITKMesh(cleanup.compute());
+    EXPECT_TRUE(FindNonManifold(ITKMeshToMesh(clean)).isManifold());
     EXPECT_GT(cleanup.removedFaces(), 0U);
     EXPECT_LT(cleanup.removedFaces(), 10U);
     EXPECT_EQ(cleanup.removedComponents(), 0U);
