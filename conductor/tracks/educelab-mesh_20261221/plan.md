@@ -59,15 +59,24 @@ captured before any change is the end-to-end check.
 
 ### Tasks
 
-- [ ] Task 3.1: Port the meshing tests to `Mesh`: normals, smoothing, scaling, resampling, the manifold and non-manifold checks, the ordered mesher and orient normals
-- [ ] Task 3.2: Rename `ITK2VTK`/`VTK2ITK` to `MeshToVTK`/`VTKToMesh`, along with their tests and golden files, then port them
-- [ ] Task 3.3: Port `CalculateNormals` (area weighting unchanged), `OrientNormals`, `ScaleMesh`, `LaplacianSmooth`, `OrderedPointSetMesher` and `OrderedResampling`
-- [ ] Task 3.4: Port `SmoothNormals`: replace `ITKPointsLocator`'s radius search with a VTK point locator and check that the neighbour sets match the old ones (neighbour order may differ, so compare normals within a tolerance)
-- [ ] Task 3.5: Port `ACVD` (through `MeshToVTK`), `ManifoldCleanup`, `NonManifold` and `FaceConnectivity`. Rename `UVMapToITKMesh` to `UVMapToMesh`
+- [x] Task 3.1: Port the meshing tests to `Mesh`: normals, smoothing, scaling, resampling, the manifold and non-manifold checks, the ordered mesher and orient normals
+  - Done with Tasks 3.2–3.5: each task's commit ports the tests for the code it moves
+- [x] Task 3.2: Rename `ITK2VTK`/`VTK2ITK` to `MeshToVTK`/`VTKToMesh`, along with their tests and golden files, then port them
+  - VTK points keep VTK's default `float` storage, as `ITK2VTK` did, so ACVD and the VTK smoothers see the same input and `vc_render` output doesn't change
+  - Also fixed `vc_surface_area` (`SurfArea.cpp`), where a structured binding shadowed the loaded mesh
+- [x] Task 3.3: Port `CalculateNormals` (area weighting unchanged), `OrientNormals`, `ScaleMesh`, `LaplacianSmooth`, `OrderedPointSetMesher` and `OrderedResampling`
+  - `LaplacianSmooth` had no test; `LaplacianSmoothTest` is new
+- [x] Task 3.4: Port `SmoothNormals`: replace `ITKPointsLocator`'s radius search with a VTK point locator and check that the neighbour sets match the old ones (neighbour order may differ, so compare normals within a tolerance)
+  - The neighbour sets don't all match. ITK's k-d tree dropped some vertices lying exactly on the radius, and `vtkPointLocator` misses others. The port searches slightly wider and keeps every vertex within the radius, allowing for rounding, so on-radius neighbours always count. A brute-force test pins this
+  - Old and new normals are identical for the Plane, Cube and Sphere shapes. Arch (7 of 100 vertices, up to 0.006) and Cone (22 of 50, up to 0.023) change, so their golden files were regenerated. Nothing outside the example and its test calls `SmoothNormals`
+- [x] Task 3.5: Port `ACVD` (through `MeshToVTK`), `ManifoldCleanup`, `NonManifold` and `FaceConnectivity`. Rename `UVMapToITKMesh` to `UVMapToMesh`
+  - `ManifoldCleanupTest.MissingVertex` is now `OutOfRangeVertex`: a `Mesh` face can't have an unset corner. `GetFaces` throws on a face that isn't a triangle
 
 ### Verification
 
-- [ ] Meshing tests pass; the whole tree builds and every test passes
+- [x] Meshing tests pass; the whole tree builds and every test passes
+  - Recorded 2026-12-21 while the user was away; awaiting their review. Nothing in `meshing/` uses `ITKMesh` any more. The whole tree builds, including the Qt GUIs and examples. ctest: 53/54 pass; the only failure is the known `PPMGeneratorTest.RegressionTest`
+  - `vc_render` on a copy of `Testing.volpkg` (which runs ACVD and the manifold cleanup): `out.tif`, `out.ppm`, `out_cellmap.tif` and `out_mask.png` match the baseline byte for byte, and `out.obj` matches as in Phase 2
 
 ## Phase 4: Texturing
 
