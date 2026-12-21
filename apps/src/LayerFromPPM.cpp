@@ -83,13 +83,13 @@ auto main(int argc, char* argv[]) -> int
                 "  1 = Nearest neighbor\n"
                 "  2 = Quadratic B-spline\n"
                 "  3 = Cubic B-spline\n"
-                "Options 1-3 avoid moire patterns from max/min filtering. "
-                "Nearest neighbor loses subvoxel detail; the B-splines blur "
-                "slightly and are slower.")
+                "2 and 3 remove most moire patterns from max/min filtering "
+                "but blur slightly. 1 only removes the noise-driven part and "
+                "loses subvoxel detail.")
         ("jitter", po::value<double>()->default_value(0),
             "Move each sample by a reproducible pseudo-random offset of up "
-            "to this many voxels along each axis. 0.5 avoids moire "
-            "patterns from max/min filtering and keeps subvoxel detail.")
+            "to this many voxels along each axis. 0.5 breaks up moire "
+            "patterns from max/min filtering into fine grain.")
         ("jitter-seed", po::value<std::uint64_t>()->default_value(0),
             "Seed for --jitter");
 

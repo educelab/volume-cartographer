@@ -136,8 +136,9 @@ public:
      * @brief Set the sampling jitter, in voxels
      *
      * Moves each sample by a pseudo-random offset in [-j, j] along each volume
-     * axis. A jitter of 0.5 removes the moiré that trilinear sampling can add
-     * to filtered textures while keeping subvoxel detail. Offsets depend only
+     * axis. A jitter of 0.5 removes the noise-driven moiré that trilinear
+     * sampling can add to filtered textures and breaks the rest up into fine
+     * grain, while keeping subvoxel detail. Offsets depend only
      * on the seed, the neighborhood's center, and the sample's index, so
      * results are reproducible.
      *

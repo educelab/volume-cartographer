@@ -16,22 +16,25 @@ enum class Interpolation {
     /**
      * @brief Use the closest voxel
      *
-     * Avoids the moiré that trilinear sampling can add to filtered textures,
-     * at the cost of subvoxel detail.
+     * Avoids the noise-driven moiré that trilinear sampling can add to
+     * filtered textures, at the cost of subvoxel detail. Doesn't help with
+     * layers thinner than about a voxel, whose peak reads lower between voxel
+     * centers.
      */
     NearestNeighbor,
     /**
      * @brief Blend the 27 surrounding voxels with a quadratic B-spline
      *
-     * Smooths noise by nearly the same amount at every subvoxel position,
-     * which removes most of the moiré that trilinear sampling can add to
-     * filtered textures. Slightly blurrier than trilinear.
+     * Smooths by nearly the same amount at every subvoxel position, which
+     * removes most of the moiré that trilinear sampling can add to filtered
+     * textures, from both noise and thin layers. Slightly blurrier than
+     * trilinear, and lowers thin peaks slightly.
      */
     QuadraticBSpline,
     /**
      * @brief Blend the 64 surrounding voxels with a cubic B-spline
      *
-     * Like QuadraticBSpline, but removes the moiré almost completely, at a
+     * Like QuadraticBSpline, but removes a little more of the moiré, at a
      * higher cost and with slightly more blur.
      */
     CubicBSpline

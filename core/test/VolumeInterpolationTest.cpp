@@ -218,3 +218,28 @@ TEST_F(VolumeKernels, OutOfBoundsIsZero)
         EXPECT_EQ(at(i, {3, 3, SIZE + 0.1}), 0);
     }
 }
+
+// A layer thinner than a voxel reads dimmer when it sits between voxel centers
+// than on one. Nearest and trilinear keep the full dip; B-splines spread each
+// sample over more voxels, which shrinks it. Expected drops are from the
+// kernel weights for a Gaussian layer with sigma 0.6 voxels.
+TEST_F(VolumeKernels, ThinLayerPeakDependsOnPosition)
+{
+    constexpr double BASE{1000};
+    constexpr double PEAK{40000};
+    constexpr double SIGMA{0.6};
+    auto drop = [&](Interpolation i) {
+        auto peakAt = [&](double c) {
+            makeVolume([&](int x, int, int) {
+                const auto d = (x - c) / SIGMA;
+                return std::uint16_t(BASE + PEAK * std::exp(-0.5 * d * d));
+            });
+            return at(i, {c, 10, 10}) - BASE;
+        };
+        return 1 - peakAt(10.5) / peakAt(10);
+    };
+    EXPECT_NEAR(drop(Interpolation::NearestNeighbor), 0.293, 0.01);
+    EXPECT_NEAR(drop(Interpolation::Trilinear), 0.293, 0.01);
+    EXPECT_NEAR(drop(Interpolation::QuadraticBSpline), 0.130, 0.01);
+    EXPECT_NEAR(drop(Interpolation::CubicBSpline), 0.095, 0.01);
+}
