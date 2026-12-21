@@ -9,6 +9,8 @@
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
 
+#include "CacheIO.hpp"
+
 using namespace volcart;
 namespace fs = volcart::filesystem;
 namespace el = educelab;
@@ -170,8 +172,8 @@ SegmentationPropertiesNode::SegmentationPropertiesNode()
 
 MeshPropertiesNode::MeshPropertiesNode()
     : mesh{&mesh_}
-    , numVertices{[&]() { return mesh_->GetNumberOfPoints(); }}
-    , numFaces{[&]() { return mesh_->GetNumberOfCells(); }}
+    , numVertices{[&]() { return mesh_->num_vertices(); }}
+    , numFaces{[&]() { return mesh_->num_faces(); }}
 {
     registerInputPort("mesh", mesh);
     registerOutputPort("numVertices", numVertices);
@@ -183,7 +185,7 @@ LoadMeshNode::LoadMeshNode()
     , path{&path_}
     , loaded_{}
     , cacheArgs{&cacheArgs_}
-    , mesh{&loadedITK_}
+    , mesh{&loaded_.mesh}
     , uvMap{&loaded_.uv}
     , texture{&loaded_.texture}
 {
@@ -195,7 +197,6 @@ LoadMeshNode::LoadMeshNode()
     compute = [&]() {
         Logger()->debug("[graph.core] loading mesh: {}", path_.string());
         loaded_ = ReadMesh(path_);
-        loadedITK_ = MeshToITKMesh(loaded_.mesh);
     };
     usesCacheDir = [&]() { return cacheArgs_; };
 }
@@ -229,7 +230,7 @@ LoadMeshesNode::LoadMeshesNode()
         meshes_.clear();
         for (const auto& path : paths_) {
             Logger()->debug("[graph.core] loading mesh: {}", path.string());
-            meshes_.push_back(MeshToITKMesh(ReadMesh(path).mesh));
+            meshes_.push_back(ReadMesh(path).mesh);
         }
     };
     usesCacheDir = [&]() { return cacheArgs_; };
@@ -249,7 +250,7 @@ auto LoadMeshesNode::serialize_(bool useCache, const fs::path& cacheDir)
         for (std::size_t i = 0; i < meshes_.size(); i++) {
             auto name = paths_[i].filename().replace_extension(".obj");
             auto file = std::to_string(i) + "_" + name.string();
-            WriteMesh(cacheDir / file, ITKMeshToMesh(meshes_[i]));
+            WriteMesh(cacheDir / file, meshes_[i]);
             files.push_back(file);
         }
         meta["cachedFiles"] = files;
@@ -282,7 +283,7 @@ WriteMeshNode::WriteMeshNode()
     registerInputPort("cacheArgs", cacheArgs);
     compute = [&]() {
         Logger()->debug("[graph.core] writing mesh: {}", path_.string());
-        WriteMesh(path_, ITKMeshToMesh(mesh_), uv_, texture_);
+        WriteMesh(path_, mesh_, uv_, texture_);
     };
     usesCacheDir = [&]() { return cacheArgs_; };
 }
@@ -294,7 +295,7 @@ auto WriteMeshNode::serialize_(bool useCache, const fs::path& cacheDir)
 
     if (useCache and cacheArgs_) {
         auto file = path_.filename().replace_extension(".obj");
-        WriteMesh(cacheDir / file, ITKMeshToMesh(mesh_), uv_, texture_);
+        WriteMesh(cacheDir / file, mesh_, uv_, texture_);
         meta["cachedFile"] = file.string();
     }
 
@@ -345,7 +346,7 @@ void RotateUVMapNode::deserialize_(
     theta_ = meta["theta"].get<double>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = UVMap::New(io::ReadUVMap(cacheDir / uvMapFile));
+        uvMapOut_ = graph::detail::ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -381,7 +382,7 @@ void FlipUVMapNode::deserialize_(
     axis_ = meta["flipAxis"].get<FlipAxis>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = UVMap::New(io::ReadUVMap(cacheDir / uvMapFile));
+        uvMapOut_ = graph::detail::ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -399,7 +400,7 @@ AlignUVMapToAxisNode::AlignUVMapToAxisNode()
 
     compute = [&]() {
         uvMapOut_ = UVMap::New(*uvMapIn_);
-        UVMap::AlignToAxis(*uvMapOut_, *ITKMeshToMesh(mesh_), axis_);
+        UVMap::AlignToAxis(*uvMapOut_, *mesh_, axis_);
     };
 }
 
@@ -420,7 +421,7 @@ void AlignUVMapToAxisNode::deserialize_(
     axis_ = meta["axis"].get<UVMap::AlignmentAxis>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = UVMap::New(io::ReadUVMap(cacheDir / uvMapFile));
+        uvMapOut_ = graph::detail::ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -434,7 +435,7 @@ PlotUVMapNode::PlotUVMapNode()
     compute = [&]() {
         if (uvMap_ and uvMesh_ and not uvMap_->empty()) {
             Logger()->debug("[graph.core] plotting UV map");
-            plot_ = UVMap::Plot(*uvMap_, *ITKMeshToMesh(uvMesh_));
+            plot_ = UVMap::Plot(*uvMap_, *uvMesh_);
         }
     };
 }
@@ -826,7 +827,7 @@ auto TransformMeshNode::serialize_(
 {
     auto meta = BaseT::serialize_(useCache, cacheDir);
     if (useCache and output_) {
-        WriteMesh(cacheDir / "transformed.obj", ITKMeshToMesh(output_));
+        WriteMesh(cacheDir / "transformed.obj", output_);
         meta["mesh"] = "transformed.obj";
     }
     return meta;
@@ -838,7 +839,7 @@ void TransformMeshNode::deserialize_(
     BaseT::deserialize_(meta, cacheDir);
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        output_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        output_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }
 

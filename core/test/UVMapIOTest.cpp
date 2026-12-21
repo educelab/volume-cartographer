@@ -120,6 +120,14 @@ TEST(UVMapIO, WritesVersion2)
     EXPECT_EQ(line, "type: per-wedge");
 }
 
+TEST(UVMapIO, ReportsFileVersion)
+{
+    io::WriteUVMap("UVMapIO_Version.uvm", SampleMap());
+    EXPECT_EQ(io::UVMapFileVersion("UVMapIO_Version.uvm"), 2);
+    EXPECT_EQ(io::UVMapFileVersion(V1_UVMAP), 1);
+    EXPECT_THROW(io::UVMapFileVersion("UVMapIO_Missing.uvm"), IOException);
+}
+
 TEST(UVMapIO, ReadingVersion1NeedsTheMesh)
 {
     EXPECT_THROW(io::ReadUVMap(V1_UVMAP), IOException);

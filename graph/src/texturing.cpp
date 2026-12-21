@@ -21,6 +21,8 @@
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
 
+#include "CacheIO.hpp"
+
 using namespace volcart;
 using namespace volcart::texturing;
 namespace fs = volcart::filesystem;
@@ -141,9 +143,7 @@ void LoadAdaptiveSettings(const smgl::Metadata& meta, TexturingAlgorithm& t)
 
 ABFNode::ABFNode()
     : Node{true}
-    , input{[this](const ITKMesh::Pointer& m) {
-        abf_.setMesh(ITKMeshToMesh(m));
-    }}
+    , input{&abf_, &ABF::setMesh}
     , useABF{&abf_, &ABF::setUseABF}
     , useHLSCM{&abf_, &ABF::setUseHLSCM}
     , solver{&abf_, &ABF::setSolver}
@@ -161,7 +161,7 @@ ABFNode::ABFNode()
 
     compute = [&]() {
         Logger()->debug("[graph.texturing] flattening mesh with ABF/LSCM");
-        mesh_ = MeshToITKMesh(abf_.compute());
+        mesh_ = abf_.compute();
         uvMap_ = abf_.getUVMap();
     };
 }
@@ -182,7 +182,7 @@ auto ABFNode::serialize_(bool useCache, const fs::path& cacheDir)
     if (useCache and uvMap_ and not uvMap_->empty()) {
         io::WriteUVMap(cacheDir / "uvMap.uvm", *uvMap_);
         meta["uvMap"] = "uvMap.uvm";
-        WriteMesh(cacheDir / "uvMesh.obj", ITKMeshToMesh(mesh_));
+        WriteMesh(cacheDir / "uvMesh.obj", mesh_);
         meta["mesh"] = "uvMesh.obj";
     }
     return meta;
@@ -204,22 +204,21 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
             nlohmann::json(meta["overlapRepair"]).get<OverlapRepairSettings>());
     }
 
-    if (meta.contains("uvMap")) {
-        auto file = meta["uvMap"].get<std::string>();
-        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file));
+    // The mesh is read first: a version 1 UV map needs its faces
+    if (meta.contains("mesh")) {
+        auto file = meta["mesh"].get<std::string>();
+        mesh_ = ReadMesh(cacheDir / file).mesh;
     }
 
-    if (meta.contains("uvMesh")) {
-        auto file = meta["uvMesh"].get<std::string>();
-        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / file).mesh);
+    if (meta.contains("uvMap")) {
+        auto file = meta["uvMap"].get<std::string>();
+        uvMap_ = graph::detail::ReadCachedUVMap(cacheDir / file, mesh_);
     }
 }
 
 OrthographicFlatteningNode::OrthographicFlatteningNode()
     : Node{true}
-    , input{[this](const ITKMesh::Pointer& m) {
-        ortho_.setMesh(ITKMeshToMesh(m));
-    }}
+    , input{&ortho_, &Ortho::setMesh}
     , output{&mesh_}
     , uvMap{&uvMap_}
 {
@@ -230,7 +229,7 @@ OrthographicFlatteningNode::OrthographicFlatteningNode()
     compute = [&]() {
         Logger()->debug(
             "[graph.texturing] flattening mesh with orthographic projection");
-        mesh_ = MeshToITKMesh(ortho_.compute());
+        mesh_ = ortho_.compute();
         uvMap_ = ortho_.getUVMap();
     };
 }
@@ -242,7 +241,7 @@ auto OrthographicFlatteningNode::serialize_(
     if (useCache and uvMap_ and not uvMap_->empty()) {
         io::WriteUVMap(cacheDir / "uvMap.uvm", *uvMap_);
         meta["uvMap"] = "uvMap.uvm";
-        WriteMesh(cacheDir / "uvMesh.obj", ITKMeshToMesh(mesh_));
+        WriteMesh(cacheDir / "uvMesh.obj", mesh_);
         meta["mesh"] = "uvMesh.obj";
     }
     return meta;
@@ -251,14 +250,15 @@ auto OrthographicFlatteningNode::serialize_(
 void OrthographicFlatteningNode::deserialize_(
     const smgl::Metadata& meta, const fs::path& cacheDir)
 {
-    if (meta.contains("uvMap")) {
-        auto file = meta["uvMap"].get<std::string>();
-        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file));
+    // The mesh is read first: a version 1 UV map needs its faces
+    if (meta.contains("mesh")) {
+        auto file = meta["mesh"].get<std::string>();
+        mesh_ = ReadMesh(cacheDir / file).mesh;
     }
 
-    if (meta.contains("uvMesh")) {
-        auto file = meta["uvMesh"].get<std::string>();
-        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / file).mesh);
+    if (meta.contains("uvMap")) {
+        auto file = meta["uvMap"].get<std::string>();
+        uvMap_ = graph::detail::ReadCachedUVMap(cacheDir / file, mesh_);
     }
 }
 
@@ -272,7 +272,7 @@ FlatteningErrorNode::FlatteningErrorNode()
     compute = [&]() {
         if (mesh3D_ and mesh2D_) {
             Logger()->debug("[graph.texturing] computing flattening error");
-            error_ = LStretch(ITKMeshToMesh(mesh3D_), ITKMeshToMesh(mesh2D_));
+            error_ = LStretch(mesh3D_, mesh2D_);
             Logger()->info(
                 "L2 Norm: {:.5g}, LInf Norm: {:.5g}", error_.l2, error_.lInf);
         }
@@ -362,9 +362,7 @@ void PlotLStretchErrorNode::deserialize_(
 
 PPMGeneratorNode::PPMGeneratorNode()
     : Node{true}
-    , mesh{[this](const ITKMesh::Pointer& m) {
-        ppmGen_.setMesh(ITKMeshToMesh(m));
-    }}
+    , mesh{&ppmGen_, &PPMGen::setMesh}
     , uvMap{[&](const auto& uv) {
         auto width = static_cast<std::size_t>(std::ceil(uv->ratio().width));
         auto height = static_cast<std::size_t>(std::ceil(uv->ratio().height));
@@ -430,7 +428,7 @@ SurfaceClearanceNode::SurfaceClearanceNode()
         Logger()->debug("[graph.texturing] measuring surface clearance");
         clearanceGen_.clearMeshes();
         for (const auto& m : meshes_) {
-            clearanceGen_.addMesh(ITKMeshToMesh(m));
+            clearanceGen_.addMesh(m);
         }
         clearance_ = clearanceGen_.compute();
     };

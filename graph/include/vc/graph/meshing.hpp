@@ -7,7 +7,7 @@
 #include <smgl/Node.hpp>
 
 #include "vc/core/filesystem.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/Volume.hpp"
 #include "vc/core/util/MeshMath.hpp"
 #include "vc/meshing/ACVD.hpp"
@@ -34,13 +34,13 @@ private:
     /** Meshing */
     Mesher mesher_;
     /** Input mesh */
-    ITKMesh::Pointer mesh_;
+    Mesh::Pointer mesh_;
 
 public:
     /** @brief Input point set */
     smgl::InputPort<Mesher::PointSet> points;
     /** @brief Output mesh */
-    smgl::OutputPort<ITKMesh::Pointer> mesh;
+    smgl::OutputPort<Mesh::Pointer> mesh;
 
     /** Constructor */
     MeshingNode();
@@ -56,28 +56,28 @@ private:
 };
 
 /**
- * @copydoc meshing::ScaleMesh(const ITKMesh::Pointer&, double)
+ * @copydoc meshing::ScaleMesh(const Mesh::Pointer&, double)
  *
- * @see meshing::ScaleMesh(const ITKMesh::Pointer&, double)
+ * @see meshing::ScaleMesh(const Mesh::Pointer&, double)
  * @ingroup Graph
  */
 class ScaleMeshNode : public smgl::Node
 {
 private:
     /** Input mesh */
-    ITKMesh::Pointer input_;
+    Mesh::Pointer input_;
     /** Linear scale factor */
     double scaleFactor_{1};
     /** Output mesh */
-    ITKMesh::Pointer output_;
+    Mesh::Pointer output_;
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /** @brief Linear scale factor */
     smgl::InputPort<double> scaleFactor;
     /** @brief Scaled output mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
 
     /** Constructor */
     ScaleMeshNode();
@@ -108,7 +108,7 @@ class CalculateNumVertsNode : public smgl::Node
 {
 private:
     /** Input mesh */
-    ITKMesh::Pointer mesh_{nullptr};
+    Mesh::Pointer mesh_{nullptr};
     /** Voxel size (um) in mesh/volume space */
     double voxelSize_{100};
     /** Target density factor */
@@ -118,7 +118,7 @@ private:
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> mesh;
+    smgl::InputPort<Mesh::Pointer> mesh;
     /**
      * @brief Voxel size (um) in the mesh's coordinate space
      *
@@ -157,13 +157,13 @@ private:
     /** Mesh smoother */
     Smoother smoother_;
     /** Smoothed mesh */
-    ITKMesh::Pointer mesh_;
+    Mesh::Pointer mesh_;
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /**@brief Output mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
 
     /** Constructor */
     LaplacianSmoothMeshNode();
@@ -192,14 +192,14 @@ private:
     /** Mesh resampler */
     ACVD acvd_;
     /** Output mesh */
-    ITKMesh::Pointer mesh_;
+    Mesh::Pointer mesh_;
 
 public:
     /** @copydoc ACVD::Mode */
     using Mode = ACVD::Mode;
 
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /** @copydoc ACVD::setMode(Mode) */
     smgl::InputPort<Mode> mode;
     /** @copydoc ACVD::setNumberOfClusters(std::size_t) */
@@ -211,7 +211,7 @@ public:
     /** @copydoc ACVD::setQuadricsOptimizationLevel(std::size_t) */
     smgl::InputPort<std::size_t> quadricsOptimizationLevel;
     /** @brief Resampled mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
 
     /** Constructor */
     ResampleMeshNode();
@@ -240,13 +240,13 @@ private:
     /** Mesh cleanup */
     Cleanup cleanup_;
     /** Output mesh */
-    ITKMesh::Pointer mesh_{nullptr};
+    Mesh::Pointer mesh_{nullptr};
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /** @brief Cleaned mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
 
     /** Constructor */
     ManifoldCleanupNode();
@@ -275,17 +275,17 @@ private:
     /** Scale the output mesh to the dims of the UVMap */
     bool scaleDims_{false};
     /** Output mesh */
-    ITKMesh::Pointer output_{nullptr};
+    Mesh::Pointer output_{nullptr};
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> inputMesh;
+    smgl::InputPort<Mesh::Pointer> inputMesh;
     /** @brief Input UVMap */
     smgl::InputPort<UVMap::Pointer> uvMap;
     /** @copydoc meshing::UVMapToMesh::setScaleToUVDimensions(bool) */
     smgl::InputPort<bool> scaleToUVDimensions;
     /** @brief UV mesh */
-    smgl::OutputPort<ITKMesh::Pointer> outputMesh;
+    smgl::OutputPort<Mesh::Pointer> outputMesh;
 
     /** Constructor */
     UVMapToMeshNode();
@@ -314,20 +314,20 @@ private:
     /** Orient normals compute */
     OrientNormals orientNormals_{};
     /** Output mesh */
-    ITKMesh::Pointer output_{nullptr};
+    Mesh::Pointer output_{nullptr};
 
 public:
     /** @copydoc OrientNormals::ReferenceMode */
     using ReferenceMode = OrientNormals::ReferenceMode;
 
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /** @copydoc OrientNormals::setReferenceMode(ReferenceMode) */
     smgl::InputPort<ReferenceMode> referenceMode;
     /** @copydoc OrientNormals::setReferencePoint() */
     smgl::InputPort<cv::Vec3d> referencePoint;
     /** @brief Output mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
 
     /** Constructor */
     OrientNormalsNode();

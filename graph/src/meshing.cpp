@@ -37,7 +37,7 @@ MeshingNode::MeshingNode()
 
     compute = [&]() {
         Logger()->debug("[graph.meshing] meshing point set");
-        mesh_ = MeshToITKMesh(mesher_.compute());
+        mesh_ = mesher_.compute();
     };
 }
 
@@ -46,7 +46,7 @@ auto MeshingNode::serialize_(bool useCache, const fs::path& cacheDir)
 {
     smgl::Metadata meta;
     if (useCache and mesh_) {
-        WriteMesh(cacheDir / "mesh.obj", ITKMeshToMesh(mesh_));
+        WriteMesh(cacheDir / "mesh.obj", mesh_);
         meta["mesh"] = "mesh.obj";
     }
     return meta;
@@ -57,7 +57,7 @@ void MeshingNode::deserialize_(
 {
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        mesh_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }
 
@@ -72,8 +72,7 @@ ScaleMeshNode::ScaleMeshNode()
         if (input_) {
             Logger()->debug(
                 "[graph.meshing] scaling mesh {.3f}x", scaleFactor_);
-            output_ =
-                MeshToITKMesh(ScaleMesh(ITKMeshToMesh(input_), scaleFactor_));
+            output_ = ScaleMesh(input_, scaleFactor_);
         }
     };
 }
@@ -83,7 +82,7 @@ auto ScaleMeshNode::serialize_(bool useCache, const fs::path& cacheDir)
 {
     smgl::Metadata meta{{"scaleFactor", scaleFactor_}};
     if (useCache and output_) {
-        WriteMesh(cacheDir / "scaled.obj", ITKMeshToMesh(output_));
+        WriteMesh(cacheDir / "scaled.obj", output_);
         meta["output"] = "scaled.obj";
     }
     return meta;
@@ -95,7 +94,7 @@ void ScaleMeshNode::deserialize_(
     scaleFactor_ = meta["scaleFactor"].get<double>();
     if (meta.contains("output")) {
         auto meshFile = meta["output"].get<std::string>();
-        output_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        output_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }
 
@@ -116,7 +115,7 @@ CalculateNumVertsNode::CalculateNumVertsNode()
         static constexpr double UM_TO_MM{0.000001};
         static constexpr std::size_t MIN_NUM{100};
         auto sqVoxel = voxelSize_ * voxelSize_;
-        auto a = SurfaceArea(ITKMeshToMesh(mesh_)) * sqVoxel * UM_TO_MM;
+        auto a = SurfaceArea(mesh_) * sqVoxel * UM_TO_MM;
         numVerts_ = std::max(static_cast<std::size_t>(density_ * a), MIN_NUM);
     };
 }
@@ -139,17 +138,13 @@ void CalculateNumVertsNode::deserialize_(
 }
 
 LaplacianSmoothMeshNode::LaplacianSmoothMeshNode()
-    : Node{true}
-    , input{[this](const ITKMesh::Pointer& m) {
-        smoother_.setInputMesh(ITKMeshToMesh(m));
-    }}
-    , output{&mesh_}
+    : Node{true}, input{&smoother_, &Smoother::setInputMesh}, output{&mesh_}
 {
     registerInputPort("input", input);
     registerOutputPort("output", output);
     compute = [&]() {
         Logger()->debug("[graph.meshing] smoothing mesh");
-        mesh_ = MeshToITKMesh(smoother_.compute());
+        mesh_ = smoother_.compute();
     };
 }
 
@@ -164,7 +159,7 @@ auto LaplacianSmoothMeshNode::serialize_(
         {"edgeAngle", smoother_.edgeAngle()},
         {"boundarySmoothing", smoother_.boundarySmoothing()}};
     if (useCache and mesh_) {
-        WriteMesh(cacheDir / "smoothed.obj", ITKMeshToMesh(mesh_));
+        WriteMesh(cacheDir / "smoothed.obj", mesh_);
         meta["mesh"] = "smoothed.obj";
     }
     return meta;
@@ -182,15 +177,13 @@ void LaplacianSmoothMeshNode::deserialize_(
 
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        mesh_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }
 
 ResampleMeshNode::ResampleMeshNode()
     : Node{true}
-    , input{[this](const ITKMesh::Pointer& m) {
-        acvd_.setInputMesh(ITKMeshToMesh(m));
-    }}
+    , input{&acvd_, &ACVD::setInputMesh}
     , mode{&acvd_, &ACVD::setMode}
     , numVertices{&acvd_, &ACVD::setNumberOfClusters}
     , gradation{&acvd_, &ACVD::setGradation}
@@ -209,7 +202,7 @@ ResampleMeshNode::ResampleMeshNode()
         Logger()->debug(
             "[graph.meshing] resampling mesh to {} vertices",
             acvd_.numberOfClusters());
-        mesh_ = MeshToITKMesh(acvd_.compute());
+        mesh_ = acvd_.compute();
     };
 }
 
@@ -223,7 +216,7 @@ auto ResampleMeshNode::serialize_(bool useCache, const fs::path& cacheDir)
         {"subsampleThreshold", acvd_.subsampleThreshold()},
         {"quadricsOptimizationLevel", acvd_.quadricsOptimizationLevel()}};
     if (useCache and mesh_) {
-        WriteMesh(cacheDir / "resampled.obj", ITKMeshToMesh(mesh_));
+        WriteMesh(cacheDir / "resampled.obj", mesh_);
         meta["mesh"] = "resampled.obj";
     }
     return meta;
@@ -241,22 +234,18 @@ void ResampleMeshNode::deserialize_(
 
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        mesh_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }
 
 ManifoldCleanupNode::ManifoldCleanupNode()
-    : Node{true}
-    , input{[this](const ITKMesh::Pointer& m) {
-        cleanup_.setInputMesh(ITKMeshToMesh(m));
-    }}
-    , output{&mesh_}
+    : Node{true}, input{&cleanup_, &Cleanup::setInputMesh}, output{&mesh_}
 {
     registerInputPort("input", input);
     registerOutputPort("output", output);
     compute = [&]() {
         Logger()->debug("[graph.meshing] removing non-manifold faces");
-        mesh_ = MeshToITKMesh(cleanup_.compute());
+        mesh_ = cleanup_.compute();
     };
 }
 
@@ -265,7 +254,7 @@ auto ManifoldCleanupNode::serialize_(bool useCache, const fs::path& cacheDir)
 {
     smgl::Metadata meta;
     if (useCache and mesh_) {
-        WriteMesh(cacheDir / "manifold.obj", ITKMeshToMesh(mesh_));
+        WriteMesh(cacheDir / "manifold.obj", mesh_);
         meta["mesh"] = "manifold.obj";
     }
     return meta;
@@ -276,15 +265,13 @@ void ManifoldCleanupNode::deserialize_(
 {
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        mesh_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }
 
 UVMapToMeshNode::UVMapToMeshNode()
     : Node{true}
-    , inputMesh{[this](const ITKMesh::Pointer& m) {
-        mesher_.setMesh(ITKMeshToMesh(m));
-    }}
+    , inputMesh{&mesher_, &UVMapToMesh::setMesh}
     , uvMap{&mesher_, &UVMapToMesh::setUVMap}
     , scaleToUVDimensions{&scaleDims_}
     , outputMesh{&output_}
@@ -297,7 +284,7 @@ UVMapToMeshNode::UVMapToMeshNode()
     compute = [&]() {
         Logger()->debug("[graph.meshing] converting UV map to mesh");
         mesher_.setScaleToUVDimensions(scaleDims_);
-        output_ = MeshToITKMesh(mesher_.compute());
+        output_ = mesher_.compute();
     };
 }
 
@@ -306,7 +293,7 @@ auto UVMapToMeshNode::serialize_(bool useCache, const fs::path& cacheDir)
 {
     smgl::Metadata meta{{"scaleToUVDims", scaleDims_}};
     if (useCache and output_) {
-        WriteMesh(cacheDir / "uvMesh.obj", ITKMeshToMesh(output_));
+        WriteMesh(cacheDir / "uvMesh.obj", output_);
         meta["mesh"] = "uvMesh.obj";
     }
     return meta;
@@ -318,15 +305,13 @@ void UVMapToMeshNode::deserialize_(
     scaleDims_ = meta["scaleToUVDims"].get<bool>();
     if (meta.contains("mesh")) {
         auto file = meta["mesh"].get<std::string>();
-        output_ = MeshToITKMesh(ReadMesh(cacheDir / file).mesh);
+        output_ = ReadMesh(cacheDir / file).mesh;
     }
 }
 
 OrientNormalsNode::OrientNormalsNode()
     : Node{true}
-    , input{[this](const ITKMesh::Pointer& m) {
-        orientNormals_.setMesh(ITKMeshToMesh(m));
-    }}
+    , input{&orientNormals_, &OrientNormals::setMesh}
     , referenceMode{&orientNormals_, &OrientNormals::setReferenceMode}
     , referencePoint{&orientNormals_, &OrientNormals::setReferencePoint}
     , output{&output_}
@@ -337,7 +322,7 @@ OrientNormalsNode::OrientNormalsNode()
     registerOutputPort("output", output);
     compute = [&]() {
         Logger()->debug("[graph.meshing] orienting vertex normals");
-        output_ = MeshToITKMesh(orientNormals_.compute());
+        output_ = orientNormals_.compute();
     };
 }
 
@@ -349,7 +334,7 @@ auto OrientNormalsNode::serialize_(bool useCache, const fs::path& cacheDir)
         meta["referencePoint"] = orientNormals_.referencePoint();
     }
     if (useCache and output_) {
-        WriteMesh(cacheDir / "orient_normals.obj", ITKMeshToMesh(output_));
+        WriteMesh(cacheDir / "orient_normals.obj", output_);
         meta["mesh"] = "orient_normals.obj";
     }
     return meta;
@@ -367,6 +352,6 @@ void OrientNormalsNode::deserialize_(
 
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        output_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
+        output_ = ReadMesh(cacheDir / meshFile).mesh;
     }
 }

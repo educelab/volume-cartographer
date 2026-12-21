@@ -13,8 +13,8 @@
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/neighborhood/NeighborhoodGenerator.hpp"
-#include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/types/Interpolation.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/UVMap.hpp"
 #include "vc/core/types/Volume.hpp"
@@ -49,11 +49,11 @@ class ABFNode : public smgl::Node
     /** Output UV Map */
     UVMap::Pointer uvMap_{};
     /** Output flattened mesh */
-    ITKMesh::Pointer mesh_{nullptr};
+    Mesh::Pointer mesh_{nullptr};
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /** @copydoc ABF::setUseABF(bool) */
     smgl::InputPort<bool> useABF;
     /** @copydoc ABF::setUseHLSCM(bool) */
@@ -63,7 +63,7 @@ public:
     /** @copydoc ABF::setRepairOverlaps(bool) */
     smgl::InputPort<bool> repairOverlaps;
     /** @brief Flattened mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
     /** @brief UVMap generated from flattened mesh */
     smgl::OutputPort<UVMap::Pointer> uvMap;
 
@@ -96,13 +96,13 @@ private:
     /** Output UVMap */
     UVMap::Pointer uvMap_{};
     /** Output mesh */
-    ITKMesh::Pointer mesh_{nullptr};
+    Mesh::Pointer mesh_{nullptr};
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> input;
+    smgl::InputPort<Mesh::Pointer> input;
     /** @brief Flattened mesh */
-    smgl::OutputPort<ITKMesh::Pointer> output;
+    smgl::OutputPort<Mesh::Pointer> output;
     /** @brief UVMap generated from flattened mesh */
     smgl::OutputPort<UVMap::Pointer> uvMap;
 
@@ -131,17 +131,17 @@ private:
     /** Metrics type alias */
     using Metrics = texturing::LStretchMetrics;
     /** Input 3D mesh */
-    ITKMesh::Pointer mesh3D_{nullptr};
+    Mesh::Pointer mesh3D_{nullptr};
     /** Input 2D mesh */
-    ITKMesh::Pointer mesh2D_{nullptr};
+    Mesh::Pointer mesh2D_{nullptr};
     /** Resulting error metrics */
     Metrics error_{};
 
 public:
     /** @brief Input mesh (3D) */
-    smgl::InputPort<ITKMesh::Pointer> mesh3D;
+    smgl::InputPort<Mesh::Pointer> mesh3D;
     /** @brief Input mesh (2D) */
-    smgl::InputPort<ITKMesh::Pointer> mesh2D;
+    smgl::InputPort<Mesh::Pointer> mesh2D;
     /** @brief Calculated error metrics */
     smgl::OutputPort<Metrics> error;
 
@@ -235,7 +235,7 @@ public:
      */
     using Shading = PPMGen::Shading;
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> mesh;
+    smgl::InputPort<Mesh::Pointer> mesh;
     /** @brief Input UVMap */
     smgl::InputPort<UVMap::Pointer> uvMap;
     /** @brief Pixel normal shading method */
@@ -271,7 +271,7 @@ private:
     /** Max search distance */
     double maxDistance_{50.0};
     /** Test surfaces */
-    std::vector<ITKMesh::Pointer> meshes_;
+    std::vector<Mesh::Pointer> meshes_;
     /** Clearance map */
     cv::Mat clearance_;
 
@@ -284,7 +284,7 @@ public:
      * Include the mesh the PPM was generated from to find adjacent wraps of
      * the same surface.
      */
-    smgl::InputPort<std::vector<ITKMesh::Pointer>> meshes;
+    smgl::InputPort<std::vector<Mesh::Pointer>> meshes;
     /** @copydoc texturing::SurfaceClearance::setMaxDistance() */
     smgl::InputPort<double> maxDistance;
     /**

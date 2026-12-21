@@ -33,4 +33,13 @@ auto ReadUVMap(const filesystem::path& path) -> UVMap;
  * @throws volcart::IOException
  */
 auto ReadUVMap(const filesystem::path& path, const Mesh& mesh) -> UVMap;
+
+/**
+ * @brief Read the format version from a .uvm file's header
+ *
+ * Lets a caller without the mesh tell a version 1 file from a damaged one.
+ *
+ * @throws volcart::IOException
+ */
+auto UVMapFileVersion(const filesystem::path& path) -> int;
 }  // namespace volcart::io

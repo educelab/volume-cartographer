@@ -11,7 +11,7 @@
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/io/MeshIO.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Segmentation.hpp"
 #include "vc/core/types/Transforms.hpp"
@@ -230,11 +230,11 @@ class MeshPropertiesNode : public smgl::Node
 {
 private:
     /** Input mesh */
-    ITKMesh::Pointer mesh_{nullptr};
+    Mesh::Pointer mesh_{nullptr};
 
 public:
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> mesh{&mesh_};
+    smgl::InputPort<Mesh::Pointer> mesh{&mesh_};
     /** @brief Number of vertices in the mesh */
     smgl::OutputPort<std::size_t> numVertices;
     /** @brief Number of faces in the mesh */
@@ -259,8 +259,6 @@ private:
     bool cacheArgs_{false};
     /** Loaded file(s) */
     MeshReaderResult loaded_{};
-    /** Loaded mesh, for ports that still take an ITKMesh */
-    ITKMesh::Pointer loadedITK_;
 
 public:
     /** @brief Input path */
@@ -268,7 +266,7 @@ public:
     /** @brief Include the loaded file in the graph cache */
     smgl::InputPort<bool> cacheArgs;
     /** @brief Loaded mesh */
-    smgl::OutputPort<ITKMesh::Pointer> mesh;
+    smgl::OutputPort<Mesh::Pointer> mesh;
     /** @brief Loaded UV map */
     smgl::OutputPort<UVMap::Pointer> uvMap;
     /** @brief Loaded texture image */
@@ -304,7 +302,7 @@ private:
     /** Include the loaded files in the graph cache */
     bool cacheArgs_{false};
     /** Loaded meshes */
-    std::vector<ITKMesh::Pointer> meshes_;
+    std::vector<Mesh::Pointer> meshes_;
 
 public:
     /** @brief Input paths */
@@ -312,7 +310,7 @@ public:
     /** @brief Include the loaded files in the graph cache */
     smgl::InputPort<bool> cacheArgs;
     /** @brief Loaded meshes, in the order of the paths */
-    smgl::OutputPort<std::vector<ITKMesh::Pointer>> meshes;
+    smgl::OutputPort<std::vector<Mesh::Pointer>> meshes;
 
     /** Constructor */
     LoadMeshesNode();
@@ -340,7 +338,7 @@ private:
     /** File path */
     filesystem::path path_{};
     /** Mesh */
-    ITKMesh::Pointer mesh_{nullptr};
+    Mesh::Pointer mesh_{nullptr};
     /** UV map */
     UVMap::Pointer uv_{};
     /** Texture image */
@@ -352,7 +350,7 @@ public:
     /** @brief Output file */
     smgl::InputPort<filesystem::path> path;
     /** @brief Mesh */
-    smgl::InputPort<ITKMesh::Pointer> mesh;
+    smgl::InputPort<Mesh::Pointer> mesh;
     /** @brief UV map */
     smgl::InputPort<UVMap::Pointer> uvMap;
     /** @brief Texture image */
@@ -468,7 +466,7 @@ private:
     /** Input UVMap */
     UVMap::Pointer uvMapIn_;
     /** Input mesh, used to orient in volume space */
-    ITKMesh::Pointer mesh_;
+    Mesh::Pointer mesh_;
     /** Volume axis target */
     UVMap::AlignmentAxis axis_{UVMap::AlignmentAxis::ZPos};
     /** Output UVMap */
@@ -478,7 +476,7 @@ public:
     /** @brief Input UVMap */
     smgl::InputPort<UVMap::Pointer> uvMapIn;
     /** @brief Input mesh, used to orient in volume space */
-    smgl::InputPort<ITKMesh::Pointer> mesh;
+    smgl::InputPort<Mesh::Pointer> mesh;
     /** @brief Volume axis to use for alignment */
     smgl::InputPort<UVMap::AlignmentAxis> axis;
     /** @brief Output UVMap */
@@ -509,7 +507,7 @@ private:
     /** Input UVMap */
     UVMap::Pointer uvMap_;
     /** Input mesh */
-    ITKMesh::Pointer uvMesh_;
+    Mesh::Pointer uvMesh_;
     /** Output image */
     cv::Mat plot_;
 
@@ -517,7 +515,7 @@ public:
     /** @brief Input UVMap */
     smgl::InputPort<UVMap::Pointer> uvMap;
     /** @brief Input mesh */
-    smgl::InputPort<ITKMesh::Pointer> uvMesh;
+    smgl::InputPort<Mesh::Pointer> uvMesh;
     /** @brief Plot image */
     smgl::OutputPort<cv::Mat> plot;
 
@@ -1007,15 +1005,15 @@ protected:
 };
 
 /**
- * @brief Apply a transform to an ITKMesh
+ * @brief Apply a transform to a Mesh
  *
  * @ingroup Graph
  */
-class TransformMeshNode : public ApplyTransformNode<ITKMesh::Pointer>
+class TransformMeshNode : public ApplyTransformNode<Mesh::Pointer>
 {
 private:
     /** Base type */
-    using BaseT = ApplyTransformNode<ITKMesh::Pointer>;
+    using BaseT = ApplyTransformNode<Mesh::Pointer>;
 
     /** smgl custom serialization */
     auto serialize_(bool useCache, const filesystem::path& cacheDir)
@@ -1095,7 +1093,7 @@ public:
  *
  * @ingroup Graph
  */
-class CollectMeshesNode : public CollectNode<ITKMesh::Pointer>
+class CollectMeshesNode : public CollectNode<Mesh::Pointer>
 {
 };
 

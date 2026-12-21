@@ -252,6 +252,12 @@ auto vio::ReadUVMap(const fs::path& path) -> UVMap
     return map;
 }
 
+auto vio::UVMapFileVersion(const fs::path& path) -> int
+{
+    auto in = Open(path);
+    return ReadHeader(in).version;
+}
+
 auto vio::ReadUVMap(const fs::path& path, const Mesh& mesh) -> UVMap
 {
     auto in = Open(path);
