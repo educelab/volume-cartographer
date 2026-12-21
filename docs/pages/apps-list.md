@@ -118,6 +118,9 @@ these:
 These options are also available in `vc_render_from_ppm` and 
 `vc_layers_from_ppm`.
 
+![A max-filtered render of a noise volume with an inked layer. Trilinear 
+sampling shows rings; each option removes them.](../images/moire-before-after.png)
+
 ## vc_render_from_ppm, vc_layers_from_ppm
 Special version of `vc_render` which use a pre-generated per-pixel map 
 (PPM) rather than meshing and flattening a segmentation. Saves time when 
