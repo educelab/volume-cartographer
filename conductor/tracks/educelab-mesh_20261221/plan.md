@@ -42,12 +42,18 @@ captured before any change is the end-to-end check.
   - Tasks 2.3–2.6 landed as one commit: `UVMapIO` can't compile against the old map, and every per-vertex caller (PPMGenerator, flattening, UVMapToITKMesh, graph, examples) had to move to face/corner lookups to keep the tree building
 - [x] Task 2.5: Write failing `.uvm` tests: a v2 round trip, plus loading a v1 fixture that converts exactly (taken from the Task 1.1 cache)
 - [x] Task 2.6: Implement `.uvm` v2 writing and v1 conversion on load
-- [~] Task 2.7: Port the OBJ/PLY reader and writer tests to `MeshIO` and write failing tests for: OBJ seam round trip, the v-flip, normals, writing the texture image and MTL, and textured PLY written as per-vertex colours
-- [ ] Task 2.8: Turn `MeshIO::ReadMesh`/`WriteMesh` into wrappers over libcore's `read_mesh`/`write_mesh` and delete volume-cartographer's own OBJ/PLY readers and writers. Port `TexturedMesh`, `ApplyTransform`, `MeshMath`, `ShapePrimitive::mesh()` and the `ManifoldFixtures`
+- [x] Task 2.7: Port the OBJ/PLY reader and writer tests to `MeshIO` and write failing tests for: OBJ seam round trip, the v-flip, normals, writing the texture image and MTL, and textured PLY written as per-vertex colours
+- [x] Task 2.8: Turn `MeshIO::ReadMesh`/`WriteMesh` into wrappers over libcore's `read_mesh`/`write_mesh` and delete volume-cartographer's own OBJ/PLY readers and writers. Port `TexturedMesh`, `ApplyTransform`, `MeshMath`, `ShapePrimitive::mesh()` and the `ManifoldFixtures`
+  - Tasks 2.7–2.8 landed as one commit: the new tests need the `Mesh`-based `MeshIO`
+  - libcore reads OBJ `vt` values as `float`, so UVs read back from an OBJ match to float precision. The OBJ writer now prints full precision, and the MTL is libcore's two-line `newmtl material0`/`map_Kd`
+  - `ReadMesh` sets the UV map's ratio from the texture, as `OBJReader` did. A test covers it
 
 ### Verification
 
-- [ ] Core tests pass; the whole tree builds and every test passes with the converter in place
+- [x] Core tests pass; the whole tree builds and every test passes with the converter in place
+  - Recorded 2026-12-21 while the user was away; awaiting their review. The whole tree builds with examples on. ctest: 52/53 pass; the only failure is `PPMGeneratorTest.RegressionTest`, which also fails on `develop` in the arm64 container
+  - `vc_render` on a copy of `Testing.volpkg`: `out.tif`, `out.ppm`, `out_cellmap.tif` and `out_mask.png` match the baseline byte for byte. `out.obj` has the same 4595 vertices, UVs and normals to the old 6 significant digits (max differences 5e-4, 5e-7, 5e-7) and identical face lines
+  - Smoke-tested `vc_flatten_mesh`, `vc_retexture_mesh`, `vc_uv2mesh` and `vc_convert_pointset` (PLY with colours, and back)
 
 ## Phase 3: Meshing
 
