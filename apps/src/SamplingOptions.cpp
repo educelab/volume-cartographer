@@ -27,8 +27,9 @@ auto GetSamplingOpts() -> po::options_description
         interpHelp += "  " + std::to_string(i) + " = " + NAMES[i] + "\n";
     }
     interpHelp +=
-        "2 and 3 remove most moire patterns from max/min filtering but blur "
-        "slightly. 1 only removes the noise-driven part and loses subvoxel "
+        "2 and 3 remove most of the rings that max/min filtering shows from "
+        "aliasing against the voxel grid, but blur slightly. 1 only removes "
+        "the noise-driven part and loses subvoxel "
         "detail.";
 
     const auto checkInterp = [](const int i) {
@@ -51,8 +52,8 @@ auto GetSamplingOpts() -> po::options_description
             interpHelp.c_str())
         ("jitter", po::value<double>()->default_value(0)->notifier(checkJitter),
             "Move each sample by a reproducible pseudo-random offset of up "
-            "to this many voxels along each axis. 0.5 breaks up moire "
-            "patterns from max/min filtering into fine grain.")
+            "to this many voxels along each axis. 0.5 breaks up "
+            "aliasing rings from max/min filtering into fine grain.")
         ("jitter-seed", po::value<std::uint64_t>()->default_value(0),
             "Seed for --jitter");
     // clang-format on

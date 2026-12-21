@@ -15,8 +15,9 @@ namespace volcart
 /**
  * @brief How samples between voxel centers are computed
  *
- * The B-splines remove most of the moiré that trilinear sampling can add to
- * max/min-filtered textures. See docs/pages/apps-list.md for the trade-offs.
+ * The B-splines remove most of the moiré-like rings that trilinear sampling
+ * adds to max/min-filtered textures by aliasing against the voxel grid. See
+ * docs/pages/apps-list.md for the trade-offs.
  *
  * @see Interpolate(), Volume::interpolateAt(const cv::Vec3d&, Interpolation)
  */

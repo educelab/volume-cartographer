@@ -100,9 +100,13 @@ virtually unwrapped result from a segmentation.
 vc_render -v my-project.volpkg -s 20230315130225 -o first-result.obj
 ```
 
-Textures made with the max or min filter can show moiré: contour rings that 
-follow the surface's depth, and fine stripes. They have two causes, both 
-depending on where samples land between voxel centers:
+Textures made with the max or min filter can show a moiré-like pattern: 
+contour rings that follow the surface's depth, and fine stripes. It isn't 
+classic moiré from two overlapping patterns. It's aliasing between the 
+surface's sample positions and the volume's voxel grid: a sample's value 
+depends on where it lands between voxel centers, so as the surface drifts 
+through the grid, brightness rises and falls with it. Two effects tie the 
+value to that position:
 
 - **Noise.** Trilinear interpolation averages more voxels between centers than 
   on them, which smooths away more noise, so the max is lower there.
