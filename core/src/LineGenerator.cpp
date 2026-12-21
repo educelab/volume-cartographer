@@ -75,7 +75,7 @@ auto LineGenerator::compute(
     // Fill the neighborhood
     Neighborhood n(1, offsets.size());
     for (const auto [it, offset] : el::enumerate(offsets)) {
-        n(it) = sample_(v, pt, pt + axes[0] * offset, it);
+        n(it) = sample(v, pt, pt + axes[0] * offset, it);
     }
 
     return n;

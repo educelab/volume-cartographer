@@ -1,8 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <vector>
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/types/Volume.hpp"
@@ -111,6 +113,66 @@ TEST_F(VolumeInterpolation, MatchesReferenceOnVoxelsAndEdges)
 
 namespace
 {
+constexpr std::array ALL_MODES{
+    Interpolation::Trilinear, Interpolation::NearestNeighbor,
+    Interpolation::QuadraticBSpline, Interpolation::CubicBSpline};
+}  // namespace
+
+// Memory-mapped slices aren't refcounted, so with one slice cached, loading a
+// slice can unmap another that a kernel is still reading
+TEST_F(VolumeInterpolation, OneCachedMappedSlice)
+{
+    for (int z = 0; z < D; z++) {
+        volume_->setSliceData(z, volume_->getSliceDataCopy(z), false);
+    }
+    volume_->cachePurge();
+
+    std::mt19937 rng(11);
+    std::uniform_real_distribution<double> x(0, W);
+    std::uniform_real_distribution<double> y(0, H);
+    std::uniform_real_distribution<double> z(0, D);
+    std::vector<cv::Vec3d> points;
+    std::vector<std::uint16_t> expected;
+    for (int i = 0; i < 500; i++) {
+        points.emplace_back(x(rng), y(rng), z(rng));
+        for (const auto mode : ALL_MODES) {
+            expected.push_back(volume_->interpolateAt(points.back(), mode));
+        }
+    }
+
+    volume_->cachePurge();
+    volume_->setCacheCapacity(1);
+    std::size_t idx{0};
+    for (const auto& p : points) {
+        for (const auto mode : ALL_MODES) {
+            ASSERT_EQ(volume_->interpolateAt(p, mode), expected[idx++])
+                << "at " << p << ", mode " << static_cast<int>(mode);
+        }
+    }
+}
+
+// A slice that fails to load reads as zeros rather than crashing
+TEST_F(VolumeInterpolation, MissingSliceReadsAsZeros)
+{
+    constexpr int MISSING{4};
+    volume_->setSliceData(MISSING, cv::Mat::zeros(H, W, CV_16UC1));
+    const cv::Vec3d p{5.3, 4.6, MISSING + 0.2};
+    std::vector<std::uint16_t> expected;
+    for (const auto mode : ALL_MODES) {
+        expected.push_back(volume_->interpolateAt(p, mode));
+    }
+
+    fs::remove(volume_->getSlicePath(MISSING));
+    volume_->cachePurge();
+    for (std::size_t i = 0; i < ALL_MODES.size(); i++) {
+        EXPECT_EQ(volume_->interpolateAt(p, ALL_MODES[i]), expected[i])
+            << "mode " << static_cast<int>(ALL_MODES[i]);
+    }
+    EXPECT_EQ(volume_->intensityAt(5, 5, MISSING), 0);
+}
+
+namespace
+{
 constexpr int SIZE{24};
 
 // A SIZE^3 volume filled from fn(x, y, z)
@@ -175,6 +237,7 @@ TEST_F(VolumeKernels, NearestNeighbor)
     const auto nn = Interpolation::NearestNeighbor;
     EXPECT_EQ(at(nn, {3.4, 4.6, 5.2}), 3 * 1000 + 5 * 10 + 5);
     EXPECT_EQ(at(nn, {-0.6, 3, 3}), 0);
+    EXPECT_EQ(at(nn, {3, -0.4, 3}), 0);
     EXPECT_EQ(at(nn, {SIZE - 0.4, 3, 3}), 0);
 }
 

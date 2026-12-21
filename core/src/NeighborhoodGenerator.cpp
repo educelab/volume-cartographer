@@ -38,7 +38,7 @@ void NeighborhoodGenerator::setSamplingJitter(double j)
     jitter_ = j;
 }
 
-auto NeighborhoodGenerator::sample_(
+auto NeighborhoodGenerator::sample(
     const Volume::Pointer& v,
     const cv::Vec3d& pt,
     const cv::Vec3d& p,

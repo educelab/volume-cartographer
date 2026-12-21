@@ -72,7 +72,7 @@ auto CuboidGenerator::compute(
 
                 // Assign to the subvolume array
                 const auto idx = (z * extent[1] + y) * extent[2] + x;
-                output(z, y, x) = sample_(v, pt, p, idx);
+                output(z, y, x) = sample(v, pt, p, idx);
             }
         }
     }

@@ -85,6 +85,7 @@ set(test_srcs
     test/PPMGeneratorTest.cpp
     test/SurfaceClearanceTest.cpp
     test/AdaptiveNeighborhoodTest.cpp
+    test/LayerTextureTest.cpp
     test/UnmixedTextureTest.cpp
 )
 

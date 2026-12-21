@@ -171,6 +171,19 @@ public:
         const Volume::Pointer& v,
         const cv::Vec3d& pt,
         const std::vector<cv::Vec3d>& axes) = 0;
+
+    /**
+     * @brief Sample the volume at p, the idx-th sample of the neighborhood
+     * centered on pt, applying the configured jitter and interpolation
+     *
+     * compute() fills neighborhoods with this, so callers that need one
+     * element at a time get the same values.
+     */
+    [[nodiscard]] auto sample(
+        const Volume::Pointer& v,
+        const cv::Vec3d& pt,
+        const cv::Vec3d& p,
+        std::size_t idx) const -> std::uint16_t;
     /**@}*/
 
 protected:
@@ -178,16 +191,6 @@ protected:
     explicit NeighborhoodGenerator(std::size_t dim) : dim_{dim} {}
 
     virtual ~NeighborhoodGenerator() = default;
-
-    /**
-     * @brief Sample the volume at p, the idx-th sample of the neighborhood
-     * centered on pt, applying the configured jitter and interpolation
-     */
-    [[nodiscard]] auto sample_(
-        const Volume::Pointer& v,
-        const cv::Vec3d& pt,
-        const cv::Vec3d& p,
-        std::size_t idx) const -> std::uint16_t;
 
     /** Dimensionality of the generator */
     const std::size_t dim_{0};

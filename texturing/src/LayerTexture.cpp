@@ -110,7 +110,7 @@ auto LayerTexture::compute() -> Texture
                 // Interpolate the pixel
                 const auto yy = static_cast<int>(y);
                 const auto xx = static_cast<int>(x);
-                auto v = vol_->interpolateAt(pos + normal * offset);
+                auto v = gen_->sample(vol_, pos, pos + normal * offset, it);
                 if (layers) {
                     v = detail::LayerModel::Subtract(
                         v, layers->neighbors(

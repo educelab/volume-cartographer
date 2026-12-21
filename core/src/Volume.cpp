@@ -83,6 +83,9 @@ auto BSplineAt(const volcart::Volume& v, const cv::Vec3d& p, bool cubic)
             continue;
         }
         const auto slice = v.getSliceData(z);
+        if (slice.empty()) {
+            continue;
+        }
         double plane{0};
         for (int j = 0; j < taps; j++) {
             const auto y = first[1] + j;
@@ -254,7 +257,11 @@ auto Volume::intensityAt(const int x, const int y, const int z) const
         return 0;
     }
     // clang-format on
-    return getSliceData(z).at<std::uint16_t>(y, x);
+    const auto slice = getSliceData(z);
+    if (slice.empty()) {
+        return 0;
+    }
+    return slice.at<std::uint16_t>(y, x);
 }
 
 auto Volume::intensityAt(const cv::Vec3d& v) const -> std::uint16_t
@@ -283,26 +290,27 @@ auto Volume::interpolateAt(const double x, const double y, const double z) const
     const auto z0 = static_cast<int>(intPart);
     const int z1 = z0 + 1;
 
-    // Fetch each slice once rather than once per voxel. Voxels past the last
-    // index on any axis read as 0, as in intensityAt().
-    const auto s0 = getSliceData(z0);
-    const auto s1 = z1 < numSlices() ? getSliceData(z1) : cv::Mat();
-    const auto at = [w = sliceWidth(), h = sliceHeight()](
-                        const cv::Mat& s, int x, int y) -> std::uint16_t {
-        if (s.empty() or x >= w or y >= h) {
+    // Fetch each slice once rather than once per voxel, and release it before
+    // fetching the next: memory-mapped slices aren't refcounted, so the cache
+    // can unmap one that is still held. Out-of-range voxels read as 0.
+    const auto plane = [&](const int z) -> double {
+        if (z >= numSlices()) {
             return 0;
         }
-        return s.at<std::uint16_t>(y, x);
+        const auto s = getSliceData(z);
+        const auto at = [&](const int x, const int y) -> std::uint16_t {
+            if (s.empty() or x >= width_ or y >= height_) {
+                return 0;
+            }
+            return s.at<std::uint16_t>(y, x);
+        };
+        const auto c0 = at(x0, y0) * (1 - dx) + at(x1, y0) * dx;
+        const auto c1 = at(x0, y1) * (1 - dx) + at(x1, y1) * dx;
+        return c0 * (1 - dy) + c1 * dy;
     };
 
-    const auto c00 = at(s0, x0, y0) * (1 - dx) + at(s0, x1, y0) * dx;
-    const auto c01 = at(s1, x0, y0) * (1 - dx) + at(s1, x1, y0) * dx;
-    const auto c10 = at(s0, x0, y1) * (1 - dx) + at(s0, x1, y1) * dx;
-    const auto c11 = at(s1, x0, y1) * (1 - dx) + at(s1, x1, y1) * dx;
-
-    const auto c0 = c00 * (1 - dy) + c10 * dy;
-    const auto c1 = c01 * (1 - dy) + c11 * dy;
-
+    const auto c0 = plane(z0);
+    const auto c1 = plane(z1);
     const auto c = c0 * (1 - dz) + c1 * dz;
     return static_cast<std::uint16_t>(cvRound(c));
 }
@@ -317,6 +325,9 @@ auto Volume::interpolateAt(const cv::Vec3d& v, const Interpolation i) const
 {
     switch (i) {
         case Interpolation::NearestNeighbor:
+            if (not isInBounds(v)) {
+                return 0;
+            }
             return intensityAt(cvRound(v[0]), cvRound(v[1]), cvRound(v[2]));
         case Interpolation::QuadraticBSpline:
             return BSplineAt(*this, v, false);
