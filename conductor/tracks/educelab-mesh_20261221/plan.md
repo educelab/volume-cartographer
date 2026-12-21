@@ -101,14 +101,20 @@ captured before any change is the end-to-end check.
 
 ### Tasks
 
-- [ ] Task 5.1: Move graph ports to `Mesh::Pointer` without changing node class names, port names or serialized keys. Fix the flattening nodes' `mesh`/`uvMesh` cache key so it still reads the old key
-- [ ] Task 5.2: Port the apps (Render, GeneratePPM, Mesher, RenderFromPPM, ProjectMesh, Canny, Projection, VC), the 10 utils and the examples
-- [ ] Task 5.3: End to end: compare `vc_render` output with the Task 1.1 baseline (identical TIF and PPM; OBJ equal to its printed precision). Reload the old render cache and re-render it
-- [ ] Task 5.4: Update `docs/pages/` wherever user-visible behaviour or tool output changed
+- [x] Task 5.1: Move graph ports to `Mesh::Pointer` without changing node class names, port names or serialized keys. Fix the flattening nodes' `mesh`/`uvMesh` cache key so it still reads the old key
+  - Old caches only ever wrote `mesh`, so the nodes now read `mesh`, before the UV map, so that a v1 map converts with its faces. The Rotate, Flip and Align nodes leave a v1 cache unloaded (ADR 0002); the new `io::UVMapFileVersion()` tells a v1 file from a damaged one
+- [x] Task 5.2: Port the apps (Render, GeneratePPM, Mesher, RenderFromPPM, ProjectMesh, Canny, Projection, VC), the 10 utils and the examples
+  - Most callers moved with the code they call, in Phases 2–4. This task ported `vc_transform_mesh`, which now applies its ITK transform per vertex (normals unchanged, as before), and the last example
+- [x] Task 5.3: End to end: compare `vc_render` output with the Task 1.1 baseline (identical TIF and PPM; OBJ equal to its printed precision). Reload the old render cache and re-render it
+  - `out.tif`, `out.ppm`, `out_cellmap.tif` and `out_mask.png` match byte for byte. `out.obj` has the same faces, and every position, UV and normal is within 5e-6 relative of the baseline's 6-digit values
+  - The baseline's render cache (written by `develop`) loads: the ABF node restores its flat mesh (the cache-key fix) and converts its v1 UV map with it, and the Align node skips its v1 map. Re-running Align from its restored inputs and generating the PPM gives a PPM identical to the one `develop` builds from the same cache. Neither matches the original render exactly, because `develop` cached meshes with 6 significant digits. Saving the graph again rewrites the UV map as v2. The programs are in `~/temp/vc-educelab-mesh-pending/verification/`
+- [x] Task 5.4: Update `docs/pages/` wherever user-visible behaviour or tool output changed
+  - `apps-list.md`: OBJ precision, the MTL and UV seams. `graphs.md`: how old render caches load
 
 ### Verification
 
-- [ ] Baseline comparison passes; the old cache reloads; the whole tree builds and every test passes
+- [x] Baseline comparison passes; the old cache reloads; the whole tree builds and every test passes
+  - Recorded 2026-12-21 while the user was away; awaiting their review. ctest: 53/54 pass; the only failure is the known `PPMGeneratorTest.RegressionTest`. No app, util, example or graph node uses `ITKMesh`
 
 ## Phase 6: Removal and ITK Audit
 

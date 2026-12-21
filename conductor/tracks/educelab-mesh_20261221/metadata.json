@@ -4,18 +4,18 @@
   "type": "refactor",
   "status": "in_progress",
   "created": "2026-12-21T17:40:28Z",
-  "updated": "2026-12-21T22:00:00Z",
+  "updated": "2026-12-21T23:00:00Z",
   "phases": {
     "total": 6,
-    "completed": 4
+    "completed": 5
   },
   "tasks": {
     "total": 27,
-    "completed": 19
+    "completed": 23
   },
   "github_issue": 139,
-  "current_phase": 5,
-  "current_task": "5.1",
+  "current_phase": 6,
+  "current_task": "6.1",
   "commits": [
     "58af0bee: chore: record vc_render baseline",
     "ebff4e51: ci: build against libcore v0.3.0-rc.3",
@@ -28,7 +28,10 @@
     "pending-05: refactor(meshing): port SmoothNormals to Mesh with a VTK point locator",
     "pending-06: refactor(meshing): port ACVD, ManifoldCleanup and UVMapToMesh to Mesh",
     "pending-08: refactor(texturing): port flattening to Mesh",
-    "pending-09: refactor(texturing): port PPMGenerator, ProjectMesh and SurfaceClearance to Mesh"
+    "pending-09: refactor(texturing): port PPMGenerator, ProjectMesh and SurfaceClearance to Mesh",
+    "pending-11: refactor(graph): move graph ports to Mesh and fix the flattening cache",
+    "pending-12: refactor(utils): port vc_transform_mesh and the last examples to Mesh",
+    "pending-13: docs: describe mesh output and old render caches"
   ],
   "pending_commits_note": "pending-NN entries are unsigned tree snapshots in ~/temp/vc-educelab-mesh-pending, replayed as signed commits once signing works"
 }
