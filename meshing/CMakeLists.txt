@@ -75,6 +75,7 @@ set(test_srcs
     test/SmoothNormalsTest.cpp
     test/OrderedPointSetMesherTest.cpp
     test/OrientNormalsTest.cpp
+    test/ACVDTest.cpp
 )
 
 # Add a test executable for each src
