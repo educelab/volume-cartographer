@@ -33,8 +33,7 @@ int main(int /*argc*/, char* argv[])
                 double(r) / double(points.height() - 1));
         }
     }
-    auto uvMap = vc::UVMap::New(
-        vc::UVMap::FromVertexUVs(uvs, *vc::ITKMeshToMesh(inputMesh)));
+    auto uvMap = vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *inputMesh));
     uvMap->ratio(width, height);
 
     vc::texturing::PPMGenerator ppmGen(height, width);

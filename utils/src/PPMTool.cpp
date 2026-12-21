@@ -155,7 +155,7 @@ auto main(int argc, char* argv[]) -> int
         maxY = std::min(maxY, minY + roi.height);
     }
 
-    // Convert to an ITKMesh
+    // Convert to a mesh
     if (writeMesh) {
         // Setup output mesh
         auto mesh = Mesh::New();

@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <iostream>
 
 #include <boost/program_options.hpp>
@@ -5,11 +6,9 @@
 #include <itkCompositeTransform.h>
 #include <itkTransformFileReader.h>
 #include <itkTransformFileWriter.h>
-#include <itkTransformMeshFilter.h>
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/MeshIO.hpp"
-#include "vc/core/types/ITKMesh.hpp"
 
 namespace fs = volcart::filesystem;
 namespace po = boost::program_options;
@@ -19,8 +18,6 @@ namespace vc = volcart;
 using AffineTransform = itk::AffineTransform<double, 3>;
 using Displacement = AffineTransform::OutputVectorType;
 using CompositeTransform = itk::CompositeTransform<double, 3>;
-using MeshTransformer =
-    itk::TransformMeshFilter<vc::ITKMesh, vc::ITKMesh, CompositeTransform>;
 using TransformWriter = itk::TransformFileWriterTemplate<double>;
 using TransformReader = itk::TransformFileReaderTemplate<double>;
 
@@ -73,7 +70,7 @@ auto main(int argc, char** argv) -> int
     std::cout << "Loading mesh..." << std::endl;
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
     auto meshGroup = vc::ReadMesh(inputPath);
-    auto mesh = vc::MeshToITKMesh(meshGroup.mesh);
+    auto mesh = meshGroup.mesh;
 
     // Setup composite transform
     auto compositeTrans = CompositeTransform::New();
@@ -111,19 +108,25 @@ auto main(int argc, char** argv) -> int
     // Simplify the transform
     compositeTrans->FlattenTransformQueue();
 
-    // Apply the composite transform to the mesh
+    // Apply the composite transform to the vertices. As before, normals are
+    // left as they were.
     std::cout << "Applying transform..." << std::endl;
-    auto transformer = MeshTransformer::New();
-    transformer->SetInput(mesh);
-    transformer->SetTransform(compositeTrans);
-    transformer->Update();
-    auto output = transformer->GetOutput();
+    for (std::size_t i = 0; i < mesh->num_vertices(); ++i) {
+        auto& v = mesh->vertex(i);
+        CompositeTransform::InputPointType p;
+        p[0] = v[0];
+        p[1] = v[1];
+        p[2] = v[2];
+        const auto out = compositeTrans->TransformPoint(p);
+        v[0] = out[0];
+        v[1] = out[1];
+        v[2] = out[2];
+    }
 
     // Write the new mesh
     std::cout << "Writing mesh..." << std::endl;
     fs::path outputPath = parsed["output-mesh"].as<std::string>();
-    vc::WriteMesh(
-        outputPath, vc::ITKMeshToMesh(output), meshGroup.uv, meshGroup.texture);
+    vc::WriteMesh(outputPath, mesh, meshGroup.uv, meshGroup.texture);
 
     ///// Write the final transformations /////
     if (parsed.count("output-tfm") > 0) {

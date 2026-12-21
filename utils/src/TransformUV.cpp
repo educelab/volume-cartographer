@@ -6,7 +6,6 @@
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/MeshIO.hpp"
-#include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
 #include "vc/meshing/CalculateNormals.hpp"
