@@ -46,10 +46,10 @@ Establish correctness baselines before any changes. Identify all shared mutable 
 
 ### Tasks
 
-- [ ] Task 3.1: **IntersectionTexture** — add `#pragma omp parallel for schedule(dynamic, 256) num_threads(numThreads_)` over the mappings loop; each thread samples through its own `VolumeAccessor` (see spec)
-- [ ] Task 3.2: **CompositeTexture** — parallelize the mappings loop; share the `const` `NeighborhoodGenerator` and create one `VolumeAccessor` per thread at the top of the parallel region
+- [ ] Task 3.1: **IntersectionTexture** — add `#pragma omp parallel for num_threads(numThreads_)` over the mappings loop, with contiguous chunks of the z-sorted mappings per thread (see spec)
+- [ ] Task 3.2: **CompositeTexture** — parallelize the mappings loop; share the `const` `NeighborhoodGenerator`, with contiguous chunks of the z-sorted mappings per thread
 - [ ] Task 3.3: **LayerTexture** — parallelize over pixels; note that mappings are sorted by Z before the loop — preserve this sort; each thread writes to its own pixel index across all `output_images[layer]` mats (safe)
-- [ ] Task 3.4: **IntegralTexture** — parallelize; same shared generator and per-thread `VolumeAccessor` as CompositeTexture; ensure the normalization pass after the loop (if any) is single-threaded
+- [ ] Task 3.4: **IntegralTexture** — parallelize; same shared generator and chunking as CompositeTexture; ensure the normalization pass after the loop (if any) is single-threaded
 - [ ] Task 3.5: Add `setThreadCount(int)` to `TexturingAlgorithm` base class (or as a mixin); propagate to all four implementations
 - [ ] Task 3.6: Run correctness tests for all four algorithms against golden files
 

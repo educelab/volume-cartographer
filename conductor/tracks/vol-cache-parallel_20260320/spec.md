@@ -27,6 +27,7 @@ As a developer parallelizing texturing algorithms, I want Volume slice access to
 - [ ] Background prefetch does not starve foreground reads
 - [ ] Thread-safety is verified by a stress test: N threads reading random slices concurrently with no data races (run under TSan)
 - [ ] Existing single-threaded behavior and test suite unchanged
+- [ ] Decide, using the benchmark from `vol-abstract-iface_20260320`, whether cheap shared-cache hits are enough or per-thread `VolumeAccessor`s are needed, and record the numbers and the decision here
 
 ## Dependencies
 
@@ -35,10 +36,11 @@ As a developer parallelizing texturing algorithms, I want Volume slice access to
 ## Out of Scope
 
 - Changing the on-disk TIFF format or adding new storage backends (see `vol-zarr-backend_20260320`)
-- Per-thread local caches: now provided by `VolumeAccessor` in `vol-abstract-iface_20260320`. With accessors in place, the shared cache sees only accessor misses, so this track should be re-prioritized against benchmarks taken after that track lands.
 - Prefetch heuristics tuned to specific access patterns (add as follow-on once benchmarked)
 
 ## Technical Notes
+
+**Shared cache or per-thread accessors:** see the sampling design in the `vol-abstract-iface_20260320` spec. Start by making hits cheap in the shared cache, since that keeps memory within one limit and needs no change to how threads split work. Compare against a per-thread accessor prototype only after that. An accessor helps only if each thread's work stays within a few blocks at a time, and its pins add to memory beyond the cache limit.
 
 **Current lock structure in `Volume.cpp`:**
 - Each cache hit costs a shared lock (`cacheMutex_`), another shared lock and hash lookup (`contains()`), an exclusive lock, hash lookup and list splice (`get()`), and several `cv::Mat` refcount updates from returning `SliceItem` by value
@@ -71,6 +73,8 @@ A simple `std::thread` + `std::queue` or a small `BS::thread_pool` (or OpenMP ta
 - `SynchronizedObjectCache` alias using `ExclusiveRWSyncPolicy` (`std::shared_mutex` + `std::lock_guard` for writes, `std::shared_lock` for trivial reads)
 - Size-limited eviction with per-object byte accounting
 - `find()` for atomic check-and-retrieve (important for concurrent callers)
+
+Two gaps for this use: with `LRUPolicy`, `get()` takes the exclusive lock, because touching an entry reorders the LRU list; and `insert()` generates random keys instead of accepting a slice index. Cheap hits would need an eviction policy with an atomic touch (CLOCK or second chance) plus a sync policy that reads under a shared lock, and Volume would need a keyed insert or its own index-to-key map. Both are reasonable upstream contributions to libcore. Byte-based capacity is a plus: it limits memory directly rather than counting slices.
 
 Consider adopting `ObjectCache` to replace the hand-rolled LRU in this project. Key caveat: `ExclusiveRWSyncPolicy` still takes an exclusive write lock during `insert()`, which is the same bottleneck identified above. The two-phase load strategy (load slice outside the lock, then insert briefly under write lock) would need to be implemented in the `Volume` layer on top of `ObjectCache` — the cache itself just needs to guarantee that `insert()` is the only exclusive section. Alternatively, a custom `SyncPolicy` could be contributed upstream to libcore that implements this pattern more explicitly.
 

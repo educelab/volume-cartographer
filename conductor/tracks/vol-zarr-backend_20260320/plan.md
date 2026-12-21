@@ -32,7 +32,7 @@ Add `z5` as a FetchContent dependency, implement `ZarrVolume` as a `Volume` subc
 - [ ] Task 2.2: Implement `getSliceData(int z)` — read full XY plane at slice index z by fetching all intersecting chunks and assembling into a `cv::Mat`
 - [ ] Task 2.3: Implement the base class's block read, returning the chunk that contains a voxel. Don't implement `intensityAt()`, `interpolateAt()` or `reslice()` here: they're inherited from the base and run on the block read (see `vol-abstract-iface_20260320` spec: Sampling design)
 - [ ] Task 2.4: Test that the inherited sampling is correct across chunk boundaries for every `Interpolation` mode; B-spline kernels reach up to 2 voxels away, so a sample near a boundary uses up to 8 chunks
-- [ ] Task 2.5: Measure `VolumeAccessor` hit rates with Zarr chunks versus TIFF slices on a `vc_render_from_ppm` run, and choose the accessor's pinned-block count for chunks
+- [ ] Task 2.5: Measure shared-cache hit rates and lookups per sample with Zarr chunks versus TIFF slices on a `vc_render_from_ppm` run. If `vol-cache-parallel_20260320` adopted per-thread accessors, choose their pinned-block count for chunks
 - [ ] Task 2.6: Write `vc_core_ZarrVolumeTest`: generate a small synthetic Zarr volume (known values), exercise all interface methods, assert results match expected values
 - [ ] Task 2.7: Write a round-trip test: convert a small test TIFF volume to Zarr (using the conversion utility from Phase 3), then compare `interpolateAt` results between `TIFFVolume` and `ZarrVolume` on the same coordinates
 

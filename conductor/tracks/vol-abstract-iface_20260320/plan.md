@@ -71,14 +71,14 @@ Establish a complete picture of the current `Volume` public API and all call sit
 - [ ] Project compiles with `-Wall -Wextra` without new warnings
 - [ ] `git clang-format develop --diff` shows no formatting violations
 
-## Phase 5: Per-Thread Sampling Accessor
+## Phase 5: Refcounted Blocks and Shared Generators
 
 ### Tasks
 
-- [ ] Task 5.1: Write `vc_core_VolumeAccessorTest`: `accessor.sample(p, i)` matches `Volume::interpolateAt(p, i)` exactly for every `Interpolation` at random points (including edges and outside the volume), also with memory-mapped slices and a shared cache capacity of 1; the pinned cache never holds more than its capacity; destroying an accessor lets its blocks be evicted
-- [ ] Task 5.2: Implement `VolumeAccessor` with a small pinned-block cache; move the sampling kernels onto it and have `Volume::interpolateAt()` use a temporary accessor
-- [ ] Task 5.3: Make `NeighborhoodGenerator::compute()` `const` and have it and `sample()` (used by eager `LayerTexture`) take a `VolumeAccessor&`; keep a `compute(const Volume::Pointer&, ...)` overload that uses a temporary accessor, so existing callers and tests are unchanged. Texturing algorithms create one accessor per `compute()` call
-- [ ] Task 5.4: Benchmark `vc_render_from_ppm` with each `--interpolation` mode before and after; outputs must be byte-identical
+- [ ] Task 5.1: Write a test: with memory-mapped slices and a shared cache capacity of 1, a slice a reader holds stays valid after the cache evicts it, and its memory is released once the reader lets it go
+- [ ] Task 5.2: Make blocks refcounted handles that own their data or mapping, replacing `SliceItem`'s separate mmap info, so eviction only drops the cache's reference
+- [ ] Task 5.3: Make `NeighborhoodGenerator::compute()` and `LineGenerator::computeAt()` `const`, so one generator can be shared by all threads
+- [ ] Task 5.4: Write a benchmark that samples z-sorted PPM mappings with each `Interpolation` mode on 1, 4 and 16 threads with a warm cache, and reports the time per sample and the shared-cache lookups per sample. `vol-cache-parallel_20260320` uses it to choose between cheaper shared-cache hits and per-thread accessors
 
 ### Verification
 
