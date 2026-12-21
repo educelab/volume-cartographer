@@ -235,7 +235,7 @@ auto main(int argc, char* argv[]) -> int
             static_cast<std::size_t>(std::max(parsed["threads"].as<int>(), 0)));
         for (const auto& path :
              parsed["clearance-mesh"].as<std::vector<std::string>>()) {
-            clearance.addMesh(MeshToITKMesh(ReadMesh(path).mesh));
+            clearance.addMesh(ReadMesh(path).mesh);
         }
         ppm->setClearanceMap(clearance.compute());
         if (parsed.count("save-clearance") > 0) {

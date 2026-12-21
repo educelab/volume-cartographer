@@ -35,14 +35,14 @@ auto main() -> int
     // ApplyTransform PPM
     // Build Plane UVMap
     shapes::Plane plane(5, 5);
-    auto mesh = plane.itkMesh();
+    auto mesh = plane.mesh();
     std::vector<cv::Vec2d> uvs;
     for (const auto uv : range2D(5, 5)) {
         auto u = double(uv.first) / 4.0;
         auto v = double(uv.second) / 4.0;
         uvs.emplace_back(u, v);
     }
-    auto uvMap = UVMap::New(UVMap::FromVertexUVs(uvs, *ITKMeshToMesh(mesh)));
+    auto uvMap = UVMap::New(UVMap::FromVertexUVs(uvs, *mesh));
 
     // Setup PPM Generator
     PPMGenerator ppmGenerator;

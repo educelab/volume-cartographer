@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/Mixins.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/UVMap.hpp"
@@ -12,7 +12,7 @@
 namespace volcart::texturing
 {
 /**
- * @brief Generates a PerPixelMap from an ITKMesh and a UVMap
+ * @brief Generates a PerPixelMap from a Mesh and a UVMap
  *
  * Rasters a UVMap and embeds the raster with 2D-to-3D lookup information. Each
  * pixel in the PPM stores a vector of six double-precision floats which
@@ -49,7 +49,7 @@ public:
 
     /**@{*/
     /** @brief Set the input mesh */
-    void setMesh(const ITKMesh::Pointer& m);
+    void setMesh(const Mesh::Pointer& m);
 
     /** @brief Set the input UV map */
     void setUVMap(const UVMap::Pointer& u);
@@ -78,12 +78,12 @@ public:
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer inputMesh_;
+    Mesh::Pointer inputMesh_;
     /** Input UV Map */
     UVMap::Pointer uvMap_;
 
     /** Working mesh */
-    ITKMesh::Pointer workingMesh_;
+    Mesh::Pointer workingMesh_;
     /** Output PerPixelMap */
     PerPixelMap::Pointer ppm_;
     /** Output shading */
@@ -109,7 +109,7 @@ private:
  * exactly correspond with the cell map used to generate an old PPM.
  */
 auto GenerateCellMap(
-    const ITKMesh::Pointer& mesh,
+    const Mesh::Pointer& mesh,
     const UVMap::Pointer& uv,
     std::size_t height,
     std::size_t width) -> cv::Mat;

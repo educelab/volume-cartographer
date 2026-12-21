@@ -77,7 +77,7 @@ auto main(int argc, char* argv[]) -> int
     /** Load mesh **/
     vc::Logger()->info("Loading mesh...");
     auto meshReaderResult = vc::ReadMesh(meshPath);
-    auto mesh = vc::MeshToITKMesh(meshReaderResult.mesh);
+    auto mesh = meshReaderResult.mesh;
     auto texture = meshReaderResult.texture;
 
     // Output

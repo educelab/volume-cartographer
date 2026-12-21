@@ -62,7 +62,7 @@ void SurfaceClearance::setPerPixelMap(PerPixelMap::Pointer ppm)
     ppm_ = std::move(ppm);
 }
 
-void SurfaceClearance::addMesh(const ITKMesh::Pointer& mesh)
+void SurfaceClearance::addMesh(const Mesh::Pointer& mesh)
 {
     meshes_.push_back(mesh);
 }
@@ -96,12 +96,11 @@ auto SurfaceClearance::compute() -> cv::Mat
     // Collect the faces of every test surface
     std::vector<Triangle> triangles;
     for (const auto& mesh : meshes_) {
-        for (auto cell = mesh->GetCells()->Begin();
-             cell != mesh->GetCells()->End(); ++cell) {
-            const auto& ids = cell.Value()->GetPointIdsContainer();
-            auto a = mesh->GetPoint(ids[0]);
-            auto b = mesh->GetPoint(ids[1]);
-            auto c = mesh->GetPoint(ids[2]);
+        for (std::size_t f = 0; f < mesh->num_faces(); ++f) {
+            const auto& ids = mesh->face(f);
+            const auto& a = mesh->vertex(ids[0]);
+            const auto& b = mesh->vertex(ids[1]);
+            const auto& c = mesh->vertex(ids[2]);
             triangles.emplace_back(
                 Vector3(a[0], a[1], a[2]), Vector3(b[0], b[1], b[2]),
                 Vector3(c[0], c[1], c[2]));

@@ -20,15 +20,14 @@ TEST(PPMGeneratorTest, RegressionTest)
 {
     // Build Plane UVMap
     vc::shapes::Plane plane(5, 5);
-    auto mesh = plane.itkMesh();
+    auto mesh = plane.mesh();
     std::vector<cv::Vec2d> uvs;
     for (const auto uv : vc::range2D(5, 5)) {
         auto u = double(uv.first) / 4.0;
         auto v = double(uv.second) / 4.0;
         uvs.emplace_back(u, v);
     }
-    auto uvMap =
-        vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *vc::ITKMeshToMesh(mesh)));
+    auto uvMap = vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *mesh));
 
     // Setup PPM Generator
     vct::PPMGenerator ppmGenerator;
@@ -62,8 +61,8 @@ TEST_P(PPMGeneratorTest, PerformanceTest)
     // Build Plane
     vc::shapes::Plane plane(GetParam(), GetParam());
 
-    // Get ITK Mesh
-    auto mesh = plane.itkMesh();
+    // Get the mesh
+    auto mesh = plane.mesh();
 
     // Generate UV map
     std::vector<cv::Vec2d> uvs;
@@ -74,8 +73,7 @@ TEST_P(PPMGeneratorTest, PerformanceTest)
             uvs.emplace_back(u, v);
         }
     }
-    auto uvMap =
-        vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *vc::ITKMeshToMesh(mesh)));
+    auto uvMap = vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *mesh));
 
     // Setup PPM Generator
     vct::PPMGenerator ppmGenerator;

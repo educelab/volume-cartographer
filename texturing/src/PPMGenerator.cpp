@@ -34,11 +34,21 @@ using Bvh = bvh::Bvh<Scalar>;
 using Intersector = bvh::ClosestPrimitiveIntersector<Bvh, Triangle>;
 using Traverser = bvh::SingleRayTraverser<Bvh>;
 
+static auto HasAllNormals(const Mesh& mesh) -> bool
+{
+    for (std::size_t i = 0; i < mesh.num_vertices(); ++i) {
+        if (not mesh.vertex(i).normal) {
+            return false;
+        }
+    }
+    return true;
+}
+
 PPMGenerator::PPMGenerator(std::size_t h, std::size_t w) : width_{w}, height_{h}
 {
 }
 
-void PPMGenerator::setMesh(const ITKMesh::Pointer& m) { inputMesh_ = m; }
+void PPMGenerator::setMesh(const Mesh::Pointer& m) { inputMesh_ = m; }
 
 void PPMGenerator::setUVMap(const UVMap::Pointer& u) { uvMap_ = u; }
 
@@ -61,18 +71,17 @@ auto PPMGenerator::progressIterations() const -> std::size_t
 // Compute
 auto PPMGenerator::compute() -> PerPixelMap::Pointer
 {
-    if (inputMesh_.IsNull() || inputMesh_->GetNumberOfPoints() == 0 ||
-        inputMesh_->GetNumberOfCells() == 0 || not uvMap_ || uvMap_->empty() ||
+    if (not inputMesh_ || inputMesh_->num_vertices() == 0 ||
+        inputMesh_->num_faces() == 0 || not uvMap_ || uvMap_->empty() ||
         width_ == 0 || height_ == 0) {
         const auto* msg = "Invalid input parameters";
         throw std::invalid_argument(msg);
     }
 
     // Generate normals
-    if (shading_ == Shading::Smooth &&
-        inputMesh_->GetPointData()->Size() != inputMesh_->GetNumberOfPoints()) {
-        vcm::CalculateNormals normCalc(ITKMeshToMesh(inputMesh_));
-        workingMesh_ = MeshToITKMesh(normCalc.compute());
+    if (shading_ == Shading::Smooth && not HasAllNormals(*inputMesh_)) {
+        vcm::CalculateNormals normCalc(inputMesh_);
+        workingMesh_ = normCalc.compute();
     } else {
         workingMesh_ = inputMesh_;
     }
@@ -85,11 +94,10 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
 
     // Create BVH for mesh
     std::vector<Triangle> triangles;
-    for (auto cell = workingMesh_->GetCells()->Begin();
-         cell != workingMesh_->GetCells()->End(); ++cell) {
-        const auto& uvA = uvMap_->get_coordinate(cell->Index(), 0);
-        const auto& uvB = uvMap_->get_coordinate(cell->Index(), 1);
-        const auto& uvC = uvMap_->get_coordinate(cell->Index(), 2);
+    for (std::size_t f = 0; f < workingMesh_->num_faces(); ++f) {
+        const auto& uvA = uvMap_->get_coordinate(f, 0);
+        const auto& uvB = uvMap_->get_coordinate(f, 1);
+        const auto& uvC = uvMap_->get_coordinate(f, 2);
 
         // Add the face to the BVH tree
         triangles.emplace_back(
@@ -108,7 +116,6 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
 
     // Iterate over all of the pixels
     progressStarted();
-    ITKCell::CellAutoPointer cell;
     for (const auto [y, x] : range2D(height_, width_)) {
         progressUpdated(y * width_ + x);
         // This pixel's uv coordinate
@@ -125,11 +132,10 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
 
         // Cell info
         auto cellId = hit->primitive_index;
-        cell.TakeOwnership(new ITKTriangle);
-        workingMesh_->GetCell(cellId, cell);
-        auto a = cell->GetPointIdsContainer().GetElement(0);
-        auto b = cell->GetPointIdsContainer().GetElement(1);
-        auto c = cell->GetPointIdsContainer().GetElement(2);
+        const auto& face = workingMesh_->face(cellId);
+        auto a = face[0];
+        auto b = face[1];
+        auto c = face[2];
 
         // Get the 2D and 3D pts
         std::vector<cv::Vec3d> uvPts;
@@ -137,7 +143,7 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
         const std::array ids{a, b, c};
         for (std::size_t corner = 0; corner < ids.size(); ++corner) {
             const auto& uvPt = uvMap_->get_coordinate(cellId, corner);
-            auto xyzPt = workingMesh_->GetPoint(ids[corner]);
+            const auto& xyzPt = workingMesh_->vertex(ids[corner]);
             uvPts.emplace_back(uvPt[0], uvPt[1], 0.0);
             xyzPts.emplace_back(xyzPt[0], xyzPt[1], xyzPt[2]);
         }
@@ -155,19 +161,16 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
             auto v2v0 = xyzPts[2] - xyzPts[0];
             xyzNorm = cv::normalize(v1v0.cross(v2v0));
         } else {
-            ITKPixel nA;
-            ITKPixel nB;
-            ITKPixel nC;
-            auto found = workingMesh_->GetPointData(a, &nA);
-            found &= workingMesh_->GetPointData(b, &nB);
-            found &= workingMesh_->GetPointData(c, &nC);
-            if (not found) {
+            const auto& nA = workingMesh_->vertex(a).normal;
+            const auto& nB = workingMesh_->vertex(b).normal;
+            const auto& nC = workingMesh_->vertex(c).normal;
+            if (not nA or not nB or not nC) {
                 throw std::runtime_error(
                     "Performing smooth shading but missing vertex normal");
             }
             xyzNorm = BarycentricNormalInterpolation(
-                baryCoord, {nA[0], nA[1], nA[2]}, {nB[0], nB[1], nB[2]},
-                {nC[0], nC[1], nC[2]});
+                baryCoord, {(*nA)[0], (*nA)[1], (*nA)[2]},
+                {(*nB)[0], (*nB)[1], (*nB)[2]}, {(*nC)[0], (*nC)[1], (*nC)[2]});
         }
 
         // Assign the cell index to the cell map
@@ -192,7 +195,7 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
 }
 
 auto vct::GenerateCellMap(
-    const ITKMesh::Pointer& mesh,
+    const Mesh::Pointer& mesh,
     const UVMap::Pointer& uvMap,
     std::size_t height,
     std::size_t width) -> cv::Mat
@@ -203,11 +206,10 @@ auto vct::GenerateCellMap(
 
     // Create BVH for mesh
     std::vector<Triangle> triangles;
-    for (auto cell = mesh->GetCells()->Begin(); cell != mesh->GetCells()->End();
-         ++cell) {
-        const auto& uvA = uvMap->get_coordinate(cell->Index(), 0);
-        const auto& uvB = uvMap->get_coordinate(cell->Index(), 1);
-        const auto& uvC = uvMap->get_coordinate(cell->Index(), 2);
+    for (std::size_t f = 0; f < mesh->num_faces(); ++f) {
+        const auto& uvA = uvMap->get_coordinate(f, 0);
+        const auto& uvB = uvMap->get_coordinate(f, 1);
+        const auto& uvC = uvMap->get_coordinate(f, 2);
 
         // Add the face to the BVH tree
         triangles.emplace_back(
@@ -224,7 +226,6 @@ auto vct::GenerateCellMap(
     Intersector intersector(bvh, triangles.data());
     Traverser traverser(bvh);
 
-    ITKCell::CellAutoPointer cell;
     for (const auto [y, x] : range2D(height, width)) {
         // This pixel's uv coordinate
         cv::Vec3d uv{0, 0, 0};

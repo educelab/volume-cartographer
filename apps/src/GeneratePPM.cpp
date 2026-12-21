@@ -145,7 +145,7 @@ auto main(int argc, char* argv[]) -> int
     vc::Logger()->info("Generating per-pixel map");
     vct::PPMGenerator p;
     p.setDimensions(height, width);
-    p.setMesh(vc::MeshToITKMesh(mesh));
+    p.setMesh(mesh);
     p.setUVMap(uvMap);
     p.compute();
 

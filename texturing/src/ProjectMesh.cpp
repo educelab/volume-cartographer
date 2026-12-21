@@ -31,7 +31,7 @@ namespace vc = volcart;
 namespace vcm = vc::meshing;
 namespace vct = vc::texturing;
 
-void vct::ProjectMesh::setMesh(const ITKMesh::Pointer& inputMesh)
+void vct::ProjectMesh::setMesh(const Mesh::Pointer& inputMesh)
 {
     inputMesh_ = inputMesh;
 }
@@ -85,7 +85,7 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
     }
 
     // Convert input mesh to VTK
-    auto vtkMesh = vcm::MeshToVTK(ITKMeshToMesh(inputMesh_));
+    auto vtkMesh = vcm::MeshToVTK(inputMesh_);
 
     // Computes the OBB and returns the 3 axes relative to the box
     cv::Vec3d origin, b0, b1, b2;
@@ -118,15 +118,11 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
 
     // Create BVH for mesh
     std::vector<Triangle> triangles;
-    for (auto cell = inputMesh_->GetCells()->Begin();
-         cell != inputMesh_->GetCells()->End(); ++cell) {
-        auto aIdx = cell.Value()->GetPointIdsContainer()[0];
-        auto bIdx = cell.Value()->GetPointIdsContainer()[1];
-        auto cIdx = cell.Value()->GetPointIdsContainer()[2];
-
-        auto a = inputMesh_->GetPoint(aIdx);
-        auto b = inputMesh_->GetPoint(bIdx);
-        auto c = inputMesh_->GetPoint(cIdx);
+    for (std::size_t f = 0; f < inputMesh_->num_faces(); ++f) {
+        const auto& face = inputMesh_->face(f);
+        const auto& a = inputMesh_->vertex(face[0]);
+        const auto& b = inputMesh_->vertex(face[1]);
+        const auto& c = inputMesh_->vertex(face[2]);
 
         // Add the face to the BVH tree
         triangles.emplace_back(
