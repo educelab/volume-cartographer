@@ -1,4 +1,3 @@
-#include <cstddef>
 #include <iostream>
 
 #include <boost/program_options.hpp>
@@ -154,14 +153,10 @@ auto main(int argc, char* argv[]) -> int
     // Compute mesh normals
     auto mesh = inputMesh.mesh;
     auto addNormals = parsed.count("disable-normal-generation") == 0;
-    bool hasNormals{false};
-    for (std::size_t i = 0; i < mesh->num_vertices() and not hasNormals; ++i) {
-        hasNormals = mesh->vertex(i).normal.has_value();
-    }
-    if (addNormals and not hasNormals) {
+    if (addNormals and not educelab::has_any_normal(*mesh)) {
         Logger()->info("Computing surface normals...");
-        meshing::CalculateNormals normalGen(MeshToITKMesh(mesh));
-        mesh = ITKMeshToMesh(normalGen.compute());
+        meshing::CalculateNormals normalGen(mesh);
+        mesh = normalGen.compute();
     }
 
     // Setup mesh writer opts

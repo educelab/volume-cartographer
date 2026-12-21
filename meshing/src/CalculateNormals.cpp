@@ -1,89 +1,56 @@
 #include "vc/meshing/CalculateNormals.hpp"
 
-#include <cstdint>
+#include <cstddef>
+#include <memory>
 
 using namespace volcart;
 using namespace volcart::meshing;
 
-CalculateNormals::CalculateNormals(const ITKMesh::Pointer& mesh)
-    : input_{mesh}, output_{ITKMesh::New()}
+CalculateNormals::CalculateNormals(const Mesh::Pointer& mesh)
+    : input_{mesh}, output_{std::make_shared<Mesh>(*mesh)}
 {
-    DeepCopy(input_, output_);
 }
 
-///// Input/Output /////
-void CalculateNormals::setMesh(const ITKMesh::Pointer& mesh) { input_ = mesh; }
+void CalculateNormals::setMesh(const Mesh::Pointer& mesh) { input_ = mesh; }
 
-///// Processing /////
-auto CalculateNormals::compute() -> ITKMesh::Pointer
+auto CalculateNormals::compute() -> Mesh::Pointer
 {
-    output_ = ITKMesh::New();
-    DeepCopy(input_, output_);
-
+    output_ = std::make_shared<Mesh>(*input_);
     compute_normals_();
     assign_to_mesh_();
-
     return output_;
 }
 
+// Sum each face's unnormalized normal into its vertices, so larger faces
+// weigh more
 void CalculateNormals::compute_normals_()
 {
-    vertexNormals_ = std::vector<cv::Vec3d>(output_->GetNumberOfPoints(), 0);
+    vertexNormals_ = std::vector<cv::Vec3d>(output_->num_vertices(), 0);
+    for (std::size_t f = 0; f < input_->num_faces(); ++f) {
+        const auto& face = input_->face(f);
+        const auto& a = input_->vertex(face[0]);
+        const auto& b = input_->vertex(face[1]);
+        const auto& c = input_->vertex(face[2]);
+        const cv::Vec3d v0{a[0], a[1], a[2]};
+        const cv::Vec3d v1{b[0], b[1], b[2]};
+        const cv::Vec3d v2{c[0], c[1], c[2]};
 
-    for (auto cellIt = input_->GetCells()->Begin();
-         cellIt != input_->GetCells()->End(); ++cellIt) {
+        const cv::Vec3d e0 = v2 - v0;
+        const cv::Vec3d e1 = v1 - v0;
+        const cv::Vec3d normal = e1.cross(e0);
 
-        // Empty vectors for the vertex and edge info
-        cv::Vec3d v0, v1, v2, e0, e1;
-
-        // Collect the point id's for this cell
-        std::vector<std::uint64_t> pointIds;
-        ITKPoint vert;
-        for (auto p = cellIt->Value()->PointIdsBegin();
-             p != cellIt->Value()->PointIdsEnd(); ++p) {
-            pointIds.push_back(*p);
-        }
-
-        // To-Do: #185
-
-        // Collect the vertex info for each point
-        vert = input_->GetPoint(pointIds[0]);
-        v0(0) = vert[0];
-        v0(1) = vert[1];
-        v0(2) = vert[2];
-
-        vert = input_->GetPoint(pointIds[1]);
-        v1(0) = vert[0];
-        v1(1) = vert[1];
-        v1(2) = vert[2];
-
-        vert = input_->GetPoint(pointIds[2]);
-        v2(0) = vert[0];
-        v2(1) = vert[1];
-        v2(2) = vert[2];
-
-        // Get the edge vectors
-        e0 = v2 - v0;
-        e1 = v1 - v0;
-
-        // Take the cross-product
-        cv::Vec3d normals;
-        normals = e1.cross(e0);
-
-        // Add the norm for this face to the running sum for each vertex
-        vertexNormals_[pointIds[0]] += normals;
-        vertexNormals_[pointIds[1]] += normals;
-        vertexNormals_[pointIds[2]] += normals;
+        vertexNormals_[face[0]] += normal;
+        vertexNormals_[face[1]] += normal;
+        vertexNormals_[face[2]] += normal;
     }
 }
 
 void CalculateNormals::assign_to_mesh_()
 {
-    for (auto point = input_->GetPoints()->Begin();
-         point != input_->GetPoints()->End(); ++point) {
-        cv::Vec3d norm = vertexNormals_[point.Index()];
+    for (std::size_t i = 0; i < output_->num_vertices(); ++i) {
+        cv::Vec3d norm = vertexNormals_[i];
         cv::normalize(norm, norm);
-
-        output_->SetPointData(point.Index(), norm.val);
+        output_->vertex(i).normal =
+            educelab::Vec<double, 3>{norm[0], norm[1], norm[2]};
     }
 }

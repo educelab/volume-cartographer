@@ -40,7 +40,7 @@ auto main(const int argc, char** argv) -> int
         // Mesh the point cloud
         OrderedPointSetMesher mesher;
         mesher.setPointSet(seg->getPointSet());
-        mesh = ITKMeshToMesh(mesher.compute());
+        mesh = mesher.compute();
     }
 
     const auto smoothVTK = MeshToVTK(mesh);

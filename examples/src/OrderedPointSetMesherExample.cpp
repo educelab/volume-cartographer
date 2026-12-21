@@ -43,11 +43,9 @@ auto main() -> int
 
     volcart::meshing::OrderedPointSetMesher mesher_plane(Plane);
     mesher_plane.compute();
-    ITKMesh::Pointer output_plane = mesher_plane.getOutputMesh();
+    auto output_plane = mesher_plane.getOutputMesh();
 
-    volcart::WriteMesh(
-        "OrderedPointSetMesher_Plane.obj",
-        volcart::ITKMeshToMesh(output_plane));
+    volcart::WriteMesh("OrderedPointSetMesher_Plane.obj", output_plane);
 
     // Arch
     OrderedPointSet<cv::Vec3d> Arch(5);
@@ -84,10 +82,9 @@ auto main() -> int
 
     volcart::meshing::OrderedPointSetMesher mesher_arch(Arch);
     mesher_arch.compute();
-    ITKMesh::Pointer output_arch = mesher_arch.getOutputMesh();
+    auto output_arch = mesher_arch.getOutputMesh();
 
-    volcart::WriteMesh(
-        "OrderedPointSetMesher_Arch.obj", volcart::ITKMeshToMesh(output_arch));
+    volcart::WriteMesh("OrderedPointSetMesher_Arch.obj", output_arch);
 
     return EXIT_SUCCESS;
 }

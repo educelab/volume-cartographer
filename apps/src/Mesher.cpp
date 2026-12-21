@@ -76,5 +76,5 @@ auto main(int argc, char* argv[]) -> int
 
     // Write the mesh
     vc::Logger()->info("Writing mesh...");
-    vc::WriteMesh(outputPath, vc::ITKMeshToMesh(output));
+    vc::WriteMesh(outputPath, output);
 }

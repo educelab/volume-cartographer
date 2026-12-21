@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <vector>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -16,7 +16,7 @@ namespace volcart::meshing
  * @author Hannah Hatch
  * @date 7/25/16
  *
- * @brief Resample an ITKMesh using point ordering information.
+ * @brief Resample a Mesh using point ordering information.
  *
  * Reduce the number of points and faces in a mesh by removing every other point
  * along the horizontal and vertical axes of the ordering matrix defined by the
@@ -44,7 +44,7 @@ public:
      * @param inWidth of the ordering matrix
      * @param inHeight Height of the ordering matrix
      */
-    OrderedResampling(ITKMesh::Pointer mesh, int inWidth, int inHeight)
+    OrderedResampling(Mesh::Pointer mesh, int inWidth, int inHeight)
         : input_{mesh}, inWidth_{inWidth}, inHeight_{inHeight}
     {
     }
@@ -62,12 +62,12 @@ public:
      * @param inWidth Width of the ordering matrix
      * @param inHeight Height of the ordering matrix
      */
-    void setMesh(const ITKMesh::Pointer& mesh, int inWidth, int inHeight);
+    void setMesh(const Mesh::Pointer& mesh, int inWidth, int inHeight);
 
     /**
      * @brief Get the resampled mesh.
      */
-    ITKMesh::Pointer getOutputMesh() const;
+    Mesh::Pointer getOutputMesh() const;
 
     /**
      * @brief Get the width of the resampled mesh.
@@ -88,8 +88,8 @@ public:
     //@}
 
 private:
-    ITKMesh::Pointer input_;
-    ITKMesh::Pointer output_;
+    Mesh::Pointer input_;
+    Mesh::Pointer output_;
 
     /** The number of columns in the input ordering matrix */
     int inWidth_;  // how many rows

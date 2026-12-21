@@ -67,6 +67,7 @@ if(VC_BUILD_TESTS)
 # Set source files
 set(test_srcs
     test/CalculateNormalsTest.cpp
+    test/LaplacianSmoothTest.cpp
     test/OrderedResamplingTest.cpp
     test/MeshToVTKTest.cpp
     test/ManifoldCleanupTest.cpp

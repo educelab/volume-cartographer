@@ -6,7 +6,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -15,9 +15,9 @@ namespace volcart::meshing
  * @author Hannah Hatch
  * @date 7/26/16
  *
- * @brief Calculate vertex normals for ITK Meshes.
+ * @brief Calculate vertex normals for a Mesh
  *
- * Given an ITK mesh, generates a copy of that mesh with embedded vertex
+ * Given a mesh, generates a copy of that mesh with embedded vertex
  * normals.
  *
  * @ingroup Meshing
@@ -32,7 +32,7 @@ public:
     /**
      * @param mesh Input Mesh whose normals you want computed
      */
-    explicit CalculateNormals(const ITKMesh::Pointer& mesh);
+    explicit CalculateNormals(const Mesh::Pointer& mesh);
     //@}
 
     //** @name Input/Output */
@@ -41,18 +41,18 @@ public:
      * @brief Set the input mesh.
      * @param mesh The mesh for which normals will be calculated
      */
-    void setMesh(const ITKMesh::Pointer& mesh);
+    void setMesh(const Mesh::Pointer& mesh);
 
     /**
      * @brief Get the output mesh with computed normals
      */
-    ITKMesh::Pointer getMesh() const { return output_; }
+    Mesh::Pointer getMesh() const { return output_; }
     //@}
 
     /**
      * @brief Compute vertex normals for the mesh.
      */
-    ITKMesh::Pointer compute();
+    Mesh::Pointer compute();
 
 private:
     /**
@@ -72,10 +72,10 @@ private:
     void assign_to_mesh_();
 
     /** Mesh for which normals will be calculated. */
-    ITKMesh::Pointer input_;
+    Mesh::Pointer input_;
 
     /** Mesh with calculated normals. */
-    ITKMesh::Pointer output_;
+    Mesh::Pointer output_;
 
     /** Storage for summed normals, organized by vertex ID */
     std::vector<cv::Vec3d> vertexNormals_;

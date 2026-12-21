@@ -78,8 +78,8 @@ auto main(int argc, char* argv[]) -> int
     if (parsed.count("orient-normals") > 0) {
         vcm::OrientNormals orient;
         orient.setReferenceMode(vcm::OrientNormals::ReferenceMode::Centroid);
-        orient.setMesh(mesh);
-        mesh = orient.compute();
+        orient.setMesh(vc::ITKMeshToMesh(mesh));
+        mesh = vc::MeshToITKMesh(orient.compute());
     }
 
     // Parse flattening method

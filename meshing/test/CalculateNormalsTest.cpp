@@ -1,32 +1,49 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 #include "vc/core/shapes/Plane.hpp"
 #include "vc/meshing/CalculateNormals.hpp"
 
-class PlaneFixture : public ::testing::Test
+using namespace volcart;
+using namespace volcart::meshing;
+
+TEST(CalculateNormals, ComputePlaneNormals)
 {
-public:
-    PlaneFixture() { inMesh = Plane.itkMesh(); }
-
-    volcart::shapes::Plane Plane;
-    volcart::ITKMesh::Pointer inMesh, outMesh;
-};
-
-TEST_F(PlaneFixture, ComputePlaneNormalsTest)
-{
-
-    volcart::meshing::CalculateNormals calcNorm(inMesh);
+    const auto inMesh = shapes::Plane().mesh();
+    CalculateNormals calcNorm(inMesh);
     calcNorm.compute();
-    outMesh = calcNorm.getMesh();
+    const auto outMesh = calcNorm.getMesh();
 
-    for (auto p_it = outMesh->GetPoints()->Begin();
-         p_it != outMesh->GetPoints()->End(); ++p_it) {
-        volcart::ITKPixel outNormal, inNormal;
-        outMesh->GetPointData(p_it.Index(), &outNormal);
-        inMesh->GetPointData(p_it.Index(), &inNormal);
-
-        EXPECT_DOUBLE_EQ(outNormal[0], inNormal[0]);
-        EXPECT_DOUBLE_EQ(outNormal[1], inNormal[1]);
-        EXPECT_DOUBLE_EQ(outNormal[2], inNormal[2]);
+    ASSERT_EQ(outMesh->num_vertices(), inMesh->num_vertices());
+    for (std::size_t i = 0; i < outMesh->num_vertices(); ++i) {
+        const auto& out = *outMesh->vertex(i).normal;
+        const auto& in = *inMesh->vertex(i).normal;
+        EXPECT_DOUBLE_EQ(out[0], in[0]);
+        EXPECT_DOUBLE_EQ(out[1], in[1]);
+        EXPECT_DOUBLE_EQ(out[2], in[2]);
     }
+}
+
+// Each face adds its unnormalized normal, so larger faces weigh more
+TEST(CalculateNormals, WeightsByFaceArea)
+{
+    auto mesh = Mesh::New();
+    mesh->insert_vertex(0., 0., 0.);
+    mesh->insert_vertex(2., 0., 0.);
+    mesh->insert_vertex(0., 2., 0.);
+    mesh->insert_vertex(0., 0., 1.);
+    mesh->insert_vertex(1., 0., 0.);
+    mesh->insert_face(0, 1, 2);  // area 2, normal +z
+    mesh->insert_face(0, 3, 4);  // area 0.5, normal +y
+
+    const auto out = CalculateNormals(mesh).compute();
+    const auto& n = *out->vertex(0).normal;
+    const auto len = std::sqrt(17.);
+    EXPECT_DOUBLE_EQ(n[0], 0.);
+    EXPECT_DOUBLE_EQ(n[1], 1. / len);
+    EXPECT_DOUBLE_EQ(n[2], 4. / len);
+
+    // The input is unchanged
+    EXPECT_FALSE(mesh->vertex(0).normal.has_value());
 }

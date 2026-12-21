@@ -262,7 +262,8 @@ auto ManifoldCleanup::compute() -> ITKMesh::Pointer
     const auto flipped = OrientFaces(faces);
     output_ = BuildMesh(input_, faces);
     if (flipped) {
-        output_ = CalculateNormals(output_).compute();
+        output_ =
+            MeshToITKMesh(CalculateNormals(ITKMeshToMesh(output_)).compute());
     }
     return output_;
 }

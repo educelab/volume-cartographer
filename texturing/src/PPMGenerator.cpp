@@ -71,8 +71,8 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
     // Generate normals
     if (shading_ == Shading::Smooth &&
         inputMesh_->GetPointData()->Size() != inputMesh_->GetNumberOfPoints()) {
-        vcm::CalculateNormals normCalc(inputMesh_);
-        workingMesh_ = normCalc.compute();
+        vcm::CalculateNormals normCalc(ITKMeshToMesh(inputMesh_));
+        workingMesh_ = MeshToITKMesh(normCalc.compute());
     } else {
         workingMesh_ = inputMesh_;
     }

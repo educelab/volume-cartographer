@@ -13,23 +13,21 @@ auto main() -> int
     int height = plane.orderedHeight();
 
     volcart::meshing::OrderedResampling orderedResampling;
-    orderedResampling.setMesh(plane.itkMesh(), width, height);
+    orderedResampling.setMesh(plane.mesh(), width, height);
     orderedResampling.compute();
 
     volcart::WriteMesh(
-        "OrderedResampling_Plane.obj",
-        volcart::ITKMeshToMesh(orderedResampling.getOutputMesh()));
+        "OrderedResampling_Plane.obj", orderedResampling.getOutputMesh());
 
     volcart::shapes::Arch arch(20, 20);
     width = arch.orderedWidth();
     height = arch.orderedHeight();
 
-    orderedResampling.setMesh(arch.itkMesh(), width, height);
+    orderedResampling.setMesh(arch.mesh(), width, height);
     orderedResampling.compute();
 
     volcart::WriteMesh(
-        "OrderedResampling_Arch.obj",
-        volcart::ITKMeshToMesh(orderedResampling.getOutputMesh()));
+        "OrderedResampling_Arch.obj", orderedResampling.getOutputMesh());
 
     return EXIT_SUCCESS;
 }

@@ -1,12 +1,13 @@
 /** @file OrderedPointSetMesher.cpp */
 
 #include "vc/meshing/OrderedPointSetMesher.hpp"
-#include <iostream>
+#include <stdexcept>
+#include <tuple>
 #include "vc/meshing/CalculateNormals.hpp"
 
 using namespace volcart::meshing;
 
-auto OrderedPointSetMesher::compute() -> volcart::ITKMesh::Pointer
+auto OrderedPointSetMesher::compute() -> volcart::Mesh::Pointer
 {
     // Verify before computation
     if (input_.empty()) {
@@ -14,18 +15,11 @@ auto OrderedPointSetMesher::compute() -> volcart::ITKMesh::Pointer
     }
 
     // Create a clean output mesh
-    output_ = ITKMesh::New();
+    output_ = Mesh::New();
 
     // Transfer the vertex info
-    ITKPoint tmpPt;
-    std::size_t cnt = 0;
-    for (auto& i : input_) {
-        tmpPt[0] = i[0];
-        tmpPt[1] = i[1];
-        tmpPt[2] = i[2];
-
-        output_->SetPoint(cnt, tmpPt);
-        ++cnt;
+    for (const auto& i : input_) {
+        std::ignore = output_->insert_vertex(i[0], i[1], i[2]);
     }
 
     // Return early if we're not triangulating
@@ -44,11 +38,10 @@ auto OrderedPointSetMesher::compute() -> volcart::ITKMesh::Pointer
             p2 = p1 + input_.width();
             p3 = p2 - 1;
 
-
-            if (p0 >= output_->GetNumberOfPoints() ||
-                p1 >= output_->GetNumberOfPoints() ||
-                p2 >= output_->GetNumberOfPoints() ||
-                p3 >= output_->GetNumberOfPoints()) {
+            if (p0 >= output_->num_vertices() ||
+                p1 >= output_->num_vertices() ||
+                p2 >= output_->num_vertices() ||
+                p3 >= output_->num_vertices()) {
                 throw std::out_of_range(
                     "Predicted vertex index for face generation out of range "
                     "of point set.");
@@ -70,13 +63,5 @@ auto OrderedPointSetMesher::compute() -> volcart::ITKMesh::Pointer
 void OrderedPointSetMesher::add_cell_(
     std::size_t a, std::size_t b, std::size_t c)
 {
-    ITKCell::CellAutoPointer currentC;
-
-    currentC.TakeOwnership(new ITKTriangle);
-
-    currentC->SetPointId(0, a);
-    currentC->SetPointId(1, b);
-    currentC->SetPointId(2, c);
-
-    output_->SetCell(output_->GetNumberOfCells(), currentC);
+    std::ignore = output_->insert_face(a, b, c);
 }

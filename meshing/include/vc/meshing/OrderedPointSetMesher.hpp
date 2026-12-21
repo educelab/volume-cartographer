@@ -6,7 +6,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/OrderedPointSet.hpp"
 
 namespace volcart::meshing
@@ -62,19 +62,19 @@ public:
     void setComputeTriangulation(bool b) { generateTriangles_ = b; }
 
     /** @brief Get the generated mesh */
-    ITKMesh::Pointer getOutputMesh() const { return output_; }
+    Mesh::Pointer getOutputMesh() const { return output_; }
     /**@}*/
 
     /**@{*/
     /**
      * @brief Compute the mesh triangulation.
      */
-    ITKMesh::Pointer compute();
+    Mesh::Pointer compute();
     /**@}*/
 
 private:
     PointSet input_;
-    ITKMesh::Pointer output_;
+    Mesh::Pointer output_;
 
     bool generateTriangles_{true};
 

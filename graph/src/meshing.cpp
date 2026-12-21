@@ -37,7 +37,7 @@ MeshingNode::MeshingNode()
 
     compute = [&]() {
         Logger()->debug("[graph.meshing] meshing point set");
-        mesh_ = mesher_.compute();
+        mesh_ = MeshToITKMesh(mesher_.compute());
     };
 }
 
@@ -72,7 +72,8 @@ ScaleMeshNode::ScaleMeshNode()
         if (input_) {
             Logger()->debug(
                 "[graph.meshing] scaling mesh {.3f}x", scaleFactor_);
-            output_ = ScaleMesh(input_, scaleFactor_);
+            output_ =
+                MeshToITKMesh(ScaleMesh(ITKMeshToMesh(input_), scaleFactor_));
         }
     };
 }
@@ -138,13 +139,17 @@ void CalculateNumVertsNode::deserialize_(
 }
 
 LaplacianSmoothMeshNode::LaplacianSmoothMeshNode()
-    : Node{true}, input{&smoother_, &Smoother::setInputMesh}, output{&mesh_}
+    : Node{true}
+    , input{[this](const ITKMesh::Pointer& m) {
+        smoother_.setInputMesh(ITKMeshToMesh(m));
+    }}
+    , output{&mesh_}
 {
     registerInputPort("input", input);
     registerOutputPort("output", output);
     compute = [&]() {
         Logger()->debug("[graph.meshing] smoothing mesh");
-        mesh_ = smoother_.compute();
+        mesh_ = MeshToITKMesh(smoother_.compute());
     };
 }
 
@@ -311,7 +316,9 @@ void UVMapToMeshNode::deserialize_(
 
 OrientNormalsNode::OrientNormalsNode()
     : Node{true}
-    , input{&orientNormals_, &OrientNormals::setMesh}
+    , input{[this](const ITKMesh::Pointer& m) {
+        orientNormals_.setMesh(ITKMeshToMesh(m));
+    }}
     , referenceMode{&orientNormals_, &OrientNormals::setReferenceMode}
     , referencePoint{&orientNormals_, &OrientNormals::setReferencePoint}
     , output{&output_}
@@ -322,7 +329,7 @@ OrientNormalsNode::OrientNormalsNode()
     registerOutputPort("output", output);
     compute = [&]() {
         Logger()->debug("[graph.meshing] orienting vertex normals");
-        output_ = orientNormals_.compute();
+        output_ = MeshToITKMesh(orientNormals_.compute());
     };
 }
 

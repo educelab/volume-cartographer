@@ -4,7 +4,7 @@
 
 #include <cstddef>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -18,7 +18,7 @@ class LaplacianSmooth
 {
 public:
     /** @brief Set the input mesh */
-    void setInputMesh(const ITKMesh::Pointer& m);
+    void setInputMesh(const Mesh::Pointer& m);
 
     /** @copydoc iterations() const */
     void setIterations(std::size_t i);
@@ -47,16 +47,16 @@ public:
     [[nodiscard]] auto boundarySmoothing() const -> bool;
 
     /** @brief Compute the smoothed mesh */
-    auto compute() -> ITKMesh::Pointer;
+    auto compute() -> Mesh::Pointer;
 
     /** @brief Return the smoothed mesh */
-    auto getOutputMesh() -> ITKMesh::Pointer;
+    auto getOutputMesh() -> Mesh::Pointer;
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer input_{nullptr};
+    Mesh::Pointer input_{nullptr};
     /** Output mesh */
-    ITKMesh::Pointer output_{nullptr};
+    Mesh::Pointer output_{nullptr};
     /** Num iters */
     std::size_t iters_{20};
     /** Relaxation factor */
