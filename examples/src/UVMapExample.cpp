@@ -1,45 +1,35 @@
+#include <cstddef>
 #include <iostream>
 
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/UVMap.hpp"
 
 int main()
 {
+    // Two triangles that share the edge between vertices 1 and 2
+    volcart::Mesh mesh;
+    mesh.insert_vertex(0., 0., 0.);
+    mesh.insert_vertex(1., 0., 0.);
+    mesh.insert_vertex(0., 1., 0.);
+    mesh.insert_vertex(1., 1., 0.);
+    mesh.insert_face(0, 1, 2);
+    mesh.insert_face(2, 1, 3);
 
-    volcart::UVMap uvMap;
+    // One UV per vertex: every corner of a vertex uses the same UV
+    auto uvMap =
+        volcart::UVMap::FromVertexUVs({{0, 0}, {1, 0}, {0, 1}, {1, 1}}, mesh);
 
-    // Initialize iterators
-    std::vector<cv::Vec2d> storage;
-    for (double u = 0; u <= 1; u += 0.25) {
-        for (double v = 0; v <= 1; v += 0.25) {
-            cv::Vec2d uv(u, v);
-            storage.push_back(uv);
+    // Cut a seam: vertex 1 gets its own UV in face 1
+    const auto seam = uvMap.insert(0.9, 0.1);
+    uvMap.map(1, 1, seam);
+
+    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
+        for (std::size_t c = 0; c < mesh.face(f).size(); ++c) {
+            const auto& uv = uvMap.get_coordinate(f, c);
+            std::cout << "Face " << f << ", vertex " << mesh.face(f)[c] << ": ("
+                      << uv[0] << ", " << uv[1] << ")\n";
         }
     }
-
-    // Insert mappings relative to the top-left (default origin)
-    int pointID = 0;
-    for (auto it = storage.begin(); it != storage.end(); ++it) {
-        std::cout << "Point: " << pointID << " | " << *it << std::endl;
-        uvMap.set(pointID, *it);
-        ++pointID;
-    }
-
-    std::cout << std::endl;
-
-    // Retrieve mappings relative to the bottom-left
-    uvMap.setOrigin(volcart::UVMap::Origin::BottomLeft);
-    pointID = 0;
-    for (auto it = storage.begin(); it != storage.end(); ++it) {
-        std::cout << "Point: " << pointID << " | " << uvMap.get(pointID)
-                  << std::endl;
-        ++pointID;
-    }
-
-    std::cout << std::endl;
-
-    if (uvMap.get(uvMap.size()) == volcart::NULL_MAPPING)
-        std::cout << "UV Mapping not found for p_id: " << uvMap.size()
-                  << std::endl;
 
     return EXIT_SUCCESS;
 }

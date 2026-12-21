@@ -193,10 +193,6 @@ void OBJWriter::write_texture_coordinates_()
     }
     Logger()->debug("Writing texture coordinates...");
 
-    // Ensure coordinates are relative to bottom left
-    auto startingOrigin = uvMap_->origin();
-    uvMap_->setOrigin(UVMap::Origin::BottomLeft);
-
     // Write mtl path, relative to OBJ
     auto mtlpath = outputPath_.filename();
     mtlpath.replace_extension("mtl");
@@ -204,21 +200,11 @@ void OBJWriter::write_texture_coordinates_()
     outputMesh_ << "mtllib " << mtlpath.string() << "\n";
     outputMesh_ << "usemtl default\n";
 
-    // Iterate over all of the saved coordinates in our coordinate map
-    std::uint32_t vtIndex = 1;
-    for (std::uint32_t pId = 0; pId < uvMap_->size(); ++pId) {
-        cv::Vec2d uv = uvMap_->get(pId);
-        outputMesh_ << "vt " << uv[0] << " " << uv[1] << "\n";
-
-        // Find this UV map's point in _point_links and set its vt value to our
-        // current position in the vt list
-        pointLinks_.find(pId)->second[1] = vtIndex;
-
-        ++vtIndex;
+    // OBJ's v axis runs up from the bottom-left
+    for (std::size_t i = 0; i < uvMap_->size(); ++i) {
+        const auto& uv = uvMap_->at(i);
+        outputMesh_ << "vt " << uv[0] << " " << 1. - uv[1] << "\n";
     }
-
-    // Restore the starting origin
-    uvMap_->setOrigin(startingOrigin);
 }
 
 // Write the face information: 'f v/vt/vn'
@@ -233,16 +219,22 @@ void OBJWriter::write_faces_()
 
     // Iterate over the faces of the mesh
     ITKPointInCellIterator point;
+    const auto hasUVs = uvMap_ and not uvMap_->empty();
     for (auto cell = mesh_->GetCells()->Begin();
          cell != mesh_->GetCells()->End(); ++cell) {
         // Starts a new face line
         outputMesh_ << "f ";
 
         // Iterate over the points of this face
+        std::size_t corner{0};
         for (point = cell.Value()->PointIdsBegin();
-             point != cell.Value()->PointIdsEnd(); ++point) {
+             point != cell.Value()->PointIdsEnd(); ++point, ++corner) {
 
             cv::Vec3i pointLink = pointLinks_.find(*point)->second;
+            if (hasUVs and uvMap_->has(cell.Index(), corner)) {
+                pointLink[1] =
+                    static_cast<int>(uvMap_->get(cell.Index(), corner)) + 1;
+            }
 
             outputMesh_ << pointLink[0];
 

@@ -1,52 +1,237 @@
 #include "vc/core/io/UVMapIO.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <fstream>
-#include <regex>
+#include <iomanip>
+#include <limits>
 #include <sstream>
+#include <string>
+#include <tuple>
+#include <unordered_map>
 
 #include "vc/core/types/Exceptions.hpp"
-#include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/String.hpp"
 
 using namespace volcart;
-using namespace volcart::io;
 
 namespace fs = volcart::filesystem;
 namespace vio = volcart::io;
 
+namespace
+{
+constexpr int VERSION{2};
+
+struct Header {
+    std::string fileType;
+    int version{0};
+    std::string type;
+    std::size_t size{0};
+    std::size_t uvs{0};
+    std::size_t faces{0};
+    double width{0};
+    double height{0};
+    double aspect{0};
+};
+
+template <typename T>
+void WriteBinary(std::ofstream& out, const T& value)
+{
+    out.write(reinterpret_cast<const char*>(&value), sizeof(T));
+}
+
+template <typename T>
+auto ReadBinary(std::ifstream& in) -> T
+{
+    T value{};
+    in.read(reinterpret_cast<char*>(&value), sizeof(T));
+    return value;
+}
+
+auto ReadHeader(std::ifstream& in) -> Header
+{
+    Header h;
+    std::string line;
+    while (std::getline(in, line)) {
+        trim(line);
+        if (line == "<>") {
+            break;
+        }
+        if (line.empty() or line[0] == '#') {
+            continue;
+        }
+        const auto colon = line.find(':');
+        if (colon == std::string::npos) {
+            continue;
+        }
+        auto key = line.substr(0, colon);
+        auto value = line.substr(colon + 1);
+        trim(key);
+        trim(value);
+
+        if (key == "filetype") {
+            h.fileType = value;
+        } else if (key == "version") {
+            h.version = std::stoi(value);
+        } else if (key == "type") {
+            h.type = value;
+        } else if (key == "size") {
+            h.size = std::stoul(value);
+        } else if (key == "uvs") {
+            h.uvs = std::stoul(value);
+        } else if (key == "faces") {
+            h.faces = std::stoul(value);
+        } else if (key == "width") {
+            h.width = std::stod(value);
+        } else if (key == "height") {
+            h.height = std::stod(value);
+        } else if (key == "aspect") {
+            h.aspect = std::stod(value);
+        }
+    }
+
+    if (h.fileType != "uvmap") {
+        throw IOException("File is not a UVMap");
+    }
+    if (h.width == 0 or h.height == 0) {
+        throw IOException("UVMap cannot have dimensions == 0");
+    }
+    return h;
+}
+
+auto ReadVersion2(std::ifstream& in, const Header& h) -> UVMap
+{
+    if (h.type != "per-wedge") {
+        throw IOException("UVMap type not supported: " + h.type);
+    }
+
+    UVMap map;
+    map.ratio(h.width, h.height);
+    map.ratio(h.aspect);
+
+    map.reserve_uvs(h.uvs);
+    for (std::size_t i = 0; i < h.uvs; ++i) {
+        const auto u = ReadBinary<double>(in);
+        const auto v = ReadBinary<double>(in);
+        const auto chart = ReadBinary<std::uint64_t>(in);
+        const auto idx = map.insert(u, v);
+        map.at(idx).chart = chart;
+    }
+
+    map.reserve_faces(h.faces);
+    for (std::size_t f = 0; f < h.faces; ++f) {
+        const auto corners = ReadBinary<std::uint64_t>(in);
+        for (std::size_t c = 0; c < corners; ++c) {
+            if (ReadBinary<std::uint8_t>(in) != 0) {
+                map.map(f, c, ReadBinary<std::uint64_t>(in));
+            }
+        }
+    }
+    return map;
+}
+
+auto ReadVersion1(std::ifstream& in, const Header& h, const Mesh& mesh) -> UVMap
+{
+    if (h.type != "per-vertex") {
+        throw IOException("UVMap type not supported: " + h.type);
+    }
+
+    // Values are stored relative to the top-left, whatever the origin field
+    UVMap map;
+    map.ratio(h.width, h.height);
+
+    std::unordered_map<std::size_t, std::size_t> vertexToUV;
+    map.reserve_uvs(h.size);
+    for (std::size_t i = 0; i < h.size; ++i) {
+        const auto id = ReadBinary<std::size_t>(in);
+        const auto u = ReadBinary<double>(in);
+        const auto v = ReadBinary<double>(in);
+        vertexToUV[id] = map.insert(u, v);
+    }
+
+    map.reserve_faces(mesh.num_faces());
+    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
+        const auto& face = mesh.face(f);
+        for (std::size_t c = 0; c < face.size(); ++c) {
+            if (auto it = vertexToUV.find(face[c]); it != vertexToUV.end()) {
+                map.map(f, c, it->second);
+            }
+        }
+    }
+    return map;
+}
+
+auto Open(const fs::path& path) -> std::ifstream
+{
+    std::ifstream in{path.string(), std::ios::binary};
+    if (!in.is_open()) {
+        throw IOException("could not open file '" + path.string() + "'");
+    }
+    return in;
+}
+
+void CheckRead(const std::ifstream& in, const fs::path& path)
+{
+    if (in.fail()) {
+        throw IOException("UVMap file is truncated: '" + path.string() + "'");
+    }
+}
+
+void CheckVersion(const Header& h)
+{
+    if (h.version != 1 and h.version != VERSION) {
+        throw IOException(
+            "Version mismatch. UVMap file version is " +
+            std::to_string(h.version) + ", processing version is " +
+            std::to_string(VERSION) + ".");
+    }
+}
+}  // namespace
+
 void vio::WriteUVMap(const fs::path& path, const UVMap& uvMap)
 {
-    std::ofstream outfile{path.string(), std::ios::binary};
-    if (!outfile.is_open()) {
+    std::ofstream out{path.string(), std::ios::binary};
+    if (!out.is_open()) {
         auto msg = "could not open file '" + path.string() + "'";
         throw IOException(msg);
     }
 
-    // Header
+    const auto ratio = uvMap.ratio();
     std::stringstream ss;
-    ss << "filetype: uvmap" << '\n';
-    ss << "version: 1" << '\n';
-    ss << "type: per-vertex" << '\n';
-    ss << "size: " << uvMap.size() << '\n';
-    ss << "width: " << uvMap.ratio().width << '\n';
-    ss << "height: " << uvMap.ratio().height << '\n';
-    ss << "origin: " << static_cast<int>(uvMap.origin()) << '\n';
-    ss << "<>" << '\n';
-    outfile << ss.rdbuf();
+    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
+    ss << "filetype: uvmap\n";
+    ss << "version: " << VERSION << "\n";
+    ss << "type: per-wedge\n";
+    ss << "uvs: " << uvMap.size() << "\n";
+    ss << "faces: " << uvMap.num_faces() << "\n";
+    ss << "width: " << ratio.width << "\n";
+    ss << "height: " << ratio.height << "\n";
+    ss << "aspect: " << ratio.aspect << "\n";
+    ss << "<>\n";
+    out << ss.rdbuf();
 
-    // Write the mappings
-    for (const auto& mapping : uvMap.as_map()) {
-        const auto& id = mapping.first;
-        const auto& uv = mapping.second;
-        outfile.write(reinterpret_cast<const char*>(&id), sizeof(id));
-        auto nbytes = 2 * sizeof(double);
-        outfile.write(reinterpret_cast<const char*>(uv.val), nbytes);
+    for (std::size_t i = 0; i < uvMap.size(); ++i) {
+        const auto& uv = uvMap.at(i);
+        WriteBinary(out, uv[0]);
+        WriteBinary(out, uv[1]);
+        WriteBinary(out, static_cast<std::uint64_t>(uv.chart));
     }
 
-    outfile.flush();
-    outfile.close();
-    if (outfile.fail()) {
+    for (std::size_t f = 0; f < uvMap.num_faces(); ++f) {
+        const auto corners = uvMap.face_corner_count(f);
+        WriteBinary(out, static_cast<std::uint64_t>(corners));
+        for (std::size_t c = 0; c < corners; ++c) {
+            const auto mapped = uvMap.has(f, c);
+            WriteBinary(out, static_cast<std::uint8_t>(mapped ? 1 : 0));
+            if (mapped) {
+                WriteBinary(out, static_cast<std::uint64_t>(uvMap.get(f, c)));
+            }
+        }
+    }
+
+    out.flush();
+    out.close();
+    if (out.fail()) {
         auto msg = "failure writing file '" + path.string() + "'";
         throw IOException(msg);
     }
@@ -54,133 +239,25 @@ void vio::WriteUVMap(const fs::path& path, const UVMap& uvMap)
 
 auto vio::ReadUVMap(const fs::path& path) -> UVMap
 {
-    std::ifstream infile{path.string(), std::ios::binary};
-    if (!infile.is_open()) {
-        auto msg = "could not open file '" + path.string() + "'";
-        throw IOException(msg);
+    auto in = Open(path);
+    const auto h = ReadHeader(in);
+    CheckVersion(h);
+    if (h.version == 1) {
+        throw IOException(
+            "UVMap file '" + path.string() +
+            "' is version 1, which needs the mesh's faces to read");
     }
+    auto map = ReadVersion2(in, h);
+    CheckRead(in, path);
+    return map;
+}
 
-    struct Header {
-        std::string fileType;
-        int version;
-        std::string type;
-        std::size_t size;
-        double width{0};
-        double height{0};
-        int origin{-1};
-    };
-
-    // Regexes
-    std::regex comments{"^#"};
-    std::regex fileType{"^filetype"};
-    std::regex version{"^version"};
-    std::regex type{"^type"};
-    std::regex size{"^size"};
-    std::regex width{"^width"};
-    std::regex height{"^height"};
-    std::regex origin{"^origin"};
-    std::regex headerTerminator{"^<>$"};
-
-    Header h;
-    std::string line;
-    while (std::getline(infile, line)) {
-        trim(line);
-        auto strs = split(line, ':');
-        std::for_each(
-            std::begin(strs), std::end(strs), [](auto& s) { trim(s); });
-
-        // Comments: look like:
-        // # This is a comment
-        //    # This is another comment
-        if (std::regex_match(strs[0], comments)) {
-            continue;
-        }
-
-        // File type
-        else if (std::regex_match(strs[0], fileType)) {
-            if (strs[1] != "uvmap") {
-                throw IOException("File mismatch. File is not UVMap.");
-            }
-            h.fileType = strs[1];
-        }
-
-        // Version
-        else if (std::regex_match(strs[0], version)) {
-            auto fileVersion = std::stoi(strs[1]);
-            if (fileVersion != 1) {
-                auto msg = "Version mismatch. UVMap file version is " +
-                           strs[1] + ", processing version is 1.";
-                throw IOException(msg);
-            }
-        }
-
-        // Type
-        else if (std::regex_match(strs[0], type)) {
-            if (strs[1] != "per-vertex") {
-                throw IOException("UVMap mismatch. File is not per-vertex.");
-            }
-            h.type = strs[1];
-        }
-
-        // Size
-        else if (std::regex_match(strs[0], size)) {
-            h.size = std::stoul(strs[1]);
-        }
-
-        // Width
-        else if (std::regex_match(strs[0], width)) {
-            h.width = std::stod(strs[1]);
-        }
-
-        // Height
-        else if (std::regex_match(strs[0], height)) {
-            h.height = std::stod(strs[1]);
-        }
-
-        // Origin
-        else if (std::regex_match(strs[0], origin)) {
-            h.origin = std::stoi(strs[1]);
-        }
-
-        // End of the header
-        else if (std::regex_match(line, headerTerminator)) {
-            break;
-        }
-
-        // Ignore everything else
-        else {
-            continue;
-        }
-        strs.clear();
-    }
-
-    // Sanity check. Do we have a valid UVMap header?
-    if (h.fileType.empty()) {
-        const auto* msg = "Must provide file type";
-        throw IOException(msg);
-    } else if (h.type.empty()) {
-        auto msg = "Must provide type";
-        throw IOException(msg);
-    } else if (h.width == 0 or h.height == 0) {
-        throw IOException("UVMap cannot have dimensions == 0");
-    } else if (h.origin == -1) {
-        throw IOException("UVMap file does not contain origin");
-    }
-
-    // Construct the UVMap
-    UVMap map;
-    map.setOrigin(static_cast<UVMap::Origin>(h.origin));
-    map.ratio(h.width, h.height);
-
-    // Read all of the points
-    for (const auto& i : range(h.size)) {
-        std::ignore = i;
-        std::size_t id{0};
-        cv::Vec2d uv;
-        infile.read(reinterpret_cast<char*>(&id), sizeof(id));
-        infile.read(reinterpret_cast<char*>(uv.val), 2 * sizeof(double));
-        map.set(id, uv);
-    }
-
+auto vio::ReadUVMap(const fs::path& path, const Mesh& mesh) -> UVMap
+{
+    auto in = Open(path);
+    const auto h = ReadHeader(in);
+    CheckVersion(h);
+    auto map = h.version == 1 ? ReadVersion1(in, h, mesh) : ReadVersion2(in, h);
+    CheckRead(in, path);
     return map;
 }

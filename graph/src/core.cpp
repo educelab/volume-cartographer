@@ -398,7 +398,7 @@ AlignUVMapToAxisNode::AlignUVMapToAxisNode()
 
     compute = [&]() {
         uvMapOut_ = UVMap::New(*uvMapIn_);
-        UVMap::AlignToAxis(*uvMapOut_, mesh_, axis_);
+        UVMap::AlignToAxis(*uvMapOut_, *ITKMeshToMesh(mesh_), axis_);
     };
 }
 
@@ -433,7 +433,7 @@ PlotUVMapNode::PlotUVMapNode()
     compute = [&]() {
         if (uvMap_ and uvMesh_ and not uvMap_->empty()) {
             Logger()->debug("[graph.core] plotting UV map");
-            plot_ = UVMap::Plot(*uvMap_, uvMesh_);
+            plot_ = UVMap::Plot(*uvMap_, *ITKMeshToMesh(uvMesh_));
         }
     };
 }

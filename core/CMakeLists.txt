@@ -169,6 +169,7 @@ set(test_srcs
     test/OBJWriterTest.cpp
     test/MetadataTest.cpp
     test/UVMapTest.cpp
+    test/UVMapIOTest.cpp
     test/PLYWriterTest.cpp
     test/PointSetTest.cpp
     test/PointSetIOTest.cpp
@@ -225,6 +226,8 @@ set(COMMON_TEST_RES
     test/res/vc_core_OBJReader_VariableVertInfo.obj
     test/res/vc_core_OBJReader_VariableVertInfo.mtl
     test/res/vc_core_OBJReader_PointCloud.obj
+    test/res/vc_core_UVMapIO_V1.uvm
+    test/res/vc_core_UVMapIO_V1_Mesh.obj
 )
 
 # Copy each test resource file

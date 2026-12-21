@@ -1,5 +1,7 @@
 #include "vc/texturing/FlatteningAlgorithm.hpp"
 
+#include <vector>
+
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/MeshMath.hpp"
 
@@ -10,9 +12,6 @@ namespace mm = volcart::meshmath;
 
 auto FlatteningAlgorithm::getUVMap() -> UVMap::Pointer
 {
-    // Setup uvMap
-    auto uvMap = UVMap::New();
-
     // Get bounds
     auto bb = ITKMesh::BoundingBoxType::New();
     bb->SetPoints(output_->GetPoints());
@@ -27,18 +26,18 @@ auto FlatteningAlgorithm::getUVMap() -> UVMap::Pointer
     auto scale = sqrt(mm::SurfaceArea(mesh_) / mm::SurfaceArea(output_));
     auto aspectWidth = std::abs(uMax - uMin);
     auto aspectHeight = std::abs(vMax - vMin);
-    uvMap->ratio(aspectWidth * scale, aspectHeight * scale);
 
     // Calculate uv coordinates
-    cv::Vec2d uv;
+    std::vector<cv::Vec2d> uvs;
+    uvs.reserve(output_->GetNumberOfPoints());
     for (auto it = output_->GetPoints()->Begin();
          it != output_->GetPoints()->End(); ++it) {
-        uv[0] = (it->Value()[0] - uMin) / (uMax - uMin);
-        uv[1] = (it->Value()[2] - vMin) / (vMax - vMin);
-
-        // Add the uv coordinates into our map at the point index specified
-        uvMap->set(it->Index(), uv);
+        uvs.emplace_back(
+            (it->Value()[0] - uMin) / (uMax - uMin),
+            (it->Value()[2] - vMin) / (vMax - vMin));
     }
 
+    auto uvMap = UVMap::New(UVMap::FromVertexUVs(uvs, *ITKMeshToMesh(output_)));
+    uvMap->ratio(aspectWidth * scale, aspectHeight * scale);
     return uvMap;
 }

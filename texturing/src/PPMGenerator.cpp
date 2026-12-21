@@ -1,5 +1,7 @@
 #include "vc/texturing/PPMGenerator.hpp"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 
@@ -85,14 +87,9 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
     std::vector<Triangle> triangles;
     for (auto cell = workingMesh_->GetCells()->Begin();
          cell != workingMesh_->GetCells()->End(); ++cell) {
-        // Get the vertex IDs
-        auto a = cell->Value()->GetPointIdsContainer().GetElement(0);
-        auto b = cell->Value()->GetPointIdsContainer().GetElement(1);
-        auto c = cell->Value()->GetPointIdsContainer().GetElement(2);
-
-        auto uvA = uvMap_->get(a);
-        auto uvB = uvMap_->get(b);
-        auto uvC = uvMap_->get(c);
+        const auto& uvA = uvMap_->get_coordinate(cell->Index(), 0);
+        const auto& uvB = uvMap_->get_coordinate(cell->Index(), 1);
+        const auto& uvC = uvMap_->get_coordinate(cell->Index(), 2);
 
         // Add the face to the BVH tree
         triangles.emplace_back(
@@ -137,9 +134,10 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
         // Get the 2D and 3D pts
         std::vector<cv::Vec3d> uvPts;
         std::vector<cv::Vec3d> xyzPts;
-        for (const auto& idx : {a, b, c}) {
-            auto uvPt = uvMap_->get(idx);
-            auto xyzPt = workingMesh_->GetPoint(idx);
+        const std::array ids{a, b, c};
+        for (std::size_t corner = 0; corner < ids.size(); ++corner) {
+            const auto& uvPt = uvMap_->get_coordinate(cellId, corner);
+            auto xyzPt = workingMesh_->GetPoint(ids[corner]);
             uvPts.emplace_back(uvPt[0], uvPt[1], 0.0);
             xyzPts.emplace_back(xyzPt[0], xyzPt[1], xyzPt[2]);
         }
@@ -207,14 +205,9 @@ auto vct::GenerateCellMap(
     std::vector<Triangle> triangles;
     for (auto cell = mesh->GetCells()->Begin(); cell != mesh->GetCells()->End();
          ++cell) {
-        // Get the vertex IDs
-        auto a = cell->Value()->GetPointIdsContainer().GetElement(0);
-        auto b = cell->Value()->GetPointIdsContainer().GetElement(1);
-        auto c = cell->Value()->GetPointIdsContainer().GetElement(2);
-
-        auto uvA = uvMap->get(a);
-        auto uvB = uvMap->get(b);
-        auto uvC = uvMap->get(c);
+        const auto& uvA = uvMap->get_coordinate(cell->Index(), 0);
+        const auto& uvB = uvMap->get_coordinate(cell->Index(), 1);
+        const auto& uvC = uvMap->get_coordinate(cell->Index(), 2);
 
         // Add the face to the BVH tree
         triangles.emplace_back(

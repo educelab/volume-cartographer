@@ -1,6 +1,8 @@
 #include "vc/core/io/PLYWriter.hpp"
 
 #include <cstddef>
+#include <optional>
+#include <vector>
 
 #include "vc/core/types/Exceptions.hpp"
 #include "vc/core/util/Logging.hpp"
@@ -11,11 +13,8 @@ namespace fs = volcart::filesystem;
 
 namespace
 {
-auto PtIntensity(
-    std::size_t idx, const UVMap::Pointer& uvMap, const cv::Mat& image)
-    -> double
+auto PtIntensity(const UVMap::Coordinate& uv, const cv::Mat& image) -> double
 {
-    auto uv = uvMap->get(idx);
     int u = cvRound(uv[0] * (image.cols - 1));
     int v = cvRound(uv[1] * (image.rows - 1));
     return image.at<std::uint16_t>(v, u);
@@ -36,21 +35,9 @@ void PLYWriter::write()
         throw IOException(msg);
     }
 
-    // Capture the starting origin and set origin to what PLY reader needs
-    UVMap::Origin startingOrigin{UVMap::Origin::TopLeft};
-    if (uvMap_) {
-        startingOrigin = uvMap_->origin();
-        uvMap_->setOrigin(UVMap::Origin::TopLeft);
-    }
-
     write_header_();
     write_vertices_();
     write_faces_();
-
-    // Restore the starting origin
-    if (uvMap_) {
-        uvMap_->setOrigin(startingOrigin);
-    }
 
     outputMesh_.flush();
     outputMesh_.close();
@@ -102,6 +89,24 @@ void PLYWriter::write_vertices_()
     }
     Logger()->info("Writing vertices...");
 
+    // A vertex's color comes from the first corner that uses it
+    const auto hasTexture =
+        not texture_.empty() and uvMap_ and not uvMap_->empty();
+    std::vector<std::optional<std::size_t>> vertexUV;
+    if (hasTexture) {
+        vertexUV.resize(mesh_->GetNumberOfPoints());
+        for (auto cell = mesh_->GetCells()->Begin();
+             cell != mesh_->GetCells()->End(); ++cell) {
+            std::size_t corner{0};
+            for (auto id = cell.Value()->PointIdsBegin();
+                 id != cell.Value()->PointIdsEnd(); ++id, ++corner) {
+                if (not vertexUV[*id] and uvMap_->has(cell.Index(), corner)) {
+                    vertexUV[*id] = uvMap_->get(cell.Index(), corner);
+                }
+            }
+        }
+    }
+
     // Iterate over all of the points
     for (auto point = mesh_->GetPoints()->Begin();
          point != mesh_->GetPoints()->End(); ++point) {
@@ -116,12 +121,12 @@ void PLYWriter::write_vertices_()
         outputMesh_ << normal[0] << " " << normal[1] << " " << normal[2];
 
         // If the texture has images and a uv map, write texture info
-        if (not texture_.empty() and uvMap_ and not uvMap_->empty()) {
+        if (hasTexture) {
             // Get the intensity for this point from the texture. If it doesn't
             // exist, set to 0.
             double intensity{0};
-            if (uvMap_->contains(point.Index())) {
-                intensity = PtIntensity(point.Index(), uvMap_, texture_);
+            if (const auto& uvIdx = vertexUV[point.Index()]; uvIdx) {
+                intensity = PtIntensity(uvMap_->at(*uvIdx), texture_);
                 intensity = cvRound(intensity * 255.0 / 65535.0);
             }
 

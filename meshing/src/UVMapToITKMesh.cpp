@@ -1,5 +1,7 @@
 #include "vc/meshing/UVMapToITKMesh.hpp"
 
+#include <cstddef>
+
 using namespace volcart;
 using namespace volcart::meshing;
 
@@ -11,9 +13,8 @@ void UVMapToITKMesh::setScaleToUVDimensions(bool b) { scaleMesh_ = b; }
 
 auto UVMapToITKMesh::compute() -> ITKMesh::Pointer
 {
-    // Setup the output mesh with the faces of the input mesh
+    // One output vertex per UV, so seams split the flat mesh
     outputMesh_ = ITKMesh::New();
-    DeepCopy(inputMesh_, outputMesh_, false, true);
 
     // The vertex normal for UV faces is always the same
     ITKPixel n;
@@ -21,30 +22,37 @@ auto UVMapToITKMesh::compute() -> ITKMesh::Pointer
     n[1] = 1;
     n[2] = 0;
 
-    // Copy the UV positions as the new point positions
     ITKPoint p;
-    for (auto pt = inputMesh_->GetPoints()->Begin();
-         pt != inputMesh_->GetPoints()->End(); ++pt) {
-        auto uv = uvMap_->get(pt.Index());
-
-        // If enabled, do position scaling
-        if (scaleMesh_) {
-            uv[0] *= uvMap_->ratio().width;
-            uv[1] *= uvMap_->ratio().height;
-        }
-
-        // Assign to the point
+    for (std::size_t i = 0; i < uvMap_->size(); ++i) {
+        const auto& uv = uvMap_->at(i);
         p[0] = uv[0];
         p[1] = 0;
         p[2] = uv[1];
 
-        // Assign to the mesh
-        outputMesh_->SetPoint(pt.Index(), p);
-        outputMesh_->SetPointData(pt.Index(), n);
+        // If enabled, do position scaling
+        if (scaleMesh_) {
+            p[0] *= uvMap_->ratio().width;
+            p[2] *= uvMap_->ratio().height;
+        }
+
+        outputMesh_->SetPoint(i, p);
+        outputMesh_->SetPointData(i, n);
+    }
+
+    // Faces of the input mesh, with each corner on its UV
+    ITKCell::CellAutoPointer cell;
+    for (auto c = inputMesh_->GetCells()->Begin();
+         c != inputMesh_->GetCells()->End(); ++c) {
+        cell.TakeOwnership(new ITKTriangle);
+        for (std::size_t corner = 0; corner < 3; ++corner) {
+            cell->SetPointId(corner, uvMap_->get(c.Index(), corner));
+        }
+        outputMesh_->SetCell(c.Index(), cell);
     }
 
     return outputMesh_;
 }
+
 auto UVMapToITKMesh::getUVMesh() const -> ITKMesh::Pointer
 {
     return outputMesh_;

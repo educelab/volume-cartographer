@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <vector>
 
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
@@ -35,13 +36,13 @@ auto main() -> int
     // Build Plane UVMap
     shapes::Plane plane(5, 5);
     auto mesh = plane.itkMesh();
-    auto uvMap = UVMap::New();
-    std::size_t id{0};
+    std::vector<cv::Vec2d> uvs;
     for (const auto uv : range2D(5, 5)) {
         auto u = double(uv.first) / 4.0;
         auto v = double(uv.second) / 4.0;
-        uvMap->set(id++, {u, v});
+        uvs.emplace_back(u, v);
     }
+    auto uvMap = UVMap::New(UVMap::FromVertexUVs(uvs, *ITKMeshToMesh(mesh)));
 
     // Setup PPM Generator
     PPMGenerator ppmGenerator;

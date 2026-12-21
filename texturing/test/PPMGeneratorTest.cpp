@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "vc/core/shapes/Plane.hpp"
 #include "vc/core/util/Iteration.hpp"
@@ -20,13 +21,14 @@ TEST(PPMGeneratorTest, RegressionTest)
     // Build Plane UVMap
     vc::shapes::Plane plane(5, 5);
     auto mesh = plane.itkMesh();
-    auto uvMap = vc::UVMap::New();
-    std::size_t id{0};
+    std::vector<cv::Vec2d> uvs;
     for (const auto uv : vc::range2D(5, 5)) {
         auto u = double(uv.first) / 4.0;
         auto v = double(uv.second) / 4.0;
-        uvMap->set(id++, {u, v});
+        uvs.emplace_back(u, v);
     }
+    auto uvMap =
+        vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *vc::ITKMeshToMesh(mesh)));
 
     // Setup PPM Generator
     vct::PPMGenerator ppmGenerator;
@@ -64,15 +66,16 @@ TEST_P(PPMGeneratorTest, PerformanceTest)
     auto mesh = plane.itkMesh();
 
     // Generate UV map
-    auto uvMap = vc::UVMap::New();
-    std::size_t pID = 0;
+    std::vector<cv::Vec2d> uvs;
     for (int y = 0; y < GetParam(); y++) {
         auto v = double(y) / (GetParam() - 1);
         for (int x = 0; x < GetParam(); x++) {
             auto u = double(x) / (GetParam() - 1);
-            uvMap->set(pID++, {u, v});
+            uvs.emplace_back(u, v);
         }
     }
+    auto uvMap =
+        vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *vc::ITKMeshToMesh(mesh)));
 
     // Setup PPM Generator
     vct::PPMGenerator ppmGenerator;

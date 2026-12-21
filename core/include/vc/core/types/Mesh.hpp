@@ -15,7 +15,6 @@ namespace volcart
  *
  * @ingroup Types
  */
-using Mesh =
-    educelab::Mesh<double, 3, educelab::traits::WithNormal<double, 3>>;
+using Mesh = educelab::Mesh<double, 3, educelab::traits::WithNormal<double, 3>>;
 
 }  // namespace volcart

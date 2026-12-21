@@ -3,71 +3,47 @@
 /** @file */
 
 #include <cstddef>
-#include <map>
 #include <memory>
+#include <vector>
 
+#include <educelab/core/types/UVMap.hpp>
 #include <opencv2/core.hpp>
-#include <opencv2/imgproc.hpp>
 
 #include "vc/core/types/Color.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart
 {
-/** Null/Undefined UV Mapping */
-const static cv::Vec2d NULL_MAPPING{-1, -1};
-
 /**
  * @class UVMap
  * @author Seth Parker
  * @date 10/20/15
  *
- * @brief Stores per-vertex UV mappings
+ * @brief Maps the corners of a mesh's faces into 2D texture space
  *
- * A UV map stores the position of a vertex in 2D parameter space (often texture
- * space). UV values are typically stored as floating point values in the range
- * `[0,1]`.
+ * UVs are stored once in a pool and each face corner (wedge) refers to a pool
+ * entry, so a vertex can have different UVs in different faces (a seam). UVs
+ * are relative to the top-left corner of texture space, with `v` increasing
+ * down the image rows, and usually lie in `[0,1]`.
  *
- * UV positions are assumed to be relative to an origin at one of the corners of
- * parameter space: the top-left `(0,0)`, top-right `(1,0)`, bottom-left
- * `(0,1)`, or bottom-right `(1,1)`. Internally, all mappings are stored
- * relative to a storage origin. The set() functions transform UV values from
- * the provided origin space to the storage origin space. Similarly, the get()
- * functions transform UV values from the storage origin space to the provided
- * origin space. This allows the class to provide on-the-fly conversion between
- * different origin positions. By setting the origin prior to insertion and
- * again prior to retrieval, mappings can be inserted relative to one origin but
- * retrieved relative to another. When using the overloaded
- * set(std::size_t, const cv::Vec2d&) and get(size_t) functions, the source and
- * target origins are set using the constructor or setOrigin().
- *
- * Since UV maps store \em relative position information, they are agnostic to
- * size of the texture space to which they apply. The ratio functions provide
- * a way to store the dimensions and aspect ratio of the texture space for
- * later PerPixelMap and Texture generation.
+ * Since UVs are relative, the map also stores the width, height and aspect
+ * ratio of texture space (Ratio), which size the images generated from it.
  *
  * @ingroup Types
  */
-class UVMap
+class UVMap : public educelab::UVMap<double, 2, educelab::traits::WithChart>
 {
 public:
+    /** libcore base class */
+    using Base = educelab::UVMap<double, 2, educelab::traits::WithChart>;
+
     /** Pointer type */
     using Pointer = std::shared_ptr<UVMap>;
-
-    /** Origin corner position enumeration */
-    enum class Origin { TopLeft = 0, TopRight, BottomLeft, BottomRight };
 
     /** Aspect ratio structure */
     struct Ratio {
         double width{1}, height{1}, aspect{1};
     };
-
-    /**@{*/
-    /** @brief Default constructor */
-    UVMap() = default;
-
-    /** @brief Construct and set origin */
-    explicit UVMap(Origin o);
 
     /** Static New function for all constructors of T */
     template <typename... Args>
@@ -75,62 +51,36 @@ public:
     {
         return std::make_shared<UVMap>(std::forward<Args>(args)...);
     }
-    /**@}*/
 
-    /**@{*/
-    /** @brief Return the number of UV elements */
-    [[nodiscard]] auto size() const -> std::size_t;
-
-    /** @brief Return whether the UVMap is empty */
-    [[nodiscard]] auto empty() const -> bool;
-    /**@}*/
-
-    /**@{*/
-    /** @brief Set the origin of the UVMap
+    /**
+     * @brief Build a map with one UV per vertex and no seams
      *
-     * UV values inserted and retrieved after a call to setOrigin() will be
-     * relative to this value.
+     * Pool entry `i` is `uvs[i]`, and every corner of the mesh's faces uses
+     * the entry for its vertex.
+     *
+     * @throws std::invalid_argument if `uvs` and the mesh's vertices differ in
+     * number
      */
-    void setOrigin(const Origin& o);
-
-    /** @brief Get the current origin of the UVMap */
-    [[nodiscard]] auto origin() const -> Origin;
-    /**@}*/
+    static auto FromVertexUVs(
+        const std::vector<cv::Vec2d>& uvs, const Mesh& mesh) -> UVMap;
 
     /**@{*/
     /**
-     * @brief Set the UV value for a point by ID
+     * @brief Map a face corner to a pool entry
      *
-     * Point is inserted relative to the provided origin.
+     * Hides the base class's map() so that the map knows how many faces and
+     * corners it has.
      */
-    void set(std::size_t id, const cv::Vec2d& uv, const Origin& o);
+    void map(std::size_t face, std::size_t corner, std::size_t uvIdx);
 
-    /**
-     * @copybrief set()
-     *
-     * Point is inserted relative to the origin returned by origin().
-     */
-    void set(std::size_t id, const cv::Vec2d& uv);
+    /** @brief Remove all UVs and wedges */
+    void clear() noexcept;
 
-    /**
-     * @brief Get the UV value for a point by ID
-     *
-     * Point is retrieved relative to the provided origin.
-     */
-    [[nodiscard]] auto get(std::size_t id, const Origin& o) const -> cv::Vec2d;
+    /** @brief Number of faces with at least one corner slot */
+    [[nodiscard]] auto num_faces() const noexcept -> std::size_t;
 
-    /**
-     * @copybrief get()
-     *
-     * Point is retrieved relative to the origin returned by origin().
-     */
-    [[nodiscard]] auto get(std::size_t id) const -> cv::Vec2d;
-
-    /** @brief Check if the vertex index has a UV mapping */
-    [[nodiscard]] auto contains(std::size_t id) const -> bool;
-
-    /** Access to underlying data. For serialization only. */
-    [[nodiscard]] auto as_map() const -> std::map<std::size_t, cv::Vec2d>;
+    /** @brief Number of corner slots of a face, mapped or not */
+    [[nodiscard]] auto face_corner_count(std::size_t face) const -> std::size_t;
     /**@}*/
 
     /**@{*/
@@ -163,13 +113,13 @@ public:
         -> cv::Mat;
 
     /**
-     * @brief Plot the UV mesh on an image
+     * @brief Plot the edges of the mesh's faces in UV space
      *
      * For debug purposes only.
      */
     static auto Plot(
         const UVMap& uv,
-        const ITKMesh::Pointer& mesh2D,
+        const Mesh& mesh,
         int width = -1,
         int height = -1,
         const Color& color = color::LIGHT_GRAY) -> cv::Mat;
@@ -193,11 +143,10 @@ public:
      *
      * @param uv The UVMap to be rotated.
      * @param mesh Original 3D mesh for the given UVMap. Used as reference for
-     * the vertices' 3D positions.
+     * the 3D positions of the UVs.
      * @param axis Volume axis to align to the -V axis.
      */
-    static void AlignToAxis(
-        UVMap& uv, const ITKMesh::Pointer& mesh, AlignmentAxis axis);
+    static void AlignToAxis(UVMap& uv, const Mesh& mesh, AlignmentAxis axis);
 
     /** @brief Rotate a UVMap by a multiple of 90 degrees */
     static void Rotate(UVMap& uv, Rotation rotation);
@@ -234,10 +183,8 @@ public:
     /**@}*/
 
 private:
-    /** UV storage */
-    std::map<std::size_t, cv::Vec2d> map_;
-    /** Origin for set and get functions */
-    Origin origin_{Origin::TopLeft};
+    /** Corner slots per face */
+    std::vector<std::size_t> faceCorners_;
     /** Aspect ratio */
     Ratio ratio_;
 };

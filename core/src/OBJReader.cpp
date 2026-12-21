@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <regex>
 #include <string>
+#include <tuple>
 
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/types/Exceptions.hpp"
@@ -238,8 +239,12 @@ void OBJReader::build_mesh_()
 {
     // Reset output structures
     uvMap_ = UVMap::New();
-    uvMap_->setOrigin(UVMap::Origin::BottomLeft);
     mesh_ = ITKMesh::New();
+
+    // OBJ's v axis runs up from the bottom-left
+    for (const auto& uv : uvs_) {
+        std::ignore = uvMap_->insert(uv[0], 1. - uv[1]);
+    }
 
     // Add the vertices to the mesh
     if (vertices_.empty()) {
@@ -261,7 +266,7 @@ void OBJReader::build_mesh_()
         }
 
         cell.TakeOwnership(new ITKTriangle);
-        auto idInCell = 0;
+        std::size_t idInCell = 0;
         for (auto vinfo : face) {
             if (vinfo[0] - 1 < 0 ||
                 vinfo[0] - 1 >= static_cast<int>(vertices_.size())) {
@@ -276,7 +281,7 @@ void OBJReader::build_mesh_()
                     vinfo[1] - 1 >= static_cast<int>(uvs_.size())) {
                     throw IOException("Out-of-range UV reference");
                 }
-                uvMap_->set(vertexID, uvs_[vinfo[1] - 1]);
+                uvMap_->map(cid, idInCell - 1, vinfo[1] - 1);
             }
 
             if (vinfo[2] != NOT_PRESENT) {
@@ -289,7 +294,6 @@ void OBJReader::build_mesh_()
         }
         mesh_->SetCell(cid++, cell);
     }
-    uvMap_->setOrigin(UVMap::Origin::TopLeft);
 
     // Read the image
     if (!texturePath_.empty()) {
