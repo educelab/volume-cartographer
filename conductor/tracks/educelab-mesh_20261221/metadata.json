@@ -35,7 +35,9 @@
     "0f46dfec: refactor(core): delete ITKMesh and QuadEdgeMesh",
     "c3d6a4a8: build: link ITK only for transforms",
     "e69b9f18: docs: drop stale ITK mesh mentions from comments",
-    "43e5f251: test(meshing): cover ACVD, ProjectMesh and per-corner PPM UVs"
+    "43e5f251: test(meshing): cover ACVD, ProjectMesh and per-corner PPM UVs",
+    "fb778b07: test(meshing): compare ACVD output with develop's saved mesh"
   ],
-  "followup_issue_draft": "~/temp/vc-educelab-mesh-pending/followup-issue.md"
+  "followup_issue": 172,
+  "pull_request": 171
 }
