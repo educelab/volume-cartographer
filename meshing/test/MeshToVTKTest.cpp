@@ -62,7 +62,7 @@ class MeshToVTKShapes : public ::testing::TestWithParam<ShapeCase>
 {
 };
 
-// Golden files were written by examples/src/ITK2VTKExample.cpp
+// examples/src/MeshToVTKExample.cpp writes these golden files
 TEST_P(MeshToVTKShapes, MatchesSavedPLY)
 {
     const auto out = MeshToVTK(GetParam().shape->mesh());

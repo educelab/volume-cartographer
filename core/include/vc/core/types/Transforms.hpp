@@ -13,7 +13,6 @@
 #include <opencv2/core.hpp>
 
 #include "vc/core/filesystem.hpp"
-#include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 
@@ -514,17 +513,6 @@ auto ApplyTransform(
     const Mesh::Pointer& mesh,
     const Transform3D::Pointer& transform,
     bool normalize = true) -> Mesh::Pointer;
-
-/**
- * @copybrief ApplyTransform(const Mesh::Pointer&, const Transform3D::Pointer&,
- * bool)
- *
- * Temporary, until every module uses Mesh. Removed with ITKMesh.
- */
-auto ApplyTransform(
-    const ITKMesh::Pointer& mesh,
-    const Transform3D::Pointer& transform,
-    bool normalize = true) -> ITKMesh::Pointer;
 
 /** @brief Apply a transform to a PerPixelMap */
 auto ApplyTransform(

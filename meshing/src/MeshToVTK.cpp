@@ -15,7 +15,8 @@ namespace volcart::meshing
 auto MeshToVTK(const Mesh::Pointer& input) -> vtkSmartPointer<vtkPolyData>
 {
     const auto numVerts = static_cast<vtkIdType>(input->num_vertices());
-    // Points keep VTK's default float storage, as ITK2VTK did
+    // Points use VTK's default float storage, which ACVD and the VTK
+    // smoothers have always received
     auto points = vtkSmartPointer<vtkPoints>::New();
     points->SetNumberOfPoints(numVerts);
     auto normals = vtkSmartPointer<vtkDoubleArray>::New();

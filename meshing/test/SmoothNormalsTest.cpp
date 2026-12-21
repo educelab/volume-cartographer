@@ -83,8 +83,7 @@ TEST_P(SmoothNormalsShapes, MatchesBruteForceNeighbourhoods)
     }
 }
 
-// Golden files were written with ITKPointsLocator by
-// examples/src/SmoothNormalsExample.cpp
+// examples/src/SmoothNormalsExample.cpp writes these golden files
 TEST_P(SmoothNormalsShapes, MatchesSavedMesh)
 {
     const auto output = SmoothNormals(GetParam().shape->mesh(), RADIUS);

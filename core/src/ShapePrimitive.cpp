@@ -26,11 +26,6 @@ auto ShapePrimitive::mesh() -> Mesh::Pointer
     return output;
 }
 
-auto ShapePrimitive::itkMesh() -> ITKMesh::Pointer
-{
-    return MeshToITKMesh(mesh());
-}
-
 // initialize a vtk mesh //
 
 auto ShapePrimitive::vtkMesh() -> vtkSmartPointer<vtkPolyData>

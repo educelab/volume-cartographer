@@ -41,7 +41,7 @@ T TriangleArea(T a, T b, T c)
     return 0.25 * std::sqrt(p);
 }
 
-/** @brief Calculate the surface area of an ITKMesh */
+/** @brief Calculate the surface area of a Mesh */
 auto SurfaceArea(const Mesh::Pointer& mesh) -> double;
 
 }  // namespace volcart::meshmath

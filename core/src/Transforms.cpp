@@ -554,15 +554,6 @@ auto vc::ApplyTransform(
     return out;
 }
 
-auto vc::ApplyTransform(
-    const ITKMesh::Pointer& mesh,
-    const Transform3D::Pointer& transform,
-    const bool normalize) -> ITKMesh::Pointer
-{
-    return MeshToITKMesh(
-        ApplyTransform(ITKMeshToMesh(mesh), transform, normalize));
-}
-
 namespace
 {
 // Re-measure a pixel's clearances after a transform: transform the points
