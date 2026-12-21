@@ -35,8 +35,10 @@ transform code, which a follow-up issue covers.
       `Origin` enum is removed, with the OBJ v-flip done at I/O. An OBJ whose
       vertices carry different `vt` values in different faces keeps those seams
       when read and written back.
-- [ ] `.uvm` files are written as version 2. Version-1 files load and convert
-      exactly, with no regeneration needed.
+- [ ] `.uvm` files are written as version 2. Version-1 files are per-vertex,
+      so reading one requires the mesh's faces, and converts exactly with them.
+      The Rotate, Flip and Align UV-map graph nodes have no mesh when loading,
+      so they treat a v1 cache as missing and recompute it (ADR 0002).
 - [ ] Vertex normals stay area-weighted: `CalculateNormals` keeps its current
       maths.
 - [ ] `vc_render` on a copy of `Testing.volpkg` matches a baseline captured

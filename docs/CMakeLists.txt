@@ -34,6 +34,7 @@ set(DOX_DIRS
 
 set(DOXYGEN_EXCLUDE
     ${PROJECT_SOURCE_DIR}/core/include/vc/core/third_party
+    ${PROJECT_SOURCE_DIR}/docs/adr
 )
 
 set(DOXYGEN_STRIP_FROM_INC_PATH ${DOX_DIRS})
