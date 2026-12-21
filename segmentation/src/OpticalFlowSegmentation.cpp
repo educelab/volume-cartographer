@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <stdexcept>
 #include <tuple>
 #include <opencv2/core.hpp>
 #include <opencv2/highgui.hpp>
@@ -528,6 +529,9 @@ auto OpticalFlowSegmentation::compute() -> PointSet
 
     // Calculate the starting index
     auto startIndexChain = minimum_elem(startingChain_);
+    if (startIndexChain == endIndex_) {
+        throw std::domain_error("End index == start index");
+    }
     int startIndexResegChain{-1};
     if (not resegStartingChain_.empty()) {
         startIndexResegChain = minimum_elem(resegStartingChain_);

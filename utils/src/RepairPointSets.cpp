@@ -1,5 +1,8 @@
 #include <cmath>
 #include <cstddef>
+#include <iomanip>
+#include <iostream>
+#include <optional>
 
 #include <boost/program_options.hpp>
 
@@ -70,21 +73,29 @@ auto main(int argc, char* argv[]) -> int
     int repaired{0};
     vc::Logger()->info("Repairing pointset...");
     for (const auto row : range(rows)) {
-        // get the z-values
-        auto newZ = row + startZ;
-        auto oldZ = static_cast<std::size_t>(std::lround(cloud(row, 0)[2]));
+        const auto newZ = static_cast<double>(row + startZ);
 
-        // if the z-values don't match...
-        if (oldZ != newZ) {
+        // Update every point that isn't exactly on the slice. Null points are
+        // marked with z = -1, so leave those alone.
+        std::optional<double> oldZ;
+        for (const auto col : range(cols)) {
+            auto& z = cloud(row, col)[2];
+            if (z == newZ or z == -1) {
+                continue;
+            }
+            // Report the first z that was off
+            if (not oldZ) {
+                oldZ = z;
+            }
+            z = newZ;
+        }
+
+        if (oldZ) {
             // report this row if verbose
             if (verbose) {
                 std::cout << "  [" << row << "] ";
-                std::cout << oldZ << " -> " << newZ;
+                std::cout << std::setprecision(10) << *oldZ << " -> " << newZ;
                 std::cout << "\n";
-            }
-            // update the row
-            for (const auto col : range(cols)) {
-                cloud(row, col)[2] = static_cast<double>(newZ);
             }
             // track num repairs
             repaired++;

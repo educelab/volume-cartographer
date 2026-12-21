@@ -1,5 +1,6 @@
 #include "vc/segmentation/ThinnedFloodFillSegmentation.hpp"
 
+#include <cmath>
 #include <iomanip>
 #include <queue>
 #include <unordered_set>
@@ -258,12 +259,13 @@ auto TFF::compute() -> TFF::PointSet
     progressStarted();
 
     // Initialize running points with the provided starting seeds
-    // Converts double-to-int by truncation
+    // Truncates x and y to a pixel, but rounds z to the nearest slice
     VoxelList seedPoints;
     auto startSlice = std::numeric_limits<std::size_t>::max();
     for (const auto& pt : startingPoints_) {
-        startSlice = std::min(startSlice, static_cast<std::size_t>(pt[2]));
-        seedPoints.emplace_back(pt[0], pt[1], pt[2]);
+        const auto z = std::lround(pt[2]);
+        startSlice = std::min(startSlice, static_cast<std::size_t>(z));
+        seedPoints.emplace_back(pt[0], pt[1], z);
     }
 
     // Iterate over z-slices

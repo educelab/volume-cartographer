@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/segmentation/OpticalFlowSegmentation.hpp"
@@ -58,6 +59,22 @@ public:
     volcart::VolumePkg pkg_{"Testing.volpkg"};
     OpticalFlowSegmentation segmenter_;
 };
+
+// The seed's z rounds to the target slice, so there's nothing to segment
+TEST_F(OpticalFlowSegmentationFix, TargetEqualsStart)
+{
+    auto seed = pkg_.segmentation("starting-path")->getPointSet().getRow(0);
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setStartZIndex(5);
+    segmenter_.setTargetZIndex(5);
+    for (const auto z : {4.91, 5.0}) {
+        for (auto& pt : seed) {
+            pt[2] = z;
+        }
+        segmenter_.setChain(seed);
+        EXPECT_THROW(segmenter_.compute(), std::domain_error);
+    }
+}
 
 TEST_F(OpticalFlowSegmentationFix, SmokeTest)
 {

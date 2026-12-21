@@ -154,9 +154,10 @@ private:
 
     /**
      * Minimum length of a unit normal's projection onto the slice plane.
-     * Shorter projections don't give a reliable in-plane direction.
+     * Shorter projections (normals within ~6 degrees of the z-axis) don't give
+     * a reliable in-plane direction.
      */
-    constexpr static double MIN_IN_PLANE_NORMAL = 1e-3;
+    constexpr static double MIN_IN_PLANE_NORMAL = 0.1;
 
     /** Target z-index */
     int endIndex_{0};

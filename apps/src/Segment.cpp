@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -247,7 +248,13 @@ auto main(int argc, char* argv[]) -> int
     auto chainLength = masterCloud.width();
     auto minIndex =
         static_cast<std::size_t>(std::lround(masterCloud.front()[2]));
-    auto maxIndex = static_cast<std::size_t>(std::lround(masterCloud.max()[2]));
+    // Use the last row's median z, since single points can be off their slice
+    auto lastRow = masterCloud.getRow(masterCloud.height() - 1);
+    auto median = lastRow.begin() + lastRow.size() / 2;
+    std::nth_element(
+        lastRow.begin(), median, lastRow.end(),
+        [](const auto& a, const auto& b) { return a[2] < b[2]; });
+    auto maxIndex = static_cast<std::size_t>(std::lround((*median)[2]));
 
     // Cache arguments
     // If no start index is given, our starting path is all of the points
