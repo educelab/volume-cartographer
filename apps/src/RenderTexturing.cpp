@@ -32,21 +32,6 @@ auto GetFilteringOpts() -> po::options_description
                 " -1 = Negative\n"
                 "  0 = Omni\n"
                 "  1 = Positive")
-        ("interpolation", po::value<int>()->default_value(0),
-            "Sample interpolation:\n"
-                "  0 = Trilinear\n"
-                "  1 = Nearest neighbor\n"
-                "  2 = Quadratic B-spline\n"
-                "  3 = Cubic B-spline\n"
-                "2 and 3 remove most moire patterns from max/min filtering "
-                "but blur slightly. 1 only removes the noise-driven part and "
-                "loses subvoxel detail.")
-        ("jitter", po::value<double>()->default_value(0),
-            "Move each sample by a reproducible pseudo-random offset of up "
-            "to this many voxels along each axis. 0.5 breaks up moire "
-            "patterns from max/min filtering into fine grain.")
-        ("jitter-seed", po::value<std::uint64_t>()->default_value(0),
-            "Seed for --jitter")
         ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"

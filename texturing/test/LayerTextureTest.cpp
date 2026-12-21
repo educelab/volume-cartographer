@@ -8,6 +8,7 @@
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Volume.hpp"
 #include "vc/core/util/Iteration.hpp"
+#include "vc/testing/TestingUtils.hpp"
 #include "vc/texturing/LayerTexture.hpp"
 
 namespace vc = volcart;
@@ -20,23 +21,15 @@ constexpr int SIZE{16};
 constexpr int LAYER_Z{8};
 
 // A bright layer at LAYER_Z on a dim background, with a flat PPM through it
-class LayerTextureSampling : public testing::Test
+class LayerTextureSampling : public ::testing::Test
 {
 protected:
     void SetUp() override
     {
         dir_ = fs::temp_directory_path() / "vc_layer_texture_test";
-        fs::remove_all(dir_);
-        fs::create_directories(dir_);
-        volume_ = vc::Volume::New(dir_, "test", "test");
-        volume_->setSliceWidth(SIZE);
-        volume_->setSliceHeight(SIZE);
-        volume_->setNumberOfSlices(SIZE);
-        for (int z = 0; z < SIZE; z++) {
-            const auto value = z == LAYER_Z ? 1000 : 100;
-            volume_->setSliceData(
-                z, cv::Mat(SIZE, SIZE, CV_16UC1, cv::Scalar(value)));
-        }
+        volume_ = vc::testing::MakeVolume(
+            dir_, SIZE, SIZE, SIZE,
+            [](int, int, int z) { return z == LAYER_Z ? 1000 : 100; });
 
         ppm_ = vc::PerPixelMap::New(4, 4);
         for (const auto [y, x] : vc::range2D(4, 4)) {

@@ -4,10 +4,12 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/types/Volume.hpp"
+#include "vc/testing/TestingUtils.hpp"
 
 using namespace volcart;
 namespace fs = volcart::filesystem;
@@ -49,29 +51,16 @@ auto Reference(const Volume& v, double x, double y, double z) -> std::uint16_t
     return static_cast<std::uint16_t>(cvRound(c0 * (1 - dz) + c1 * dz));
 }
 
-class VolumeInterpolation : public testing::Test
+class VolumeInterpolation : public ::testing::Test
 {
 protected:
     void SetUp() override
     {
         dir_ = fs::temp_directory_path() / "vc_volume_interp_test";
-        fs::remove_all(dir_);
-        fs::create_directories(dir_);
-        volume_ = Volume::New(dir_, "test", "test");
-        volume_->setSliceWidth(W);
-        volume_->setSliceHeight(H);
-        volume_->setNumberOfSlices(D);
         std::mt19937 rng(3);
         std::uniform_int_distribution<int> value(0, 65535);
-        for (int z = 0; z < D; z++) {
-            cv::Mat slice(H, W, CV_16UC1);
-            for (int y = 0; y < H; y++) {
-                for (int x = 0; x < W; x++) {
-                    slice.at<std::uint16_t>(y, x) = value(rng);
-                }
-            }
-            volume_->setSliceData(z, slice);
-        }
+        volume_ = volcart::testing::MakeVolume(
+            dir_, W, H, D, [&](int, int, int) { return value(rng); });
     }
 
     void TearDown() override { fs::remove_all(dir_); }
@@ -176,35 +165,16 @@ namespace
 constexpr int SIZE{24};
 
 // A SIZE^3 volume filled from fn(x, y, z)
-class VolumeKernels : public testing::Test
+class VolumeKernels : public ::testing::Test
 {
 protected:
-    void TearDown() override
-    {
-        if (not dir_.empty()) {
-            fs::remove_all(dir_);
-        }
-    }
+    void TearDown() override { fs::remove_all(dir_); }
 
     template <class Fn>
     void makeVolume(Fn fn)
     {
-        dir_ = fs::temp_directory_path() / "vc_volume_kernels_test";
-        fs::remove_all(dir_);
-        fs::create_directories(dir_);
-        volume_ = Volume::New(dir_, "test", "test");
-        volume_->setSliceWidth(SIZE);
-        volume_->setSliceHeight(SIZE);
-        volume_->setNumberOfSlices(SIZE);
-        for (int z = 0; z < SIZE; z++) {
-            cv::Mat slice(SIZE, SIZE, CV_16UC1);
-            for (int y = 0; y < SIZE; y++) {
-                for (int x = 0; x < SIZE; x++) {
-                    slice.at<std::uint16_t>(y, x) = fn(x, y, z);
-                }
-            }
-            volume_->setSliceData(z, slice);
-        }
+        volume_ =
+            volcart::testing::MakeVolume(dir_, SIZE, SIZE, SIZE, std::move(fn));
     }
 
     auto at(Interpolation i, const cv::Vec3d& p) const -> double
@@ -212,7 +182,7 @@ protected:
         return volume_->interpolateAt(p, i);
     }
 
-    fs::path dir_;
+    fs::path dir_{fs::temp_directory_path() / "vc_volume_kernels_test"};
     Volume::Pointer volume_;
 };
 
@@ -276,7 +246,7 @@ TEST_F(VolumeKernels, KernelWeights)
 TEST_F(VolumeKernels, OutOfBoundsIsZero)
 {
     makeVolume([](int, int, int) { return std::uint16_t(1000); });
-    for (const auto i : BSPLINES) {
+    for (const auto i : ALL_MODES) {
         EXPECT_EQ(at(i, {-0.6, 3, 3}), 0);
         EXPECT_EQ(at(i, {3, 3, SIZE + 0.1}), 0);
     }

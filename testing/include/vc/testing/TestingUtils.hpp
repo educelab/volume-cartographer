@@ -3,11 +3,42 @@
 /** @file */
 
 #include <algorithm>
+#include <cstdint>
 
 #include <opencv2/core.hpp>
 
+#include "vc/core/filesystem.hpp"
+#include "vc/core/types/Volume.hpp"
+
 namespace volcart::testing
 {
+
+/**
+ * Create a 16-bit Volume of the given size in dir, emptying dir first. Voxels
+ * are filled from fn(x, y, z), in z, y, x order.
+ */
+template <class Fn>
+auto MakeVolume(const filesystem::path& dir, int w, int h, int d, Fn fn)
+    -> Volume::Pointer
+{
+    filesystem::remove_all(dir);
+    filesystem::create_directories(dir);
+    auto v = Volume::New(dir, "test", "test");
+    v->setSliceWidth(w);
+    v->setSliceHeight(h);
+    v->setNumberOfSlices(d);
+    for (int z = 0; z < d; z++) {
+        cv::Mat slice(h, w, CV_16UC1);
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                slice.at<std::uint16_t>(y, x) =
+                    static_cast<std::uint16_t>(fn(x, y, z));
+            }
+        }
+        v->setSliceData(z, slice);
+    }
+    return v;
+}
 
 /**
  * @brief Uses Google Test to check whether double values are close enough.

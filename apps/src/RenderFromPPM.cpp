@@ -11,6 +11,7 @@
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/app_support/GetMemorySize.hpp"
 #include "vc/app_support/ProgressIndicator.hpp"
+#include "vc/app_support/SamplingOptions.hpp"
 #include "vc/apps/render/RenderTexturing.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
@@ -85,6 +86,7 @@ auto main(int argc, char* argv[]) -> int
             .add(ioOpts)
             .add(GetTransformOpts())
             .add(GetFilteringOpts())
+            .add(GetSamplingOpts())
             .add(GetAdaptiveNeighborhoodOpts())
             .add(GetCompositeOpts())
             .add(GetIntegralOpts())
@@ -188,15 +190,6 @@ auto main(int argc, char* argv[]) -> int
         static_cast<Interpolation>(parsed["interpolation"].as<int>());
     auto jitter = parsed["jitter"].as<double>();
     auto jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
-    if (interpolation < Interpolation::Trilinear or
-        interpolation > Interpolation::CubicBSpline) {
-        Logger()->error("--interpolation must be between 0 and 3");
-        return EXIT_FAILURE;
-    }
-    if (jitter < 0) {
-        Logger()->error("--jitter cannot be negative");
-        return EXIT_FAILURE;
-    }
     auto shape = static_cast<Shape>(parsed["neighborhood-shape"].as<int>());
 
     ///// Composite options /////
@@ -347,20 +340,7 @@ auto main(int argc, char* argv[]) -> int
         } else {
             ss << "Both";
         }
-        ss << " || Interpolation: ";
-        switch (interpolation) {
-            case Interpolation::NearestNeighbor:
-                ss << "Nearest neighbor";
-                break;
-            case Interpolation::QuadraticBSpline:
-                ss << "Quadratic B-spline";
-                break;
-            case Interpolation::CubicBSpline:
-                ss << "Cubic B-spline";
-                break;
-            default:
-                ss << "Trilinear";
-        }
+        ss << " || Interpolation: " << InterpolationName(interpolation);
         if (jitter > 0) {
             ss << " || Jitter: " << jitter << " (seed " << jitterSeed << ")";
         }

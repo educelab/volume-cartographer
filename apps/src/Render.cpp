@@ -8,6 +8,7 @@
 #include <smgl/smgl.hpp>
 
 #include "vc/app_support/GetMemorySize.hpp"
+#include "vc/app_support/SamplingOptions.hpp"
 #include "vc/core/Version.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/FileFilters.hpp"
@@ -246,21 +247,6 @@ auto GetFilteringOpts() -> po::options_description
                 " -1 = Negative\n"
                 "  0 = Omni\n"
                 "  1 = Positive")
-        ("interpolation", po::value<int>()->default_value(0),
-            "Sample interpolation:\n"
-                "  0 = Trilinear\n"
-                "  1 = Nearest neighbor\n"
-                "  2 = Quadratic B-spline\n"
-                "  3 = Cubic B-spline\n"
-                "2 and 3 remove most moire patterns from max/min filtering "
-                "but blur slightly. 1 only removes the noise-driven part and "
-                "loses subvoxel detail.")
-        ("jitter", po::value<double>()->default_value(0),
-            "Move each sample by a reproducible pseudo-random offset of up "
-            "to this many voxels along each axis. 0.5 breaks up moire "
-            "patterns from max/min filtering into fine grain.")
-        ("jitter-seed", po::value<std::uint64_t>()->default_value(0),
-            "Seed for --jitter")
         ("shading", po::value<int>()->default_value(1),
             "Surface Normal Shading:\n"
                 "  0 = Flat\n"
@@ -380,6 +366,7 @@ auto main(int argc, char* argv[]) -> int
         .add(::GetMeshingOpts())
         .add(::GetUVOpts())
         .add(::GetFilteringOpts())
+        .add(::GetSamplingOpts())
         .add(::GetAdaptiveNeighborhoodOpts())
         .add(::GetCompositeOpts())
         .add(::GetIntegralOpts())
@@ -1096,20 +1083,9 @@ auto main(int argc, char* argv[]) -> int
         neighborGen->interval = parsed["interval"].as<double>();
         neighborGen->direction =
             static_cast<Direction>(parsed["direction"].as<int>());
-        const auto interpolation =
+        neighborGen->interpolation =
             static_cast<Interpolation>(parsed["interpolation"].as<int>());
-        if (interpolation < Interpolation::Trilinear or
-            interpolation > Interpolation::CubicBSpline) {
-            Logger()->error("--interpolation must be between 0 and 3");
-            return EXIT_FAILURE;
-        }
-        neighborGen->interpolation = interpolation;
-        const auto jitter = parsed["jitter"].as<double>();
-        if (jitter < 0) {
-            Logger()->error("--jitter cannot be negative");
-            return EXIT_FAILURE;
-        }
-        neighborGen->jitter = jitter;
+        neighborGen->jitter = parsed["jitter"].as<double>();
         neighborGen->jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
 
         // Calculate neighbordhood radius

@@ -35,14 +35,13 @@ auto OnEvict(int& key, Volume::SliceItem& value) -> bool
 }
 
 // Quadratic B-spline weights for the voxels at round(x) - 1 .. round(x) + 1
-auto QuadraticWeights(double x, int& first) -> std::array<double, 4>
+auto QuadraticWeights(double x, int& first) -> std::array<double, 3>
 {
     const auto c = std::round(x);
     const auto t = x - c;
     first = static_cast<int>(c) - 1;
     return {
-        0.5 * (0.5 - t) * (0.5 - t), 0.75 - t * t, 0.5 * (0.5 + t) * (0.5 + t),
-        0};
+        0.5 * (0.5 - t) * (0.5 - t), 0.75 - t * t, 0.5 * (0.5 + t) * (0.5 + t)};
 }
 
 // Cubic B-spline weights for the voxels at floor(x) - 1 .. floor(x) + 2
@@ -60,19 +59,18 @@ auto CubicWeights(double x, int& first) -> std::array<double, 4>
 
 // Separable B-spline sample. Fetches each slice once; voxels outside the
 // volume count as 0, matching Volume::interpolateAt().
-auto BSplineAt(const volcart::Volume& v, const cv::Vec3d& p, bool cubic)
-    -> std::uint16_t
+template <std::size_t N, std::array<double, N> (*Weights)(double, int&)>
+auto BSplineAt(const volcart::Volume& v, const cv::Vec3d& p) -> std::uint16_t
 {
     if (not v.isInBounds(p)) {
         return 0;
     }
 
-    const auto taps = cubic ? 4 : 3;
-    const auto weights = cubic ? CubicWeights : QuadraticWeights;
+    constexpr auto taps = static_cast<int>(N);
     std::array<int, 3> first{};
-    const std::array<std::array<double, 4>, 3> w{
-        weights(p[0], first[0]), weights(p[1], first[1]),
-        weights(p[2], first[2])};
+    const std::array<std::array<double, N>, 3> w{
+        Weights(p[0], first[0]), Weights(p[1], first[1]),
+        Weights(p[2], first[2])};
 
     const auto width = v.sliceWidth();
     const auto height = v.sliceHeight();
@@ -298,8 +296,11 @@ auto Volume::interpolateAt(const double x, const double y, const double z) const
             return 0;
         }
         const auto s = getSliceData(z);
+        if (s.empty()) {
+            return 0;
+        }
         const auto at = [&](const int x, const int y) -> std::uint16_t {
-            if (s.empty() or x >= width_ or y >= height_) {
+            if (x >= width_ or y >= height_) {
                 return 0;
             }
             return s.at<std::uint16_t>(y, x);
@@ -330,9 +331,9 @@ auto Volume::interpolateAt(const cv::Vec3d& v, const Interpolation i) const
             }
             return intensityAt(cvRound(v[0]), cvRound(v[1]), cvRound(v[2]));
         case Interpolation::QuadraticBSpline:
-            return BSplineAt(*this, v, false);
+            return BSplineAt<3, QuadraticWeights>(*this, v);
         case Interpolation::CubicBSpline:
-            return BSplineAt(*this, v, true);
+            return BSplineAt<4, CubicWeights>(*this, v);
         case Interpolation::Trilinear:
         default:
             return interpolateAt(v);

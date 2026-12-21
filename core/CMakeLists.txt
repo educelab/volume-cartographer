@@ -166,9 +166,8 @@ endif()
 if(VC_BUILD_TESTS)
 set(test_srcs
     test/LRUCacheTest.cpp
-    test/NeighborhoodInterpolationTest.cpp
-    test/NeighborhoodJitterTest.cpp
     test/NeighborhoodOffsetsTest.cpp
+    test/NeighborhoodSamplingTest.cpp
     test/OBJWriterTest.cpp
     test/MetadataTest.cpp
     test/UVMapTest.cpp
