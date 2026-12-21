@@ -329,7 +329,11 @@ auto Volume::interpolateAt(const cv::Vec3d& v, const Interpolation i) const
             if (not isInBounds(v)) {
                 return 0;
             }
-            return intensityAt(cvRound(v[0]), cvRound(v[1]), cvRound(v[2]));
+            // Not cvRound(): it rounds halves to even, skipping voxels
+            return intensityAt(
+                static_cast<int>(std::lround(v[0])),
+                static_cast<int>(std::lround(v[1])),
+                static_cast<int>(std::lround(v[2])));
         case Interpolation::QuadraticBSpline:
             return BSplineAt<3, QuadraticWeights>(*this, v);
         case Interpolation::CubicBSpline:

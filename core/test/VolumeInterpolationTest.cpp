@@ -206,6 +206,10 @@ TEST_F(VolumeKernels, NearestNeighbor)
     });
     const auto nn = Interpolation::NearestNeighbor;
     EXPECT_EQ(at(nn, {3.4, 4.6, 5.2}), 3 * 1000 + 5 * 10 + 5);
+    // Halfway points round up, so evenly spaced samples hit every voxel
+    for (int x = 1; x < 6; x++) {
+        EXPECT_EQ(at(nn, {x + 0.5, 4, 5}), (x + 1) * 1000 + 4 * 10 + 5);
+    }
     EXPECT_EQ(at(nn, {-0.6, 3, 3}), 0);
     EXPECT_EQ(at(nn, {3, -0.4, 3}), 0);
     EXPECT_EQ(at(nn, {SIZE - 0.4, 3, 3}), 0);
