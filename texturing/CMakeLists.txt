@@ -23,6 +23,7 @@ set(srcs
 set(public_deps
     VC::core
     educelab::core
+    ITKTransform
 )
 set(private_deps
     opencv_imgproc

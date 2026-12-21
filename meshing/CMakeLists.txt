@@ -31,7 +31,6 @@ target_link_libraries(vc_meshing
         VC::core
         ${public_deps}
     PRIVATE
-        ITKTransform
         VTK::FiltersGeneral
         VTK::FiltersCore
         ACVD::DiscreteRemeshing
@@ -97,7 +96,7 @@ foreach(src ${test_srcs})
 endforeach()
 
 # Copy testing resources to bin/ directory
-set(ITK_VTK_TEST_RES
+set(MESH_VTK_TEST_RES
     test/res/MeshToVTK_Plane.ply
     test/res/MeshToVTK_Cube.ply
     test/res/MeshToVTK_Arch.ply
@@ -132,7 +131,7 @@ set(ORDERED_POINT_SET_MESHER_TEST_RES
     test/res/OrderedPointSetMesher_Arch.obj)
 
 set(MESHING_TEST_RES
-    ${ITK_VTK_TEST_RES}
+    ${MESH_VTK_TEST_RES}
     ${RAYTRACE_EXAMPLE_TEST_RES}
     ${RESAMPLED_POINT_CLOUD_TEST_RES}
     ${SMOOTH_NORMALS_TEST_RES}

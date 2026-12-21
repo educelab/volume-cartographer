@@ -92,8 +92,6 @@ target_link_libraries(vc_core
         opencv_core
         opencv_imgproc
         opencv_imgcodecs
-        ITKCommon
-        ITKMesh
         VTK::CommonDataModel
         VTK::CommonCore
         VTK::IOLegacy

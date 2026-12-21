@@ -20,7 +20,7 @@ else()
 endif()
 
 ### ITK ###
-find_dependency(ITK @ITK_VERSION_MAJOR@.@ITK_VERSION_MINOR@ QUIET REQUIRED)
+find_dependency(ITK @ITK_VERSION_MAJOR@.@ITK_VERSION_MINOR@ QUIET REQUIRED COMPONENTS ITKCommon ITKTransform)
 include(${ITK_USE_FILE})
 
 ### VTK ###
