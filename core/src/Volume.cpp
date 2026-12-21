@@ -1,5 +1,7 @@
 #include "vc/core/types/Volume.hpp"
 
+#include <array>
+#include <cmath>
 #include <iomanip>
 #include <sstream>
 
@@ -30,6 +32,76 @@ auto OnEvict(int& key, Volume::SliceItem& value) -> bool
         UnmapFile(mmapInfo.value());
     }
     return true;
+}
+
+// Quadratic B-spline weights for the voxels at round(x) - 1 .. round(x) + 1
+auto QuadraticWeights(double x, int& first) -> std::array<double, 4>
+{
+    const auto c = std::round(x);
+    const auto t = x - c;
+    first = static_cast<int>(c) - 1;
+    return {
+        0.5 * (0.5 - t) * (0.5 - t), 0.75 - t * t, 0.5 * (0.5 + t) * (0.5 + t),
+        0};
+}
+
+// Cubic B-spline weights for the voxels at floor(x) - 1 .. floor(x) + 2
+auto CubicWeights(double x, int& first) -> std::array<double, 4>
+{
+    const auto f = std::floor(x);
+    const auto t = x - f;
+    const auto t2 = t * t;
+    const auto t3 = t2 * t;
+    first = static_cast<int>(f) - 1;
+    return {
+        (1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6,
+        (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6};
+}
+
+// Separable B-spline sample. Fetches each slice once; voxels outside the
+// volume count as 0, matching Volume::interpolateAt().
+auto BSplineAt(const volcart::Volume& v, const cv::Vec3d& p, bool cubic)
+    -> std::uint16_t
+{
+    if (not v.isInBounds(p)) {
+        return 0;
+    }
+
+    const auto taps = cubic ? 4 : 3;
+    const auto weights = cubic ? CubicWeights : QuadraticWeights;
+    std::array<int, 3> first{};
+    const std::array<std::array<double, 4>, 3> w{
+        weights(p[0], first[0]), weights(p[1], first[1]),
+        weights(p[2], first[2])};
+
+    const auto width = v.sliceWidth();
+    const auto height = v.sliceHeight();
+    double sum{0};
+    for (int k = 0; k < taps; k++) {
+        const auto z = first[2] + k;
+        if (z < 0 or z >= v.numSlices()) {
+            continue;
+        }
+        const auto slice = v.getSliceData(z);
+        double plane{0};
+        for (int j = 0; j < taps; j++) {
+            const auto y = first[1] + j;
+            if (y < 0 or y >= height) {
+                continue;
+            }
+            const auto* row = slice.ptr<std::uint16_t>(y);
+            double line{0};
+            for (int i = 0; i < taps; i++) {
+                const auto x = first[0] + i;
+                if (x >= 0 and x < width) {
+                    line += w[0][i] * row[x];
+                }
+            }
+            plane += w[1][j] * line;
+        }
+        sum += w[2][k] * plane;
+    }
+    return static_cast<std::uint16_t>(cvRound(sum));
 }
 }  // namespace
 
@@ -238,6 +310,22 @@ auto Volume::interpolateAt(const double x, const double y, const double z) const
 auto Volume::interpolateAt(const cv::Vec3d& v) const -> std::uint16_t
 {
     return interpolateAt(v[0], v[1], v[2]);
+}
+
+auto Volume::interpolateAt(const cv::Vec3d& v, const Interpolation i) const
+    -> std::uint16_t
+{
+    switch (i) {
+        case Interpolation::NearestNeighbor:
+            return intensityAt(cvRound(v[0]), cvRound(v[1]), cvRound(v[2]));
+        case Interpolation::QuadraticBSpline:
+            return BSplineAt(*this, v, false);
+        case Interpolation::CubicBSpline:
+            return BSplineAt(*this, v, true);
+        case Interpolation::Trilinear:
+        default:
+            return interpolateAt(v);
+    }
 }
 
 auto Volume::reslice(

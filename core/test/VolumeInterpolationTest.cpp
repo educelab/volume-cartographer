@@ -108,3 +108,113 @@ TEST_F(VolumeInterpolation, MatchesReferenceOnVoxelsAndEdges)
         }
     }
 }
+
+namespace
+{
+constexpr int SIZE{24};
+
+// A SIZE^3 volume filled from fn(x, y, z)
+class VolumeKernels : public testing::Test
+{
+protected:
+    void TearDown() override
+    {
+        if (not dir_.empty()) {
+            fs::remove_all(dir_);
+        }
+    }
+
+    template <class Fn>
+    void makeVolume(Fn fn)
+    {
+        dir_ = fs::temp_directory_path() / "vc_volume_kernels_test";
+        fs::remove_all(dir_);
+        fs::create_directories(dir_);
+        volume_ = Volume::New(dir_, "test", "test");
+        volume_->setSliceWidth(SIZE);
+        volume_->setSliceHeight(SIZE);
+        volume_->setNumberOfSlices(SIZE);
+        for (int z = 0; z < SIZE; z++) {
+            cv::Mat slice(SIZE, SIZE, CV_16UC1);
+            for (int y = 0; y < SIZE; y++) {
+                for (int x = 0; x < SIZE; x++) {
+                    slice.at<std::uint16_t>(y, x) = fn(x, y, z);
+                }
+            }
+            volume_->setSliceData(z, slice);
+        }
+    }
+
+    auto at(Interpolation i, const cv::Vec3d& p) const -> double
+    {
+        return volume_->interpolateAt(p, i);
+    }
+
+    fs::path dir_;
+    Volume::Pointer volume_;
+};
+
+constexpr Interpolation BSPLINES[]{
+    Interpolation::QuadraticBSpline, Interpolation::CubicBSpline};
+}  // namespace
+
+TEST_F(VolumeKernels, TrilinearIsTheDefault)
+{
+    makeVolume([](int x, int y, int z) {
+        return std::uint16_t(x * 1000 + y * 10 + z);
+    });
+    const cv::Vec3d p{3.3, 4.6, 5.2};
+    EXPECT_EQ(at(Interpolation::Trilinear, p), volume_->interpolateAt(p));
+}
+
+TEST_F(VolumeKernels, NearestNeighbor)
+{
+    makeVolume([](int x, int y, int z) {
+        return std::uint16_t(x * 1000 + y * 10 + z);
+    });
+    const auto nn = Interpolation::NearestNeighbor;
+    EXPECT_EQ(at(nn, {3.4, 4.6, 5.2}), 3 * 1000 + 5 * 10 + 5);
+    EXPECT_EQ(at(nn, {-0.6, 3, 3}), 0);
+    EXPECT_EQ(at(nn, {SIZE - 0.4, 3, 3}), 0);
+}
+
+TEST_F(VolumeKernels, PreservesConstantsAndGradients)
+{
+    makeVolume([](int x, int y, int z) {
+        return std::uint16_t(1000 + 100 * x + 30 * y + 10 * z);
+    });
+    for (const auto i : BSPLINES) {
+        for (const cv::Vec3d p : {cv::Vec3d{10, 10, 10}, {10.3, 11.5, 12.8}}) {
+            const auto exact = 1000 + 100 * p[0] + 30 * p[1] + 10 * p[2];
+            EXPECT_NEAR(at(i, p), exact, 0.5);
+        }
+    }
+}
+
+TEST_F(VolumeKernels, KernelWeights)
+{
+    // A single bright voxel reveals the kernel
+    constexpr double PEAK{64000};
+    makeVolume([](int x, int y, int z) {
+        return std::uint16_t(x == 10 and y == 10 and z == 10 ? PEAK : 0);
+    });
+    const auto quad = Interpolation::QuadraticBSpline;
+    EXPECT_NEAR(at(quad, {10, 10, 10}), PEAK * 0.75 * 0.75 * 0.75, 0.5);
+    EXPECT_NEAR(at(quad, {11, 10, 10}), PEAK * 0.125 * 0.75 * 0.75, 0.5);
+    EXPECT_NEAR(at(quad, {12, 10, 10}), 0, 0.5);
+
+    const auto cubic = Interpolation::CubicBSpline;
+    constexpr double C{2.0 / 3.0};
+    EXPECT_NEAR(at(cubic, {10, 10, 10}), PEAK * C * C * C, 0.5);
+    EXPECT_NEAR(at(cubic, {11, 10, 10}), PEAK / 6 * C * C, 0.5);
+    EXPECT_NEAR(at(cubic, {12, 10, 10}), 0, 0.5);
+}
+
+TEST_F(VolumeKernels, OutOfBoundsIsZero)
+{
+    makeVolume([](int, int, int) { return std::uint16_t(1000); });
+    for (const auto i : BSPLINES) {
+        EXPECT_EQ(at(i, {-0.6, 3, 3}), 0);
+        EXPECT_EQ(at(i, {3, 3, SIZE + 0.1}), 0);
+    }
+}

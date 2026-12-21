@@ -12,6 +12,7 @@
 #include "vc/core/types/BoundingBox.hpp"
 #include "vc/core/types/Cache.hpp"
 #include "vc/core/types/DiskBasedObjectBaseClass.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/LRUCache.hpp"
 #include "vc/core/types/Reslice.hpp"
 #include "vc/core/util/MemMap.hpp"
@@ -169,6 +170,16 @@ public:
 
     /** @copydoc interpolateAt(double, double, double) const */
     auto interpolateAt(const cv::Vec3d& v) const -> std::uint16_t;
+
+    /**
+     * @brief Get the intensity value at a subvoxel position using the given
+     * interpolation
+     *
+     * Voxels outside the volume count as 0, and positions outside the volume
+     * return 0.
+     */
+    auto interpolateAt(const cv::Vec3d& v, Interpolation i) const
+        -> std::uint16_t;
 
     /**
      * @brief Create a Reslice image by intersecting the volume with a plane
