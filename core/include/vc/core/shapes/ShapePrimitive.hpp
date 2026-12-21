@@ -33,7 +33,7 @@ namespace volcart::shapes
  *
  * This class internally keeps a simple list of vertices and triangular faces
  * and provides adaptor functions to convert these lists into higher level
- * data structures (ITK/VTK meshes, PointSets, etc.). A new ShapePrimitive
+ * data structures (Mesh, VTK meshes, PointSets, etc.). A new ShapePrimitive
  * object will have no vertices or faces.
  *
  * @ingroup Shapes

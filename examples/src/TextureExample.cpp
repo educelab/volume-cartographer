@@ -15,7 +15,7 @@ int main(int /*argc*/, char* argv[])
     vc::VolumePkg vpkg(argv[1]);
     auto seg = vpkg.segmentation(argv[2]);
 
-    // try to convert the ply to an ITK mesh
+    // Mesh the segmentation
     vc::meshing::OrderedPointSetMesher mesher;
     mesher.setPointSet(seg->getPointSet());
     auto inputMesh = mesher.compute();
