@@ -23,7 +23,7 @@ captured before any change is the end-to-end check.
   - `out.tif`: `0e5cae1899ea6e55cb3006249e00111b9f5689348eda9daa78da361f74eb5329`
   - `out.ppm`: `a138bd4611182b9da2879c3b7cddcbf2d35f939444b64ca4b2f23ea96a3aabba`
   - `out.obj`: `805435b5eb80299336720afb870a41fefb77623cc675efe994c64c49528a82b1`
-- [ ] Task 1.2: Bump the libcore pin from v0.3.0-rc.1 to rc.3 in the CI workflows and the Dockerfile
+- [x] Task 1.2: Bump the libcore pin from v0.3.0-rc.1 to rc.3 in the CI workflows and the Dockerfile
 - [ ] Task 1.3: Commit `CONTEXT.md`. Write ADR 0001 (`educelab::Mesh` is canonical, `ITKMesh` removed, area-weighted normals kept) and ADR 0002 (`volcart::UVMap` subclasses libcore's per-wedge `UVMap` in double precision; `.uvm` v2). Add `docs/adr` to `DOXYGEN_EXCLUDE`
 
 ### Verification
