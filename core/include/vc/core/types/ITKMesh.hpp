@@ -6,6 +6,8 @@
 #include <itkPointsLocator.h>
 #include <itkTriangleCell.h>
 
+#include "vc/core/types/Mesh.hpp"
+
 namespace volcart
 {
 
@@ -79,4 +81,22 @@ auto DeepCopy(
     const ITKMesh::Pointer& input,
     bool copyVertices = true,
     bool copyFaces = true) -> ITKMesh::Pointer;
+
+/**
+ * @brief Convert an ITKMesh to a Mesh
+ *
+ * Temporary bridge while modules move from ITKMesh to Mesh. A vertex gets a
+ * normal only if the ITKMesh has point data for it.
+ */
+auto ITKMeshToMesh(const ITKMesh::Pointer& input) -> Mesh::Pointer;
+
+/**
+ * @brief Convert a Mesh to an ITKMesh
+ *
+ * Temporary bridge while modules move from ITKMesh to Mesh. Vertices without
+ * a normal get no point data.
+ *
+ * @throws std::invalid_argument if a face is not a triangle
+ */
+auto MeshToITKMesh(const Mesh::Pointer& input) -> ITKMesh::Pointer;
 }  // namespace volcart

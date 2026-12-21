@@ -89,9 +89,6 @@ target_include_directories(vc_core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
-    PRIVATE
-        # libcore usage here is header-only, so just grab its include dir.
-        $<TARGET_PROPERTY:educelab::core,INTERFACE_INCLUDE_DIRECTORIES>
 )
 target_link_libraries(vc_core
     PUBLIC
@@ -108,6 +105,7 @@ target_link_libraries(vc_core
         spdlog::spdlog
         nlohmann_json::nlohmann_json
         smgl::smgl
+        educelab::core
     PRIVATE
         TIFF::TIFF
 )
@@ -192,6 +190,7 @@ set(test_srcs
     test/VolumePkgTest.cpp
     test/AnnotationTest.cpp
     test/MemMapTest.cpp
+    test/MeshTest.cpp
 )
 
 # Add a test executable for each src
@@ -211,10 +210,6 @@ foreach(src ${test_srcs})
         COMMAND ${testname}
     )
 endforeach()
-
-# AnnotationTest includes educelab headers directly, but vc_core exposes libcore
-# only PRIVATEly, so link it here for the include dir.
-target_link_libraries(vc_core_AnnotationTest educelab::core)
 
 # Set test resource files
 set(COMMON_TEST_RES
