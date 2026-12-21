@@ -63,6 +63,8 @@ volumes/{id}/
 
 **`getSliceData()` on ZarrVolume:** Read the full XY plane at Z=index by reading all chunks that intersect that plane. This preserves API compatibility for code that iterates slices.
 
+**Sampling:** `ZarrVolume` implements only the base class's block read (a chunk). Sampling (`intensityAt()`, `interpolateAt(p, Interpolation)`, `reslice()`) and per-thread `VolumeAccessor`s are inherited, so TIFF and Zarr share one set of kernels. See `vol-abstract-iface_20260320`.
+
 **Chunk size recommendation:** 128×128×128 for typical scroll CT resolutions; expose as a conversion parameter.
 
 ---

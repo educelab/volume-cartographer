@@ -30,16 +30,16 @@ Add `z5` as a FetchContent dependency, implement `ZarrVolume` as a `Volume` subc
 
 - [ ] Task 2.1: Implement metadata methods: `sliceWidth()`, `sliceHeight()`, `numSlices()` — read from `.zarray` JSON via `z5`
 - [ ] Task 2.2: Implement `getSliceData(int z)` — read full XY plane at slice index z by fetching all intersecting chunks and assembling into a `cv::Mat`
-- [ ] Task 2.3: Implement `intensityAt(int x, int y, int z)` — fetch the single chunk containing (x,y,z), read the scalar value
-- [ ] Task 2.4: Implement `interpolateAt(double x, double y, double z)` — fetch the (up to) 2×2×2 chunk neighborhood and trilinearly interpolate; reuse the same interpolation math as `TIFFVolume`
-- [ ] Task 2.5: Implement `reslice(...)` — can delegate to a sequence of `interpolateAt` calls (same approach as `TIFFVolume`)
+- [ ] Task 2.3: Implement the base class's block read, returning the chunk that contains a voxel. Don't implement `intensityAt()`, `interpolateAt()` or `reslice()` here: they're inherited from the base and run on the block read (see `vol-abstract-iface_20260320` spec: Sampling design)
+- [ ] Task 2.4: Test that the inherited sampling is correct across chunk boundaries for every `Interpolation` mode; B-spline kernels reach up to 2 voxels away, so a sample near a boundary uses up to 8 chunks
+- [ ] Task 2.5: Measure `VolumeAccessor` hit rates with Zarr chunks versus TIFF slices on a `vc_render_from_ppm` run, and choose the accessor's pinned-block count for chunks
 - [ ] Task 2.6: Write `vc_core_ZarrVolumeTest`: generate a small synthetic Zarr volume (known values), exercise all interface methods, assert results match expected values
 - [ ] Task 2.7: Write a round-trip test: convert a small test TIFF volume to Zarr (using the conversion utility from Phase 3), then compare `interpolateAt` results between `TIFFVolume` and `ZarrVolume` on the same coordinates
 
 ### Verification
 
 - [ ] `vc_core_ZarrVolumeTest` passes
-- [ ] Round-trip test passes (pixel-exact for integer coords, tolerance ≤ 1 intensity unit for interpolated)
+- [ ] Round-trip test passes: results are identical to `TIFFVolume` for every coordinate and `Interpolation` mode, since both use the same kernels
 
 ## Phase 3: Conversion Utility
 
