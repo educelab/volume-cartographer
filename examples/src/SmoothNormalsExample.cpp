@@ -1,13 +1,14 @@
 /*
- * Purpose: Run volcart::meshing::SmoothNormals() and write results to file.
- *          Saved file will be read in by the SmoothNormalsTest.cpp file under
- *          v-c/testing/meshing.
- *
- * Note: Uses a smoothing factor of 2, which is mirrored in the corresponding
- * test.
- *       Creates an obj file for each of the derived shapes after calling
- * SmoothNormals().
+ * Purpose: Run volcart::meshing::SmoothNormals() on each shape with a radius
+ *          of 2 and write the results. These are the golden files that
+ *          meshing/test/SmoothNormalsTest.cpp reads.
  */
+
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/shapes/Arch.hpp"
@@ -19,64 +20,22 @@
 
 auto main() -> int
 {
+    namespace vcs = volcart::shapes;
+    const std::vector<
+        std::pair<std::string, std::shared_ptr<vcs::ShapePrimitive>>>
+        shapes{
+            {"Plane", std::make_shared<vcs::Plane>()},
+            {"Cube", std::make_shared<vcs::Cube>()},
+            {"Arch", std::make_shared<vcs::Arch>()},
+            {"Sphere", std::make_shared<vcs::Sphere>()},
+            {"Cone", std::make_shared<vcs::Cone>()}};
 
-    // smoothing factor
-    double factor = 2;
-
-    // Declare shape objects
-    volcart::shapes::Plane Plane;
-    volcart::shapes::Cube Cube;
-    volcart::shapes::Arch Arch;
-    volcart::shapes::Sphere Sphere;
-    volcart::shapes::Cone Cone;
-
-    // Declare our obj writer
-
-    ///////////
-    // Plane //
-    ///////////
-
-    volcart::WriteMesh(
-        "PlaneWithSmoothedNormals.obj",
-        volcart::ITKMeshToMesh(
-            volcart::meshing::SmoothNormals(Plane.itkMesh(), factor)));
-
-    //////////
-    // Cube //
-    //////////
-
-    // using our writer;
-    volcart::WriteMesh(
-        "CubeWithSmoothedNormals.obj",
-        volcart::ITKMeshToMesh(
-            volcart::meshing::SmoothNormals(Cube.itkMesh(), factor)));
-
-    //////////
-    // Arch //
-    //////////
-
-    volcart::WriteMesh(
-        "ArchWithSmoothedNormals.obj",
-        volcart::ITKMeshToMesh(
-            volcart::meshing::SmoothNormals(Arch.itkMesh(), factor)));
-
-    ////////////
-    // Sphere //
-    ////////////
-
-    volcart::WriteMesh(
-        "SphereWithSmoothedNormals.obj",
-        volcart::ITKMeshToMesh(
-            volcart::meshing::SmoothNormals(Sphere.itkMesh(), factor)));
-
-    //////////
-    // Cone //
-    //////////
-
-    volcart::WriteMesh(
-        "ConeWithSmoothedNormals.obj",
-        volcart::ITKMeshToMesh(
-            volcart::meshing::SmoothNormals(Cone.itkMesh(), factor)));
+    constexpr double radius{2};
+    for (const auto& [name, shape] : shapes) {
+        const auto smoothed =
+            volcart::meshing::SmoothNormals(shape->mesh(), radius);
+        volcart::WriteMesh(name + "WithSmoothedNormals.obj", smoothed);
+    }
 
     return EXIT_SUCCESS;
 }
