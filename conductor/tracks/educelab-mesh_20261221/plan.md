@@ -142,8 +142,8 @@ captured before any change is the end-to-end check.
   - Everything except `PPMGeneratorTest.RegressionTest`, which also fails on `develop` in the arm64 CI container
 - [x] Documentation updated (if applicable)
   - `docs/pages/apps-list.md`, `docs/pages/graphs.md`, `CLAUDE.md`, `conductor/tech-stack.md`, `CONTEXT.md` and ADRs 0001–0002
-- [ ] Ready for review
-  - The work after `aa4e4145` exists only as unsigned snapshots, because commit signing failed while the user was away. Replaying them as signed commits is the last step
+- [x] Ready for review
+  - Phases 2–6 were done while the user was away. Their verifications are recorded above and await the user's review
 
 ---
 
