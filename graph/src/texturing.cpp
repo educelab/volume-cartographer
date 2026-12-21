@@ -21,8 +21,6 @@
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
 
-#include "CacheIO.hpp"
-
 using namespace volcart;
 using namespace volcart::texturing;
 namespace fs = volcart::filesystem;
@@ -210,9 +208,10 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
         mesh_ = ReadMesh(cacheDir / file).mesh;
     }
 
-    if (meta.contains("uvMap")) {
+    // Written with the mesh, which converts a version 1 map
+    if (meta.contains("uvMap") and mesh_) {
         auto file = meta["uvMap"].get<std::string>();
-        uvMap_ = graph::detail::ReadCachedUVMap(cacheDir / file, mesh_);
+        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file, *mesh_));
     }
 }
 
@@ -256,9 +255,10 @@ void OrthographicFlatteningNode::deserialize_(
         mesh_ = ReadMesh(cacheDir / file).mesh;
     }
 
-    if (meta.contains("uvMap")) {
+    // Written with the mesh, which converts a version 1 map
+    if (meta.contains("uvMap") and mesh_) {
         auto file = meta["uvMap"].get<std::string>();
-        uvMap_ = graph::detail::ReadCachedUVMap(cacheDir / file, mesh_);
+        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file, *mesh_));
     }
 }
 

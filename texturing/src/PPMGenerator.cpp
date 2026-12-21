@@ -161,16 +161,13 @@ auto PPMGenerator::compute() -> PerPixelMap::Pointer
             auto v2v0 = xyzPts[2] - xyzPts[0];
             xyzNorm = cv::normalize(v1v0.cross(v2v0));
         } else {
-            const auto& nA = workingMesh_->vertex(a).normal;
-            const auto& nB = workingMesh_->vertex(b).normal;
-            const auto& nC = workingMesh_->vertex(c).normal;
-            if (not nA or not nB or not nC) {
-                throw std::runtime_error(
-                    "Performing smooth shading but missing vertex normal");
-            }
+            // compute() filled in any missing normals
+            const auto& nA = *workingMesh_->vertex(a).normal;
+            const auto& nB = *workingMesh_->vertex(b).normal;
+            const auto& nC = *workingMesh_->vertex(c).normal;
             xyzNorm = BarycentricNormalInterpolation(
-                baryCoord, {(*nA)[0], (*nA)[1], (*nA)[2]},
-                {(*nB)[0], (*nB)[1], (*nB)[2]}, {(*nC)[0], (*nC)[1], (*nC)[2]});
+                baryCoord, {nA[0], nA[1], nA[2]}, {nB[0], nB[1], nB[2]},
+                {nC[0], nC[1], nC[2]});
         }
 
         // Assign the cell index to the cell map

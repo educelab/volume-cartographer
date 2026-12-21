@@ -9,11 +9,25 @@
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
 
-#include "CacheIO.hpp"
-
 using namespace volcart;
 namespace fs = volcart::filesystem;
 namespace el = educelab;
+
+namespace
+{
+// Version 1 UV maps need the mesh's faces, which the UV map nodes don't have,
+// so they recompute instead
+auto ReadCachedUVMap(const fs::path& path) -> UVMap::Pointer
+{
+    if (io::UVMapFileVersion(path) == 1) {
+        Logger()->info(
+            "Ignoring version 1 UV map cache, which will be recomputed: {}",
+            path.string());
+        return nullptr;
+    }
+    return UVMap::New(io::ReadUVMap(path));
+}
+}  // namespace
 
 // Enum conversions
 namespace volcart
@@ -346,7 +360,7 @@ void RotateUVMapNode::deserialize_(
     theta_ = meta["theta"].get<double>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = graph::detail::ReadCachedUVMap(cacheDir / uvMapFile);
+        uvMapOut_ = ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -382,7 +396,7 @@ void FlipUVMapNode::deserialize_(
     axis_ = meta["flipAxis"].get<FlipAxis>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = graph::detail::ReadCachedUVMap(cacheDir / uvMapFile);
+        uvMapOut_ = ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -421,7 +435,7 @@ void AlignUVMapToAxisNode::deserialize_(
     axis_ = meta["axis"].get<UVMap::AlignmentAxis>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = graph::detail::ReadCachedUVMap(cacheDir / uvMapFile);
+        uvMapOut_ = ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
