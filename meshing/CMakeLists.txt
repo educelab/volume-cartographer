@@ -109,6 +109,9 @@ set(MESH_VTK_TEST_RES
     test/res/VTKToMesh_Sphere.obj
     test/res/VTKToMesh_Cone.obj
 )
+set(ACVD_TEST_RES
+    test/res/ACVD_Arch_Isotropic.obj
+)
 set(SMOOTH_NORMALS_TEST_RES
     test/res/PlaneWithSmoothedNormals.obj
     test/res/CubeWithSmoothedNormals.obj
@@ -133,6 +136,7 @@ set(ORDERED_POINT_SET_MESHER_TEST_RES
 
 set(MESHING_TEST_RES
     ${MESH_VTK_TEST_RES}
+    ${ACVD_TEST_RES}
     ${RAYTRACE_EXAMPLE_TEST_RES}
     ${RESAMPLED_POINT_CLOUD_TEST_RES}
     ${SMOOTH_NORMALS_TEST_RES}
