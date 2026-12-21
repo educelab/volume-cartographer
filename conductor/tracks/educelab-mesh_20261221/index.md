@@ -1,7 +1,7 @@
 # Track: Adopt educelab::Mesh as the Canonical Mesh Type
 
 **ID:** educelab-mesh_20261221
-**Status:** Pending
+**Status:** In Progress
 **GitHub Issue:** [#139](https://github.com/educelab/volume-cartographer/issues/139)
 
 ## Documents

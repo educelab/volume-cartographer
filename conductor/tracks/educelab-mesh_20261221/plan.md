@@ -3,7 +3,7 @@
 **Track ID:** educelab-mesh_20261221
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-21
-**Status:** [ ] Not Started
+**Status:** [~] In Progress
 
 ## Overview
 
@@ -18,7 +18,11 @@ captured before any change is the end-to-end check.
 
 ### Tasks
 
-- [ ] Task 1.1: On current `develop`, run `vc_render` on a copy of `Testing.volpkg` (`-s local-reslice-particle-sim`). Keep the OBJ, TIF, PPM and the render cache, including its v1 `.uvm` files, outside the repo. Record the location and the TIF/PPM SHA-256s in this plan
+- [x] Task 1.1: On current `develop`, run `vc_render` on a copy of `Testing.volpkg` (`-s local-reslice-particle-sim`). Keep the OBJ, TIF, PPM and the render cache, including its v1 `.uvm` files, outside the repo. Record the location and the TIF/PPM SHA-256s in this plan
+  - Location: `~/temp/vc-educelab-mesh-baseline/` (built from `e74cda61` in the `vc-dev` arm64 container, RelWithDebInfo). Command: `vc_render -v Testing.volpkg -s local-reslice-particle-sim -o out.obj --output-ppm out.ppm`. The cache is `Testing.volpkg/renders/20261221180528/`. Two runs gave identical files
+  - `out.tif`: `0e5cae1899ea6e55cb3006249e00111b9f5689348eda9daa78da361f74eb5329`
+  - `out.ppm`: `a138bd4611182b9da2879c3b7cddcbf2d35f939444b64ca4b2f23ea96a3aabba`
+  - `out.obj`: `805435b5eb80299336720afb870a41fefb77623cc675efe994c64c49528a82b1`
 - [ ] Task 1.2: Bump the libcore pin from v0.3.0-rc.1 to rc.3 in the CI workflows and the Dockerfile
 - [ ] Task 1.3: Commit `CONTEXT.md`. Write ADR 0001 (`educelab::Mesh` is canonical, `ITKMesh` removed, area-weighted normals kept) and ADR 0002 (`volcart::UVMap` subclasses libcore's per-wedge `UVMap` in double precision; `.uvm` v2). Add `docs/adr` to `DOXYGEN_EXCLUDE`
 
