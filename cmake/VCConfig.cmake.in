@@ -25,7 +25,6 @@ include(${ITK_USE_FILE})
 
 ### VTK ###
 find_dependency(VTK @VTK_VERSION_MAJOR@.@VTK_VERSION_MINOR@ QUIET REQUIRED)
-include(${VTK_USE_FILE})
 
 ### ACVD ###
 find_package(ACVD @ACVD_VERSION@ QUIET REQUIRED)
