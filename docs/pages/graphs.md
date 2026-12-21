@@ -19,6 +19,21 @@ int main()
 }
 ```
 
+## Cached results
+
+A render saved in a Volume Package caches each node's results next to its 
+`graph.json`: meshes as OBJ files and UV maps as `.uvm` files. Renders saved by 
+older versions still load. Their `.uvm` files use version 1 of the format, 
+which stores one UV per vertex:
+
+- The flattening nodes (volcart::ABFNode and 
+  volcart::OrthographicFlatteningNode) convert it using the mesh cached beside 
+  it.
+- The rotate, flip and align UV map nodes have no mesh when they load, so they 
+  ignore it and compute the UV map again the next time they run.
+
+Saving the graph again writes version 2 files.
+
 ## Building a graph
 
 See 
