@@ -6,7 +6,7 @@
 #include <vtkPolyData.h>
 #include <vtkSmartPointer.h>
 
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 using namespace volcart;
 using namespace texturing;
@@ -25,8 +25,7 @@ auto OrthographicProjectionFlattening::compute() -> ITKMesh::Pointer
     DeepCopy(mesh_, output_);
 
     // convert input mesh to vtkMesh
-    const auto vtkMesh = vtkSmartPointer<vtkPolyData>::New();
-    vcm::ITK2VTK(mesh_, vtkMesh);
+    const auto vtkMesh = vcm::MeshToVTK(ITKMeshToMesh(mesh_));
     cv::Vec3d origin, xAxis, yAxis, zAxis;
 
     // Computes the OBB and returns the 3 axes

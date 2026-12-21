@@ -3,7 +3,7 @@ project(libvc_meshing VERSION ${VC_VERSION} LANGUAGES CXX)
 set(srcs
     src/ACVD.cpp
     src/CalculateNormals.cpp
-    src/ITK2VTK.cpp
+    src/MeshToVTK.cpp
     src/ScaleMesh.cpp
     src/SmoothNormals.cpp
     src/ManifoldCleanup.cpp
@@ -68,7 +68,7 @@ if(VC_BUILD_TESTS)
 set(test_srcs
     test/CalculateNormalsTest.cpp
     test/OrderedResamplingTest.cpp
-    test/ITK2VTKTest.cpp
+    test/MeshToVTKTest.cpp
     test/ManifoldCleanupTest.cpp
     test/NonManifoldTest.cpp
     test/ScaleMeshTest.cpp
@@ -97,16 +97,16 @@ endforeach()
 
 # Copy testing resources to bin/ directory
 set(ITK_VTK_TEST_RES
-    test/res/ITKPlaneMeshConvertedToVTK.ply
-    test/res/ITKCubeMeshConvertedToVTK.ply
-    test/res/ITKArchMeshConvertedToVTK.ply
-    test/res/ITKSphereMeshConvertedToVTK.ply
-    test/res/ITKConeMeshConvertedToVTK.ply
-    test/res/VTKPlaneMeshConvertedToITK.obj
-    test/res/VTKCubeMeshConvertedToITK.obj
-    test/res/VTKArchMeshConvertedToITK.obj
-    test/res/VTKSphereMeshConvertedToITK.obj
-    test/res/VTKConeMeshConvertedToITK.obj
+    test/res/MeshToVTK_Plane.ply
+    test/res/MeshToVTK_Cube.ply
+    test/res/MeshToVTK_Arch.ply
+    test/res/MeshToVTK_Sphere.ply
+    test/res/MeshToVTK_Cone.ply
+    test/res/VTKToMesh_Plane.obj
+    test/res/VTKToMesh_Cube.obj
+    test/res/VTKToMesh_Arch.obj
+    test/res/VTKToMesh_Sphere.obj
+    test/res/VTKToMesh_Cone.obj
 )
 set(SMOOTH_NORMALS_TEST_RES
     test/res/PlaneWithSmoothedNormals.obj

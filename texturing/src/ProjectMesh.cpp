@@ -15,7 +15,7 @@
 
 #include "vc/core/util/BarycentricCoordinates.hpp"
 #include "vc/core/util/Iteration.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 static constexpr std::uint8_t MASK_TRUE{255};
 
@@ -85,8 +85,7 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
     }
 
     // Convert input mesh to VTK
-    auto vtkMesh = vtkSmartPointer<vtkPolyData>::New();
-    vcm::ITK2VTK(inputMesh_, vtkMesh);
+    auto vtkMesh = vcm::MeshToVTK(ITKMeshToMesh(inputMesh_));
 
     // Computes the OBB and returns the 3 axes relative to the box
     cv::Vec3d origin, b0, b1, b2;

@@ -10,7 +10,7 @@
 
 #include "vc/core/util/BarycentricCoordinates.hpp"
 #include "vc/core/util/ImageConversion.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 #include "vc/meshing/UVMapToITKMesh.hpp"
 
 using namespace volcart;
@@ -81,12 +81,10 @@ auto AlignmentMarkerGenerator::compute() -> std::vector<cv::Mat>
         uv2mesh.setMesh(itkMesh);
         uv2mesh.setUVMap(m.uv);
         auto uvMesh = uv2mesh.compute();
-        auto vtkUVMesh = vtkSmartPointer<vtkPolyData>::New();
-        vcm::ITK2VTK(uvMesh, vtkUVMesh);
+        auto vtkUVMesh = vcm::MeshToVTK(ITKMeshToMesh(uvMesh));
 
         // Convert input mesh to vtkPolydata for OBBTree
-        auto vtkMesh = vtkSmartPointer<vtkPolyData>::New();
-        vcm::ITK2VTK(itkMesh, vtkMesh);
+        auto vtkMesh = vcm::MeshToVTK(m.mesh);
 
         // Build obbtree for original mesh
         cv::Vec3d origin, b0, b1, b2;

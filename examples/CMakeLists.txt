@@ -4,8 +4,8 @@ target_link_libraries(vc_abf_example VC::core VC::texturing)
 add_executable(vc_acvd_example src/ACVDExample.cpp)
 target_link_libraries(vc_acvd_example VC::core VC::meshing)
 
-add_executable(vc_itk2vtk_example src/ITK2VTKExample.cpp)
-target_link_libraries(vc_itk2vtk_example VC::core VC::meshing)
+add_executable(vc_mesh_to_vtk_example src/MeshToVTKExample.cpp)
+target_link_libraries(vc_mesh_to_vtk_example VC::core VC::meshing)
 
 add_executable(vc_obj_writer_example src/OBJWriterExample.cpp)
 target_link_libraries(vc_obj_writer_example VC::core)

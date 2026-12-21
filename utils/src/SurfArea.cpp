@@ -11,7 +11,7 @@
 #include "vc/core/io/FileFilters.hpp"
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/types/VolumePkg.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 #include "vc/meshing/OrderedPointSetMesher.hpp"
 
 using namespace volcart;
@@ -27,11 +27,11 @@ auto main(const int argc, char** argv) -> int
     // Load the VolumePkg
     VolumePkg vpkg(argv[1]);
 
-    ITKMesh::Pointer mesh;
+    Mesh::Pointer mesh;
     std::string segID;
     if (IsFileType(argv[2], {"obj", "ply"})) {
         // Load the mesh
-        const auto [mesh, uv, texture] = ReadMesh(argv[2]);
+        mesh = ReadMesh(argv[2]).mesh;
     } else {
         // Get the segmentation
         segID = argv[2];
@@ -40,11 +40,10 @@ auto main(const int argc, char** argv) -> int
         // Mesh the point cloud
         OrderedPointSetMesher mesher;
         mesher.setPointSet(seg->getPointSet());
-        mesh = mesher.compute();
+        mesh = ITKMeshToMesh(mesher.compute());
     }
 
-    const auto smoothVTK = vtkPolyData::New();
-    ITK2VTK(mesh, smoothVTK);
+    const auto smoothVTK = MeshToVTK(mesh);
 
     const auto smooth = vtkSmoothPolyDataFilter::New();
     smooth->SetInputData(smoothVTK);

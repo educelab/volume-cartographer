@@ -28,7 +28,7 @@
 #include "vc/core/util/ImageConversion.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/String.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 #include "CannyThread.hpp"
 #include "CannyViewerWindow.hpp"
@@ -164,7 +164,7 @@ auto main(int argc, char* argv[]) -> int
     std::vector<vtkSmartPointer<vtkPolyData>> meshes;
     for (const auto& meshPath : cannySettings.fromMeshes) {
         auto meshFile = vc::ReadMesh(meshPath);
-        auto vtkMesh = vcm::ITK2VTK(vc::MeshToITKMesh(meshFile.mesh));
+        auto vtkMesh = vcm::MeshToVTK(meshFile.mesh);
         meshes.push_back(vtkMesh);
     }
 

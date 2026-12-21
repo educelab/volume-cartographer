@@ -17,7 +17,7 @@
 #include <vtkPolyData.h>
 #include <vtkPolyDataNormals.h>
 
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 using namespace volcart;
 using namespace volcart::meshing;
@@ -64,8 +64,7 @@ auto ACVD::compute() -> ITKMesh::Pointer
 void ACVD::compute_isotropic_()
 {
     // Convert to polydata
-    vtkNew<vtkPolyData> vtkMesh;
-    ITK2VTK(inputMesh_, vtkMesh);
+    auto vtkMesh = MeshToVTK(ITKMeshToMesh(inputMesh_));
 
     // ACVD's vtkSurface class used for resampling
     vtkNew<vtkSurface> mesh;
@@ -155,15 +154,13 @@ void ACVD::compute_isotropic_()
     cleaner->SetInputData(vtkOut);
     cleaner->Update();
 
-    outputMesh_ = ITKMesh::New();
-    VTK2ITK(cleaner->GetOutput(), outputMesh_);
+    outputMesh_ = MeshToITKMesh(VTKToMesh(cleaner->GetOutput()));
 }
 
 void ACVD::compute_anisotropic_()
 {
     // Convert to polydata
-    vtkNew<vtkPolyData> vtkMesh;
-    ITK2VTK(inputMesh_, vtkMesh);
+    auto vtkMesh = MeshToVTK(ITKMeshToMesh(inputMesh_));
 
     vtkNew<vtkSurface> mesh;
     mesh->CreateFromPolyData(vtkMesh);
@@ -199,8 +196,7 @@ void ACVD::compute_anisotropic_()
     cleaner->SetInputData(vtkOut);
     cleaner->Update();
 
-    outputMesh_ = ITKMesh::New();
-    VTK2ITK(cleaner->GetOutput(), outputMesh_);
+    outputMesh_ = MeshToITKMesh(VTKToMesh(cleaner->GetOutput()));
 }
 
 auto ACVD::mode() const -> ACVD::Mode { return mode_; }

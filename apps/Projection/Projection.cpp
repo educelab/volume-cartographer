@@ -27,7 +27,7 @@
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 namespace po = boost::program_options;
 namespace fs = volcart::filesystem;
@@ -156,7 +156,7 @@ auto main(int argc, char* argv[]) -> int
     std::vector<vtkSmartPointer<vtkPolyData>> meshes;
     for (const auto& meshPath : meshPaths) {
         auto meshFile = vc::ReadMesh(meshPath);
-        auto vtkMesh = vcm::ITK2VTK(vc::MeshToITKMesh(meshFile.mesh));
+        auto vtkMesh = vcm::MeshToVTK(meshFile.mesh);
         meshes.push_back(vtkMesh);
     }
 

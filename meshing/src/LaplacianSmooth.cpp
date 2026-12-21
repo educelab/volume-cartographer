@@ -3,7 +3,7 @@
 #include <vtkSmoothPolyDataFilter.h>
 
 #include "vc/meshing/CalculateNormals.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 using namespace volcart;
 using namespace volcart::meshing;
@@ -31,7 +31,7 @@ auto LaplacianSmooth::boundarySmoothing() const -> bool
 
 auto LaplacianSmooth::compute() -> ITKMesh::Pointer
 {
-    auto vtkMesh = ITK2VTK(input_);
+    auto vtkMesh = MeshToVTK(ITKMeshToMesh(input_));
     auto smoother = vtkSmartPointer<vtkSmoothPolyDataFilter>::New();
     smoother->SetInputData(vtkMesh);
     smoother->SetNumberOfIterations(static_cast<int>(iters_));
@@ -41,7 +41,7 @@ auto LaplacianSmooth::compute() -> ITKMesh::Pointer
     smoother->SetEdgeAngle(edgeAngle_);
     smoother->SetBoundarySmoothing(static_cast<vtkTypeBool>(boundarySmooth_));
     smoother->Update();
-    output_ = VTK2ITK(smoother->GetOutput());
+    output_ = MeshToITKMesh(VTKToMesh(smoother->GetOutput()));
 
     // Recalculate the normals on the mesh
     CalculateNormals normals;
