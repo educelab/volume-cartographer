@@ -1,6 +1,7 @@
 #include "vc/core/shapes/ShapePrimitive.hpp"
 
 #include <array>
+#include <tuple>
 
 using namespace volcart;
 using namespace volcart::shapes;
@@ -11,37 +12,23 @@ ShapePrimitive::ShapePrimitive()
 }
 
 ///// Type Conversions /////
-// return an itk mesh
+auto ShapePrimitive::mesh() -> Mesh::Pointer
+{
+    auto output = Mesh::New();
+    for (const auto& p : points_) {
+        Mesh::Vertex v{p.x, p.y, p.z};
+        v.normal = educelab::Vec<double, 3>{p.nx, p.ny, p.nz};
+        std::ignore = output->insert_vertex(v);
+    }
+    for (const auto& c : cells_) {
+        std::ignore = output->insert_face(c.v1, c.v2, c.v3);
+    }
+    return output;
+}
+
 auto ShapePrimitive::itkMesh() -> ITKMesh::Pointer
 {
-    auto output = ITKMesh::New();
-
-    // points + normals
-    ITKPoint point;
-    ITKPixel normal;
-    for (std::size_t pId = 0; pId < points_.size(); ++pId) {
-        point[0] = points_[pId].x;
-        point[1] = points_[pId].y;
-        point[2] = points_[pId].z;
-        normal[0] = points_[pId].nx;
-        normal[1] = points_[pId].ny;
-        normal[2] = points_[pId].nz;
-
-        output->SetPoint(pId, point);
-        output->SetPointData(pId, normal);
-    }
-
-    // cells
-    ITKCell::CellAutoPointer cell;
-    for (std::size_t cId = 0; cId < cells_.size(); ++cId) {
-        cell.TakeOwnership(new ITKTriangle);
-        cell->SetPointId(0, cells_[cId].v1);
-        cell->SetPointId(1, cells_[cId].v2);
-        cell->SetPointId(2, cells_[cId].v3);
-        output->SetCell(cId, cell);
-    }
-
-    return output;
+    return MeshToITKMesh(mesh());
 }
 
 // initialize a vtk mesh //

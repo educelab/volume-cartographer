@@ -96,7 +96,8 @@ constexpr auto NOT_MANIFOLD = "Input mesh is not manifold.";
 TEST(ABFManifoldTest, RejectsBowtieVertex)
 {
     for (const auto useABF : {true, false}) {
-        const auto error = FlattenError(volcart::testing::BowtieDisk(), useABF);
+        const auto error =
+            FlattenError(MeshToITKMesh(volcart::testing::BowtieDisk()), useABF);
         ExpectContains(error, NOT_MANIFOLD);
         ExpectContains(error, "bowtie vertices: 1 (first: 2)");
     }
@@ -104,14 +105,16 @@ TEST(ABFManifoldTest, RejectsBowtieVertex)
 
 TEST(ABFManifoldTest, RejectsOverusedEdge)
 {
-    const auto error = FlattenError(volcart::testing::OverusedEdgeDisk());
+    const auto error =
+        FlattenError(MeshToITKMesh(volcart::testing::OverusedEdgeDisk()));
     ExpectContains(error, NOT_MANIFOLD);
     ExpectContains(error, "overused edges: 1 (first: 12-13)");
 }
 
 TEST(ABFManifoldTest, RejectsDegenerateFace)
 {
-    const auto error = FlattenError(volcart::testing::DegenerateFaceDisk());
+    const auto error =
+        FlattenError(MeshToITKMesh(volcart::testing::DegenerateFaceDisk()));
     ExpectContains(error, NOT_MANIFOLD);
     ExpectContains(error, "degenerate faces: 1 (first: 32)");
 }
@@ -136,10 +139,11 @@ TEST(ABFManifoldTest, RejectsOneSidedMesh)
 
 TEST(ABFManifoldTest, FlattensInconsistentWinding)
 {
-    const auto numFaces = volcart::testing::CleanDisk()->GetNumberOfCells();
+    const auto numFaces =
+        MeshToITKMesh(volcart::testing::CleanDisk())->GetNumberOfCells();
     for (std::size_t f = 0; f < numFaces; ++f) {
         for (const int start : {0, 1, 2}) {
-            const auto mesh = volcart::testing::CleanDisk();
+            const auto mesh = MeshToITKMesh(volcart::testing::CleanDisk());
             RewindFace(mesh, f, start, true);
             AngleBasedFlattening abf(mesh);
             ASSERT_NO_THROW(abf.compute()) << "face " << f;
@@ -150,7 +154,7 @@ TEST(ABFManifoldTest, FlattensInconsistentWinding)
 
 TEST(ABFManifoldTest, RejectsUnusedVertex)
 {
-    auto mesh = volcart::testing::CleanDisk();
+    auto mesh = MeshToITKMesh(volcart::testing::CleanDisk());
     mesh->SetPoint(25, ITKPoint());
     ASSERT_TRUE(FindNonManifold(mesh).isManifold());
     for (const auto useABF : {true, false}) {
@@ -185,7 +189,8 @@ TEST(ABFManifoldTest, RejectsMeshEmptiedByCleanup)
 
 TEST(ABFManifoldTest, RejectsRawACVDMesh)
 {
-    const auto error = FlattenError(ReadMesh("ACVDBowtie.obj").mesh);
+    const auto error =
+        FlattenError(MeshToITKMesh(ReadMesh("ACVDBowtie.obj").mesh));
     ExpectContains(error, NOT_MANIFOLD);
     ExpectContains(error, "bowtie vertices: 1 (first: 64)");
 }
@@ -193,7 +198,7 @@ TEST(ABFManifoldTest, RejectsRawACVDMesh)
 // Part of a real ACVD result that ABF couldn't flatten (#151)
 TEST(ABFManifoldTest, FlattensCleanedACVDMesh)
 {
-    const auto mesh = ReadMesh("ACVDBowtie.obj").mesh;
+    const auto mesh = MeshToITKMesh(ReadMesh("ACVDBowtie.obj").mesh);
     ASSERT_EQ(FindNonManifold(mesh).vertices.size(), 1U);
 
     ManifoldCleanup cleanup;
@@ -212,6 +217,6 @@ TEST(ABFManifoldTest, FlattensCleanedACVDMesh)
         const auto p = flat->GetPoint(i);
         EXPECT_TRUE(std::isfinite(p[0]) and std::isfinite(p[2])) << i;
     }
-    const auto area = meshmath::SurfaceArea(clean);
-    EXPECT_NEAR(meshmath::SurfaceArea(flat), area, area * 1e-9);
+    const auto area = meshmath::SurfaceArea(ITKMeshToMesh(clean));
+    EXPECT_NEAR(meshmath::SurfaceArea(ITKMeshToMesh(flat)), area, area * 1e-9);
 }

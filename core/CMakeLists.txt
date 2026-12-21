@@ -4,10 +4,6 @@ project(libvc_core VERSION ${VC_VERSION} LANGUAGES CXX)
 include(CheckMemMap)
 
 set(io_srcs
-    src/OBJReader.cpp
-    src/OBJWriter.cpp
-    src/PLYReader.cpp
-    src/PLYWriter.cpp
     src/SkyscanMetadataIO.cpp
     src/TIFFIO.cpp
     src/UVMapIO.cpp
@@ -166,19 +162,16 @@ set(test_srcs
     test/LRUCacheTest.cpp
     test/NeighborhoodOffsetsTest.cpp
     test/NeighborhoodSamplingTest.cpp
-    test/OBJWriterTest.cpp
     test/MetadataTest.cpp
     test/UVMapTest.cpp
     test/UVMapIOTest.cpp
-    test/PLYWriterTest.cpp
     test/PointSetTest.cpp
     test/PointSetIOTest.cpp
     test/OrderedPointSetTest.cpp
     test/OrderedPointSetIOTest.cpp
-    test/PLYReaderTest.cpp
     test/FloatComparisonTest.cpp
     test/PerPixelMapTest.cpp
-    test/OBJReaderTest.cpp
+    test/MeshIOTest.cpp
     test/NDArrayTest.cpp
     test/VolumeMaskTest.cpp
     test/VolumeInterpolationTest.cpp

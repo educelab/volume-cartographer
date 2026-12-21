@@ -10,7 +10,6 @@
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/UVMapIO.hpp"
 #include "vc/core/types/Exceptions.hpp"
-#include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/UVMap.hpp"
 
@@ -56,10 +55,7 @@ auto ParseV1(const std::string& path) -> V1Contents
     return out;
 }
 
-auto ReadV1Mesh() -> Mesh::Pointer
-{
-    return ITKMeshToMesh(ReadMesh(V1_MESH).mesh);
-}
+auto ReadV1Mesh() -> Mesh::Pointer { return ReadMesh(V1_MESH).mesh; }
 
 // A map with a seam, two charts, a quad and an unmapped corner
 auto SampleMap() -> UVMap

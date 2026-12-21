@@ -1,13 +1,12 @@
 #include <iostream>
 
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/shapes/Arch.hpp"
 #include "vc/core/shapes/Plane.hpp"
 #include "vc/meshing/OrderedResampling.hpp"
 
 auto main() -> int
 {
-    volcart::io::OBJWriter writer;
 
     volcart::shapes::Plane plane(10, 10);
     int width = plane.orderedWidth();
@@ -17,9 +16,9 @@ auto main() -> int
     orderedResampling.setMesh(plane.itkMesh(), width, height);
     orderedResampling.compute();
 
-    writer.setPath("OrderedResampling_Plane.obj");
-    writer.setMesh(orderedResampling.getOutputMesh());
-    writer.write();
+    volcart::WriteMesh(
+        "OrderedResampling_Plane.obj",
+        volcart::ITKMeshToMesh(orderedResampling.getOutputMesh()));
 
     volcart::shapes::Arch arch(20, 20);
     width = arch.orderedWidth();
@@ -28,9 +27,9 @@ auto main() -> int
     orderedResampling.setMesh(arch.itkMesh(), width, height);
     orderedResampling.compute();
 
-    writer.setPath("OrderedResampling_Arch.obj");
-    writer.setMesh(orderedResampling.getOutputMesh());
-    writer.write();
+    volcart::WriteMesh(
+        "OrderedResampling_Arch.obj",
+        volcart::ITKMeshToMesh(orderedResampling.getOutputMesh()));
 
     return EXIT_SUCCESS;
 }

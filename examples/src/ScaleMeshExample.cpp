@@ -5,7 +5,7 @@
  *          vc/testing/meshing.
  */
 
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/shapes/Arch.hpp"
 #include "vc/core/shapes/Cone.hpp"
 #include "vc/core/shapes/Cube.hpp"
@@ -45,7 +45,6 @@ auto main() -> int
     volcart::meshing::ScaleMesh(in_ConeITKMesh, out_ConeMesh, 3);
 
     // write scaled mesh results to file
-    volcart::io::OBJWriter writer;
 
     // cycle through the shapes and write
     int ShapeCounter = 0;
@@ -54,33 +53,27 @@ auto main() -> int
         if (ShapeCounter == 0) {
 
             // write itk meshes
-            writer.setMesh(out_PlaneMesh);
-            writer.setPath("ScaledPlaneMesh.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "ScaledPlaneMesh.obj", volcart::ITKMeshToMesh(out_PlaneMesh));
         } else if (ShapeCounter == 1) {
 
-            writer.setMesh(out_CubeMesh);
-            writer.setPath("ScaledCubeMesh.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "ScaledCubeMesh.obj", volcart::ITKMeshToMesh(out_CubeMesh));
         } else if (ShapeCounter == 2) {
 
-            writer.setMesh(out_ArchMesh);
-            writer.setPath("ScaledArchMesh.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "ScaledArchMesh.obj", volcart::ITKMeshToMesh(out_ArchMesh));
         } else if (ShapeCounter == 3) {
 
-            writer.setMesh(out_SphereMesh);
-            writer.setPath("ScaledSphereMesh.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "ScaledSphereMesh.obj", volcart::ITKMeshToMesh(out_SphereMesh));
         } else if (ShapeCounter == 4) {
 
-            writer.setMesh(out_ConeMesh);
-            writer.setPath("ScaledConeMesh.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "ScaledConeMesh.obj", volcart::ITKMeshToMesh(out_ConeMesh));
 
-            writer.setMesh(in_ConeITKMesh);
-            writer.setPath("Cone.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "Cone.obj", volcart::ITKMeshToMesh(in_ConeITKMesh));
         }
 
         ++ShapeCounter;

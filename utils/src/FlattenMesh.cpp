@@ -113,8 +113,8 @@ auto main(int argc, char** argv) -> int
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
     auto [mesh, uv, texture] = vc::ReadMesh(inputPath);
     vc::Logger()->info(
-        "Mesh Loaded || Vertices: {} || Faces: {}", mesh->GetNumberOfPoints(),
-        mesh->GetNumberOfCells());
+        "Mesh Loaded || Vertices: {} || Faces: {}", mesh->num_vertices(),
+        mesh->num_faces());
 
     // Run ABF
     vct::AngleBasedFlattening abf;
@@ -122,9 +122,9 @@ auto main(int argc, char** argv) -> int
     abf.setUseHLSCM(useHLSCM);
     abf.setSolver(solver);
     abf.setRepairOverlaps(parsed.count("repair-overlaps") > 0);
-    abf.setMesh(mesh);
+    abf.setMesh(vc::MeshToITKMesh(mesh));
     try {
-        mesh = abf.compute();
+        mesh = vc::ITKMeshToMesh(abf.compute());
     } catch (const std::exception& e) {
         vc::Logger()->error("Failed to flatten mesh: {}", e.what());
         return EXIT_FAILURE;

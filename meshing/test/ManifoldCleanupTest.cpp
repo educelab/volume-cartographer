@@ -151,7 +151,8 @@ void ExpectClean(const ITKMesh::Pointer& mesh)
 
 TEST(ManifoldCleanupTest, ManifoldMeshUnchanged)
 {
-    for (const auto& mesh : {CleanDisk(), shapes::Arch().itkMesh()}) {
+    for (const auto& mesh :
+         {MeshToITKMesh(CleanDisk()), shapes::Arch().itkMesh()}) {
         ManifoldCleanup cleanup;
         cleanup.setInputMesh(mesh);
         const auto out = cleanup.compute();
@@ -165,7 +166,7 @@ TEST(ManifoldCleanupTest, ManifoldMeshUnchanged)
 
 TEST(ManifoldCleanupTest, BowtieVertex)
 {
-    const auto mesh = BowtieDisk();
+    const auto mesh = MeshToITKMesh(BowtieDisk());
     ManifoldCleanup cleanup;
     cleanup.setInputMesh(mesh);
     const auto out = cleanup.compute();
@@ -180,13 +181,13 @@ TEST(ManifoldCleanupTest, BowtieVertex)
     }
 
     // The input isn't modified
-    ExpectSameMesh(mesh, BowtieDisk());
+    ExpectSameMesh(mesh, MeshToITKMesh(BowtieDisk()));
 }
 
 TEST(ManifoldCleanupTest, OverusedEdge)
 {
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(OverusedEdgeDisk());
+    cleanup.setInputMesh(MeshToITKMesh(OverusedEdgeDisk()));
     const auto out = cleanup.compute();
     ExpectClean(out);
     EXPECT_EQ(cleanup.removedFaces(), 3U);
@@ -197,9 +198,9 @@ TEST(ManifoldCleanupTest, OverusedEdge)
 TEST(ManifoldCleanupTest, DegenerateFace)
 {
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(DegenerateFaceDisk());
+    cleanup.setInputMesh(MeshToITKMesh(DegenerateFaceDisk()));
     const auto out = cleanup.compute();
-    ExpectSameMesh(out, CleanDisk());
+    ExpectSameMesh(out, MeshToITKMesh(CleanDisk()));
     EXPECT_EQ(cleanup.removedFaces(), 1U);
 }
 
@@ -207,7 +208,7 @@ TEST(ManifoldCleanupTest, DegenerateFace)
 TEST(ManifoldCleanupTest, MissingVertex)
 {
     for (const std::size_t other : {1, 13}) {
-        auto mesh = CleanDisk();
+        auto mesh = MeshToITKMesh(CleanDisk());
         ITKCell::CellAutoPointer cell;
         cell.TakeOwnership(new ITKTriangle);
         cell->SetPointId(0, other - 1);
@@ -215,7 +216,7 @@ TEST(ManifoldCleanupTest, MissingVertex)
         mesh->SetCell(32, cell);
         ManifoldCleanup cleanup;
         cleanup.setInputMesh(mesh);
-        ExpectSameMesh(cleanup.compute(), CleanDisk());
+        ExpectSameMesh(cleanup.compute(), MeshToITKMesh(CleanDisk()));
         EXPECT_EQ(cleanup.removedFaces(), 1U);
     }
 }
@@ -223,9 +224,9 @@ TEST(ManifoldCleanupTest, MissingVertex)
 TEST(ManifoldCleanupTest, KeepsLargestComponent)
 {
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(TwoComponents());
+    cleanup.setInputMesh(MeshToITKMesh(TwoComponents()));
     const auto out = cleanup.compute();
-    ExpectSameMesh(out, CleanDisk());
+    ExpectSameMesh(out, MeshToITKMesh(CleanDisk()));
     EXPECT_EQ(cleanup.removedFaces(), 2U);
     EXPECT_EQ(cleanup.removedComponents(), 1U);
     EXPECT_EQ(cleanup.removedComponentFaces(), 2U);
@@ -235,7 +236,7 @@ TEST(ManifoldCleanupTest, KeepsLargestComponent)
 TEST(ManifoldCleanupTest, CountsCausesSeparately)
 {
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(BowtieDisk());
+    cleanup.setInputMesh(MeshToITKMesh(BowtieDisk()));
     LogCapture log;
     cleanup.compute();
     EXPECT_EQ(cleanup.removedFaces(), 2U);
@@ -251,7 +252,7 @@ TEST(ManifoldCleanupTest, WarnsWhenDroppingLargePieces)
 {
     // The square is 2 of 34 faces
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(TwoComponents());
+    cleanup.setInputMesh(MeshToITKMesh(TwoComponents()));
     LogCapture log;
     cleanup.compute();
     EXPECT_EQ(
@@ -277,7 +278,7 @@ TEST(ManifoldCleanupTest, InfoWhenDroppingSmallPieces)
 TEST(ManifoldCleanupTest, LogsNothingWhenUnchanged)
 {
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(CleanDisk());
+    cleanup.setInputMesh(MeshToITKMesh(CleanDisk()));
     LogCapture log;
     cleanup.compute();
     EXPECT_EQ(log.str(), "");
@@ -288,7 +289,7 @@ TEST(ManifoldCleanupTest, RepeatsUntilStable)
 {
     // With these holes, vertex 6 is a bowtie. Removing the faces around it
     // makes vertex 7 one too, and fixing that cuts off the corner face.
-    const auto disk = CleanDisk();
+    const auto disk = MeshToITKMesh(CleanDisk());
     const auto mesh = DeepCopy(disk, true, false);
     std::size_t id{0};
     for (std::size_t f = 0; f < disk->GetNumberOfCells(); ++f) {
@@ -314,7 +315,7 @@ TEST(ManifoldCleanupTest, RepeatsUntilStable)
 TEST(ManifoldCleanupTest, OrientsConsistently)
 {
     // Include face 0, so that the result can't just follow the first face
-    auto mesh = CleanDisk();
+    auto mesh = MeshToITKMesh(CleanDisk());
     for (const std::size_t f : {0, 5, 6, 17, 31}) {
         FlipFace(mesh, f);
     }
@@ -325,7 +326,7 @@ TEST(ManifoldCleanupTest, OrientsConsistently)
     EXPECT_EQ(cleanup.removedFaces(), 0U);
 
     // Most faces wind around +Z, so all of them should
-    const auto expected = CleanDisk();
+    const auto expected = MeshToITKMesh(CleanDisk());
     for (std::size_t f = 0; f < expected->GetNumberOfCells(); ++f) {
         auto a = GetFace(out, f);
         auto b = GetFace(expected, f);
@@ -342,21 +343,21 @@ TEST(ManifoldCleanupTest, OrientsConsistently)
 
 TEST(ManifoldCleanupTest, DropsUnreferencedVertices)
 {
-    auto mesh = CleanDisk();
+    auto mesh = MeshToITKMesh(CleanDisk());
     mesh->SetPoint(25, ITKPoint());
     mesh->SetPointData(25, ITKPixel());
     ManifoldCleanup cleanup;
     cleanup.setInputMesh(mesh);
-    ExpectSameMesh(cleanup.compute(), CleanDisk());
+    ExpectSameMesh(cleanup.compute(), MeshToITKMesh(CleanDisk()));
     EXPECT_EQ(cleanup.removedFaces(), 0U);
 }
 
 TEST(ManifoldCleanupTest, CountsResetOnCompute)
 {
     ManifoldCleanup cleanup;
-    cleanup.setInputMesh(TwoComponents());
+    cleanup.setInputMesh(MeshToITKMesh(TwoComponents()));
     cleanup.compute();
-    cleanup.setInputMesh(CleanDisk());
+    cleanup.setInputMesh(MeshToITKMesh(CleanDisk()));
     cleanup.compute();
     EXPECT_EQ(cleanup.removedFaces(), 0U);
     EXPECT_EQ(cleanup.removedComponents(), 0U);

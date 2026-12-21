@@ -9,6 +9,7 @@
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/MeshIO.hpp"
+#include "vc/core/types/ITKMesh.hpp"
 
 namespace fs = volcart::filesystem;
 namespace po = boost::program_options;
@@ -72,7 +73,7 @@ auto main(int argc, char** argv) -> int
     std::cout << "Loading mesh..." << std::endl;
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
     auto meshGroup = vc::ReadMesh(inputPath);
-    auto mesh = meshGroup.mesh;
+    auto mesh = vc::MeshToITKMesh(meshGroup.mesh);
 
     // Setup composite transform
     auto compositeTrans = CompositeTransform::New();
@@ -121,7 +122,8 @@ auto main(int argc, char** argv) -> int
     // Write the new mesh
     std::cout << "Writing mesh..." << std::endl;
     fs::path outputPath = parsed["output-mesh"].as<std::string>();
-    vc::WriteMesh(outputPath, output, meshGroup.uv, meshGroup.texture);
+    vc::WriteMesh(
+        outputPath, vc::ITKMeshToMesh(output), meshGroup.uv, meshGroup.texture);
 
     ///// Write the final transformations /////
     if (parsed.count("output-tfm") > 0) {

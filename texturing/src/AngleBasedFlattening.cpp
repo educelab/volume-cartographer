@@ -347,7 +347,9 @@ auto AngleBasedFlattening::compute() -> ITKMesh::Pointer
     }
 
     // Scale mesh surface area to same as original
-    auto scale = std::sqrt(SurfaceArea(mesh_) / SurfaceArea(flatMesh));
+    auto scale = std::sqrt(
+        SurfaceArea(ITKMeshToMesh(mesh_)) /
+        SurfaceArea(ITKMeshToMesh(flatMesh)));
     Logger()->debug("Scaling output mesh by scale factor {:.5g}", scale);
     output_ = ITKMesh::New();
     ScaleMesh(flatMesh, output_, scale);

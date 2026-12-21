@@ -77,7 +77,8 @@ auto AlignmentMarkerGenerator::compute() -> std::vector<cv::Mat>
         auto h = marked.rows;
 
         // Convert UVMap -> mesh -> vtkMesh (for convenience)
-        uv2mesh.setMesh(m.mesh);
+        auto itkMesh = MeshToITKMesh(m.mesh);
+        uv2mesh.setMesh(itkMesh);
         uv2mesh.setUVMap(m.uv);
         auto uvMesh = uv2mesh.compute();
         auto vtkUVMesh = vtkSmartPointer<vtkPolyData>::New();
@@ -85,7 +86,7 @@ auto AlignmentMarkerGenerator::compute() -> std::vector<cv::Mat>
 
         // Convert input mesh to vtkPolydata for OBBTree
         auto vtkMesh = vtkSmartPointer<vtkPolyData>::New();
-        vcm::ITK2VTK(m.mesh, vtkMesh);
+        vcm::ITK2VTK(itkMesh, vtkMesh);
 
         // Build obbtree for original mesh
         cv::Vec3d origin, b0, b1, b2;

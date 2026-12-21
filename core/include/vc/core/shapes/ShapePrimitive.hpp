@@ -15,6 +15,7 @@
 #include <vtkSmartPointer.h>
 
 #include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/OrderedPointSet.hpp"
 #include "vc/core/types/PointSet.hpp"
 #include "vc/core/types/SimpleMesh.hpp"
@@ -42,7 +43,14 @@ class ShapePrimitive
 {
 public:
     /**@{*/
-    /** @brief Return the shape as an ITKMesh */
+    /** @brief Return the shape as a Mesh */
+    auto mesh() -> Mesh::Pointer;
+
+    /**
+     * @brief Return the shape as an ITKMesh
+     *
+     * Temporary, until every module uses Mesh. Removed with ITKMesh.
+     */
     ITKMesh::Pointer itkMesh();
 
     /** @brief Return the shape as a vtkPolyData*/

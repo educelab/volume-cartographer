@@ -1,6 +1,7 @@
 #include <cstddef>
 #include <iostream>
 #include <regex>
+#include <tuple>
 #include <vector>
 
 #include <boost/program_options.hpp>
@@ -8,7 +9,7 @@
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/FileFilters.hpp"
 #include "vc/core/io/MeshIO.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
@@ -157,28 +158,20 @@ auto main(int argc, char* argv[]) -> int
     // Convert to an ITKMesh
     if (writeMesh) {
         // Setup output mesh
-        auto mesh = ITKMesh::New();
+        auto mesh = Mesh::New();
 
         // Iterate over the ROI
         Logger()->info("Generating point set...");
-        ITKPoint pt;
-        ITKPixel normal;
         for (auto [y, x] : range2D(minY, maxY, minX, maxX)) {
             // Skip unmapped pixels
             if (!ppm.hasMapping(y, x)) {
                 continue;
             }
 
-            const auto id = mesh->GetNumberOfPoints();
             const auto& m = ppm.getMapping(y, x);
-            pt[0] = m[0];
-            pt[1] = m[1];
-            pt[2] = m[2];
-            normal[0] = m[3];
-            normal[1] = m[4];
-            normal[2] = m[5];
-            mesh->SetPoint(id, pt);
-            mesh->SetPointData(id, normal);
+            Mesh::Vertex v{m[0], m[1], m[2]};
+            v.normal = educelab::Vec<double, 3>{m[3], m[4], m[5]};
+            std::ignore = mesh->insert_vertex(v);
         }
 
         // Write the mesh

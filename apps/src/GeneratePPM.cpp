@@ -71,7 +71,7 @@ auto main(int argc, char* argv[]) -> int
     // Load mesh
     vc::Logger()->info("Loading mesh");
     auto meshFile = vc::ReadMesh(meshPath);
-    auto mesh = meshFile.mesh;
+    auto mesh = vc::MeshToITKMesh(meshFile.mesh);
     auto uvMap = meshFile.uv;
 
     // Reorient the surface normals

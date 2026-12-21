@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <iostream>
 
 #include <boost/program_options.hpp>
@@ -6,6 +7,7 @@
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/MeshIO.hpp"
+#include "vc/core/types/ITKMesh.hpp"
 #include "vc/core/util/FloatComparison.hpp"
 #include "vc/core/util/Logging.hpp"
 #include "vc/meshing/CalculateNormals.hpp"
@@ -152,10 +154,14 @@ auto main(int argc, char* argv[]) -> int
     // Compute mesh normals
     auto mesh = inputMesh.mesh;
     auto addNormals = parsed.count("disable-normal-generation") == 0;
-    if (addNormals and mesh->GetPointData()->empty()) {
+    bool hasNormals{false};
+    for (std::size_t i = 0; i < mesh->num_vertices() and not hasNormals; ++i) {
+        hasNormals = mesh->vertex(i).normal.has_value();
+    }
+    if (addNormals and not hasNormals) {
         Logger()->info("Computing surface normals...");
-        meshing::CalculateNormals normalGen(mesh);
-        mesh = normalGen.compute();
+        meshing::CalculateNormals normalGen(MeshToITKMesh(mesh));
+        mesh = ITKMeshToMesh(normalGen.compute());
     }
 
     // Setup mesh writer opts

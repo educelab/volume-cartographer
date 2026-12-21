@@ -180,7 +180,7 @@ auto ABFNode::serialize_(bool useCache, const fs::path& cacheDir)
     if (useCache and uvMap_ and not uvMap_->empty()) {
         io::WriteUVMap(cacheDir / "uvMap.uvm", *uvMap_);
         meta["uvMap"] = "uvMap.uvm";
-        WriteMesh(cacheDir / "uvMesh.obj", mesh_);
+        WriteMesh(cacheDir / "uvMesh.obj", ITKMeshToMesh(mesh_));
         meta["mesh"] = "uvMesh.obj";
     }
     return meta;
@@ -209,7 +209,7 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
 
     if (meta.contains("uvMesh")) {
         auto file = meta["uvMesh"].get<std::string>();
-        mesh_ = ReadMesh(cacheDir / file).mesh;
+        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / file).mesh);
     }
 }
 
@@ -238,7 +238,7 @@ auto OrthographicFlatteningNode::serialize_(
     if (useCache and uvMap_ and not uvMap_->empty()) {
         io::WriteUVMap(cacheDir / "uvMap.uvm", *uvMap_);
         meta["uvMap"] = "uvMap.uvm";
-        WriteMesh(cacheDir / "uvMesh.obj", mesh_);
+        WriteMesh(cacheDir / "uvMesh.obj", ITKMeshToMesh(mesh_));
         meta["mesh"] = "uvMesh.obj";
     }
     return meta;
@@ -254,7 +254,7 @@ void OrthographicFlatteningNode::deserialize_(
 
     if (meta.contains("uvMesh")) {
         auto file = meta["uvMesh"].get<std::string>();
-        mesh_ = ReadMesh(cacheDir / file).mesh;
+        mesh_ = MeshToITKMesh(ReadMesh(cacheDir / file).mesh);
     }
 }
 

@@ -4,6 +4,7 @@
 #pragma ide diagnostic ignored "cppcoreguidelines-avoid-magic-numbers"
 #include <cstdint>
 #include <iostream>
+#include <tuple>
 #include <vector>
 
 #include <QApplication>
@@ -21,8 +22,7 @@
 #include "vc/app_support/ProgressIndicator.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/MeshIO.hpp"
-#include "vc/core/io/PLYWriter.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/Volume.hpp"
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/core/util/ImageConversion.hpp"
@@ -164,7 +164,7 @@ auto main(int argc, char* argv[]) -> int
     std::vector<vtkSmartPointer<vtkPolyData>> meshes;
     for (const auto& meshPath : cannySettings.fromMeshes) {
         auto meshFile = vc::ReadMesh(meshPath);
-        auto vtkMesh = vcm::ITK2VTK(meshFile.mesh);
+        auto vtkMesh = vcm::ITK2VTK(vc::MeshToITKMesh(meshFile.mesh));
         meshes.push_back(vtkMesh);
     }
 
@@ -246,7 +246,7 @@ auto main(int argc, char* argv[]) -> int
 
     // Segment
     std::cout << "Segmenting surface..." << std::endl;
-    auto mesh = vc::ITKMesh::New();
+    auto mesh = vc::Mesh::New();
     cv::Vec3d first;
     cv::Vec3d middle;
     cv::Vec3d last;
@@ -268,7 +268,8 @@ auto main(int argc, char* argv[]) -> int
                     middle = {
                         static_cast<double>(x), static_cast<double>(y),
                         static_cast<double>(z)};
-                    mesh->SetPoint(mesh->GetNumberOfPoints(), middle.val);
+                    std::ignore =
+                        mesh->insert_vertex(middle[0], middle[1], middle[2]);
                 }
             }
             continue;
@@ -432,16 +433,13 @@ auto main(int argc, char* argv[]) -> int
             }
 
             middle = (first + last) / 2;
-            mesh->SetPoint(mesh->GetNumberOfPoints(), middle.val);
+            std::ignore = mesh->insert_vertex(middle[0], middle[1], middle[2]);
         }
     }
 
     // Write mesh
     std::cout << "Writing mesh..." << std::endl;
-    vc::io::PLYWriter writer;
-    writer.setMesh(mesh);
-    writer.setPath(outputPath);
-    writer.write();
+    vc::WriteMesh(outputPath, mesh);
 }
 
 #pragma clang diagnostic pop

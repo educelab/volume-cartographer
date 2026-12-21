@@ -2,7 +2,7 @@
 
 /** @file */
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::testing
 {
@@ -21,7 +21,7 @@ namespace volcart::testing
  * All faces wind counter-clockwise around +Z. Vertices are in row-major order,
  * so vertex 2 is in the middle of an edge and vertex 12 is in the center.
  */
-auto CleanDisk() -> ITKMesh::Pointer;
+auto CleanDisk() -> Mesh::Pointer;
 
 /**
  * @brief Disk with a one-face hole that touches the boundary at vertex 2
@@ -29,20 +29,20 @@ auto CleanDisk() -> ITKMesh::Pointer;
  * Vertex 2 is a bowtie: it joins two otherwise unconnected fans of one face
  * each. This is the defect that ACVD makes at small boundary features.
  */
-auto BowtieDisk() -> ITKMesh::Pointer;
+auto BowtieDisk() -> Mesh::Pointer;
 
 /** @brief Disk with an extra face (id 32) standing on the edge {12, 13} */
-auto OverusedEdgeDisk() -> ITKMesh::Pointer;
+auto OverusedEdgeDisk() -> Mesh::Pointer;
 
 /** @brief Disk with an extra face (id 32) which repeats vertex 12 */
-auto DegenerateFaceDisk() -> ITKMesh::Pointer;
+auto DegenerateFaceDisk() -> Mesh::Pointer;
 
 /**
  * @brief Disk with a separate, two-face square
  *
  * The square has the lowest vertex and face IDs.
  */
-auto TwoComponents() -> ITKMesh::Pointer;
+auto TwoComponents() -> Mesh::Pointer;
 /**@}*/
 
 }  // namespace volcart::testing

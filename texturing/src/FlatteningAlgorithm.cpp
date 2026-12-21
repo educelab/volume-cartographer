@@ -23,7 +23,9 @@ auto FlatteningAlgorithm::getUVMap() -> UVMap::Pointer
     auto vMax = bb->GetBounds()[5];
 
     // Set the UV map ratio and get linear scale factor
-    auto scale = sqrt(mm::SurfaceArea(mesh_) / mm::SurfaceArea(output_));
+    auto scale = sqrt(
+        mm::SurfaceArea(ITKMeshToMesh(mesh_)) /
+        mm::SurfaceArea(ITKMeshToMesh(output_)));
     auto aspectWidth = std::abs(uMax - uMin);
     auto aspectHeight = std::abs(vMax - vMin);
 

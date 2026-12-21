@@ -223,7 +223,7 @@ TEST(ABFOverlapTest, RepairDefaultsOff)
 TEST(ABFOverlapTest, RepairRemovesHelixOverlap)
 {
     auto mesh = HelixStrip().itkMesh();
-    const auto inArea = meshmath::SurfaceArea(mesh);
+    const auto inArea = meshmath::SurfaceArea(ITKMeshToMesh(mesh));
     for (const auto useABF : {true, false}) {
         SCOPED_TRACE("useABF: " + std::to_string(useABF));
         LogCapture log;
@@ -243,7 +243,8 @@ TEST(ABFOverlapTest, RepairRemovesHelixOverlap)
             EXPECT_DOUBLE_EQ(p[1], 0.0) << "point " << i;
             EXPECT_TRUE(std::isfinite(p[2])) << "point " << i;
         }
-        EXPECT_NEAR(meshmath::SurfaceArea(out), inArea, inArea * 1e-9);
+        EXPECT_NEAR(
+            meshmath::SurfaceArea(ITKMeshToMesh(out)), inArea, inArea * 1e-9);
     }
 }
 

@@ -10,7 +10,11 @@
  * @ingroup Util
  */
 
-#include "vc/core/types/ITKMesh.hpp"
+#include <algorithm>
+#include <cmath>
+#include <type_traits>
+
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshmath
 {
@@ -38,6 +42,6 @@ T TriangleArea(T a, T b, T c)
 }
 
 /** @brief Calculate the surface area of an ITKMesh */
-double SurfaceArea(const ITKMesh::Pointer& mesh);
+auto SurfaceArea(const Mesh::Pointer& mesh) -> double;
 
 }  // namespace volcart::meshmath

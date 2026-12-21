@@ -4,7 +4,6 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/io/OBJWriter.hpp"
 #include "vc/core/types/OrderedPointSet.hpp"
 #include "vc/core/types/SimpleMesh.hpp"
 #include "vc/meshing/OrderedPointSetMesher.hpp"

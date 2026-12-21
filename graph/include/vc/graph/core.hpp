@@ -259,6 +259,8 @@ private:
     bool cacheArgs_{false};
     /** Loaded file(s) */
     MeshReaderResult loaded_{};
+    /** Loaded mesh, for ports that still take an ITKMesh */
+    ITKMesh::Pointer loadedITK_;
 
 public:
     /** @brief Input path */

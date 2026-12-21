@@ -9,7 +9,7 @@
  * SmoothNormals().
  */
 
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/shapes/Arch.hpp"
 #include "vc/core/shapes/Cone.hpp"
 #include "vc/core/shapes/Cube.hpp"
@@ -31,53 +31,52 @@ auto main() -> int
     volcart::shapes::Cone Cone;
 
     // Declare our obj writer
-    volcart::io::OBJWriter mesh_writer;
 
     ///////////
     // Plane //
     ///////////
 
-    mesh_writer.setPath("PlaneWithSmoothedNormals.obj");
-    mesh_writer.setMesh(
-        volcart::meshing::SmoothNormals(Plane.itkMesh(), factor));
-    mesh_writer.write();
+    volcart::WriteMesh(
+        "PlaneWithSmoothedNormals.obj",
+        volcart::ITKMeshToMesh(
+            volcart::meshing::SmoothNormals(Plane.itkMesh(), factor)));
 
     //////////
     // Cube //
     //////////
 
     // using our writer;
-    mesh_writer.setPath("CubeWithSmoothedNormals.obj");
-    mesh_writer.setMesh(
-        volcart::meshing::SmoothNormals(Cube.itkMesh(), factor));
-    mesh_writer.write();
+    volcart::WriteMesh(
+        "CubeWithSmoothedNormals.obj",
+        volcart::ITKMeshToMesh(
+            volcart::meshing::SmoothNormals(Cube.itkMesh(), factor)));
 
     //////////
     // Arch //
     //////////
 
-    mesh_writer.setPath("ArchWithSmoothedNormals.obj");
-    mesh_writer.setMesh(
-        volcart::meshing::SmoothNormals(Arch.itkMesh(), factor));
-    mesh_writer.write();
+    volcart::WriteMesh(
+        "ArchWithSmoothedNormals.obj",
+        volcart::ITKMeshToMesh(
+            volcart::meshing::SmoothNormals(Arch.itkMesh(), factor)));
 
     ////////////
     // Sphere //
     ////////////
 
-    mesh_writer.setPath("SphereWithSmoothedNormals.obj");
-    mesh_writer.setMesh(
-        volcart::meshing::SmoothNormals(Sphere.itkMesh(), factor));
-    mesh_writer.write();
+    volcart::WriteMesh(
+        "SphereWithSmoothedNormals.obj",
+        volcart::ITKMeshToMesh(
+            volcart::meshing::SmoothNormals(Sphere.itkMesh(), factor)));
 
     //////////
     // Cone //
     //////////
 
-    mesh_writer.setPath("ConeWithSmoothedNormals.obj");
-    mesh_writer.setMesh(
-        volcart::meshing::SmoothNormals(Cone.itkMesh(), factor));
-    mesh_writer.write();
+    volcart::WriteMesh(
+        "ConeWithSmoothedNormals.obj",
+        volcart::ITKMeshToMesh(
+            volcart::meshing::SmoothNormals(Cone.itkMesh(), factor)));
 
     return EXIT_SUCCESS;
 }

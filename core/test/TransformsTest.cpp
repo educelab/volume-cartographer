@@ -3,6 +3,7 @@
 #include <cmath>
 #include <limits>
 
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
 #include "vc/core/util/Iteration.hpp"
@@ -194,6 +195,41 @@ TEST(Transforms, AffinePointAndNormal)
     // Test pt + non-unit normal (no normalization)
     resultPN = tfm->applyPointAndNormal(ptN, false);
     EXPECT_EQ(resultPN, cv::Vec6d(1, 2, 3, 0, 10, 0));
+}
+
+TEST(Transforms, ApplyToMesh)
+{
+    auto mesh = Mesh::New();
+    mesh->insert_vertex(0., 0., 0.);
+    mesh->insert_vertex(1., 0., 0.);
+    mesh->insert_vertex(0., 1., 0.);
+    mesh->vertex(0).normal = educelab::Vec<double, 3>{0., 0., 2.};
+    mesh->vertex(1).normal = educelab::Vec<double, 3>{0., 0., 2.};
+    mesh->insert_face(0, 1, 2);
+
+    auto tfm = AffineTransform::New();
+    tfm->rotate(90, 0, 0, 1);
+    tfm->translate(1, 2, 3);
+
+    const auto out = ApplyTransform(mesh, tfm);
+    ASSERT_NE(out, mesh);
+    ASSERT_EQ(out->num_vertices(), 3);
+    ASSERT_EQ(out->num_faces(), 1);
+    EXPECT_EQ(out->face(0), (Mesh::Face{0, 1, 2}));
+
+    const auto& v1 = out->vertex(1);
+    SmallOrClose(cv::Vec3d{v1[0], v1[1], v1[2]}, {1., 3., 3.});
+    ASSERT_TRUE(v1.normal);
+    const auto& n = *v1.normal;
+    SmallOrClose(cv::Vec3d{n[0], n[1], n[2]}, {0., 0., 1.});
+    EXPECT_FALSE(out->vertex(2).normal.has_value());
+
+    // The input is unchanged
+    EXPECT_EQ(mesh->vertex(1)[0], 1.);
+
+    // Without normalization, normals keep their length
+    const auto raw = ApplyTransform(mesh, tfm, false);
+    EXPECT_DOUBLE_EQ((*raw->vertex(0).normal)[2], 2.);
 }
 
 TEST(Transforms, AffineInvert)

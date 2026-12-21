@@ -8,7 +8,7 @@
  *          include normals when it writes to file
  */
 
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/shapes/Arch.hpp"
 #include "vc/core/shapes/Cone.hpp"
 #include "vc/core/shapes/Cube.hpp"
@@ -50,8 +50,6 @@ auto main() -> int
     // write itk meshes to file
     //
 
-    volcart::io::OBJWriter writer;
-
     // cycle through the shapes and write
     int ShapeCounter = 0;
     while (ShapeCounter < 5) {
@@ -59,29 +57,29 @@ auto main() -> int
         if (ShapeCounter == 0) {
 
             // write itk meshes
-            writer.setMesh(out_ITKPlane);
-            writer.setPath("VTKPlaneMeshConvertedToITK.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "VTKPlaneMeshConvertedToITK.obj",
+                volcart::ITKMeshToMesh(out_ITKPlane));
         } else if (ShapeCounter == 1) {
 
-            writer.setMesh(out_ITKCube);
-            writer.setPath("VTKCubeMeshConvertedToITK.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "VTKCubeMeshConvertedToITK.obj",
+                volcart::ITKMeshToMesh(out_ITKCube));
         } else if (ShapeCounter == 2) {
 
-            writer.setMesh(out_ITKArch);
-            writer.setPath("VTKArchMeshConvertedToITK.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "VTKArchMeshConvertedToITK.obj",
+                volcart::ITKMeshToMesh(out_ITKArch));
         } else if (ShapeCounter == 3) {
 
-            writer.setMesh(out_ITKSphere);
-            writer.setPath("VTKSphereMeshConvertedToITK.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "VTKSphereMeshConvertedToITK.obj",
+                volcart::ITKMeshToMesh(out_ITKSphere));
         } else if (ShapeCounter == 4) {
 
-            writer.setMesh(out_ITKCone);
-            writer.setPath("VTKConeMeshConvertedToITK.obj");
-            writer.write();
+            volcart::WriteMesh(
+                "VTKConeMeshConvertedToITK.obj",
+                volcart::ITKMeshToMesh(out_ITKCone));
         }
 
         ++ShapeCounter;

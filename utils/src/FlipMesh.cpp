@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <iostream>
 
 #include <boost/program_options.hpp>
@@ -98,9 +99,9 @@ auto main(int argc, char** argv) -> int
     auto [mesh, uv, texture] = vc::ReadMesh(inputPath);
 
     // Update the mesh
-    for (auto pt = mesh->GetPoints()->Begin(); pt != mesh->GetPoints()->End();
-         ++pt) {
-        pt->Value()[index] = volBound - pt->Value()[index];
+    for (std::size_t i = 0; i < mesh->num_vertices(); ++i) {
+        auto& v = mesh->vertex(i);
+        v[index] = volBound - v[index];
     }
 
     // Write the new mesh

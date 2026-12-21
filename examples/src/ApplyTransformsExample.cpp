@@ -25,8 +25,8 @@ auto main() -> int
     auto scale = AffineTransform::New();
     scale->scale(1, 2, 3);
 
-    // ApplyTransform ITKMesh
-    auto cube = shapes::Cube().itkMesh();
+    // ApplyTransform Mesh
+    auto cube = shapes::Cube().mesh();
     WriteMesh("Cube_1_original.obj", cube);
     WriteMesh("Cube_2_translate.obj", ApplyTransform(cube, translate));
     WriteMesh("Cube_3_rotate.obj", ApplyTransform(cube, rotate));

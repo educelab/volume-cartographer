@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <tuple>
 #include <vector>
 
 using namespace volcart;
@@ -45,58 +46,50 @@ auto DiskData() -> MeshData
     return data;
 }
 
-auto ToITK(const MeshData& data) -> ITKMesh::Pointer
+auto ToMesh(const MeshData& data) -> Mesh::Pointer
 {
-    auto mesh = ITKMesh::New();
-    ITKPixel normal;
-    normal[0] = 0;
-    normal[1] = 0;
-    normal[2] = 1;
-    for (std::size_t i = 0; i < data.points.size(); ++i) {
-        mesh->SetPoint(i, data.points[i].data());
-        mesh->SetPointData(i, normal);
+    auto mesh = Mesh::New();
+    for (const auto& p : data.points) {
+        Mesh::Vertex v{p[0], p[1], p[2]};
+        v.normal = educelab::Vec<double, 3>{0., 0., 1.};
+        std::ignore = mesh->insert_vertex(v);
     }
-    for (std::size_t i = 0; i < data.faces.size(); ++i) {
-        ITKCell::CellAutoPointer cell;
-        cell.TakeOwnership(new ITKTriangle);
-        for (int j = 0; j < 3; ++j) {
-            cell->SetPointId(j, data.faces[i][j]);
-        }
-        mesh->SetCell(i, cell);
+    for (const auto& f : data.faces) {
+        std::ignore = mesh->insert_face(f[0], f[1], f[2]);
     }
     return mesh;
 }
 }  // namespace
 
-auto vct::CleanDisk() -> ITKMesh::Pointer { return ToITK(DiskData()); }
+auto vct::CleanDisk() -> Mesh::Pointer { return ToMesh(DiskData()); }
 
-auto vct::BowtieDisk() -> ITKMesh::Pointer
+auto vct::BowtieDisk() -> Mesh::Pointer
 {
     auto data = DiskData();
     // The middle one of the three faces around vertex 2
     data.faces.erase(data.faces.begin() + 3);
-    return ToITK(data);
+    return ToMesh(data);
 }
 
-auto vct::OverusedEdgeDisk() -> ITKMesh::Pointer
+auto vct::OverusedEdgeDisk() -> Mesh::Pointer
 {
     auto data = DiskData();
     data.points.push_back({2, 2.5, 1});
     data.faces.push_back({12, 13, data.points.size() - 1});
-    return ToITK(data);
+    return ToMesh(data);
 }
 
-auto vct::DegenerateFaceDisk() -> ITKMesh::Pointer
+auto vct::DegenerateFaceDisk() -> Mesh::Pointer
 {
     auto data = DiskData();
     data.faces.push_back({12, 12, 13});
-    return ToITK(data);
+    return ToMesh(data);
 }
 
-auto vct::TwoComponents() -> ITKMesh::Pointer
+auto vct::TwoComponents() -> Mesh::Pointer
 {
     MeshData data;
     AppendGrid(data, 1, -5);
     AppendGrid(data, GRID_QUADS, 0);
-    return ToITK(data);
+    return ToMesh(data);
 }

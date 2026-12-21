@@ -156,7 +156,7 @@ auto main(int argc, char* argv[]) -> int
     std::vector<vtkSmartPointer<vtkPolyData>> meshes;
     for (const auto& meshPath : meshPaths) {
         auto meshFile = vc::ReadMesh(meshPath);
-        auto vtkMesh = vcm::ITK2VTK(meshFile.mesh);
+        auto vtkMesh = vcm::ITK2VTK(vc::MeshToITKMesh(meshFile.mesh));
         meshes.push_back(vtkMesh);
     }
 

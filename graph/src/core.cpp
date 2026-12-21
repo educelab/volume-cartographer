@@ -183,7 +183,7 @@ LoadMeshNode::LoadMeshNode()
     , path{&path_}
     , loaded_{}
     , cacheArgs{&cacheArgs_}
-    , mesh{&loaded_.mesh}
+    , mesh{&loadedITK_}
     , uvMap{&loaded_.uv}
     , texture{&loaded_.texture}
 {
@@ -195,6 +195,7 @@ LoadMeshNode::LoadMeshNode()
     compute = [&]() {
         Logger()->debug("[graph.core] loading mesh: {}", path_.string());
         loaded_ = ReadMesh(path_);
+        loadedITK_ = MeshToITKMesh(loaded_.mesh);
     };
     usesCacheDir = [&]() { return cacheArgs_; };
 }
@@ -228,7 +229,7 @@ LoadMeshesNode::LoadMeshesNode()
         meshes_.clear();
         for (const auto& path : paths_) {
             Logger()->debug("[graph.core] loading mesh: {}", path.string());
-            meshes_.push_back(ReadMesh(path).mesh);
+            meshes_.push_back(MeshToITKMesh(ReadMesh(path).mesh));
         }
     };
     usesCacheDir = [&]() { return cacheArgs_; };
@@ -248,7 +249,7 @@ auto LoadMeshesNode::serialize_(bool useCache, const fs::path& cacheDir)
         for (std::size_t i = 0; i < meshes_.size(); i++) {
             auto name = paths_[i].filename().replace_extension(".obj");
             auto file = std::to_string(i) + "_" + name.string();
-            WriteMesh(cacheDir / file, meshes_[i]);
+            WriteMesh(cacheDir / file, ITKMeshToMesh(meshes_[i]));
             files.push_back(file);
         }
         meta["cachedFiles"] = files;
@@ -281,7 +282,7 @@ WriteMeshNode::WriteMeshNode()
     registerInputPort("cacheArgs", cacheArgs);
     compute = [&]() {
         Logger()->debug("[graph.core] writing mesh: {}", path_.string());
-        WriteMesh(path_, mesh_, uv_, texture_);
+        WriteMesh(path_, ITKMeshToMesh(mesh_), uv_, texture_);
     };
     usesCacheDir = [&]() { return cacheArgs_; };
 }
@@ -293,7 +294,7 @@ auto WriteMeshNode::serialize_(bool useCache, const fs::path& cacheDir)
 
     if (useCache and cacheArgs_) {
         auto file = path_.filename().replace_extension(".obj");
-        WriteMesh(cacheDir / file, mesh_, uv_, texture_);
+        WriteMesh(cacheDir / file, ITKMeshToMesh(mesh_), uv_, texture_);
         meta["cachedFile"] = file.string();
     }
 
@@ -825,7 +826,7 @@ auto TransformMeshNode::serialize_(
 {
     auto meta = BaseT::serialize_(useCache, cacheDir);
     if (useCache and output_) {
-        WriteMesh(cacheDir / "transformed.obj", output_);
+        WriteMesh(cacheDir / "transformed.obj", ITKMeshToMesh(output_));
         meta["mesh"] = "transformed.obj";
     }
     return meta;
@@ -837,7 +838,7 @@ void TransformMeshNode::deserialize_(
     BaseT::deserialize_(meta, cacheDir);
     if (meta.contains("mesh")) {
         auto meshFile = meta["mesh"].get<std::string>();
-        output_ = ReadMesh(cacheDir / meshFile).mesh;
+        output_ = MeshToITKMesh(ReadMesh(cacheDir / meshFile).mesh);
     }
 }
 
