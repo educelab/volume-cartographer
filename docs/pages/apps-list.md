@@ -126,13 +126,17 @@ To reduce the pattern:
 These options are also available in `vc_render_from_ppm` and 
 `vc_layers_from_ppm`.
 
-![Max-filtered renders of a noisy volume with an inked layer. Trilinear 
-sampling shows rings from noise; each option removes them.](../images/moire-before-after.png)
+![Moiré from noise](moire-before-after.png)
 
-![Max-filtered renders of a noise-free volume with a thin inked layer, all 
-shown with the same contrast. The rings come from the layer's position 
-between voxel centers. The B-splines reduce them, jitter turns them into 
-grain, and nearest neighbor doesn't help.](../images/moire-thin-layer.png)
+Max-filtered renders of a noisy volume with an inked layer. Trilinear sampling 
+shows rings from noise; each option removes them.
+
+![Moiré from a thin layer](moire-thin-layer.png)
+
+Max-filtered renders of a noise-free volume with a thin inked layer, all shown 
+with the same contrast. The rings come from the layer's position between voxel 
+centers. The B-splines reduce them, jitter turns them into grain, and nearest 
+neighbor doesn't help.
 
 ## vc_render_from_ppm, vc_layers_from_ppm
 Special version of `vc_render` which use a pre-generated per-pixel map 
