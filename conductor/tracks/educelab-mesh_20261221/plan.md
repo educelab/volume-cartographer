@@ -35,9 +35,9 @@ captured before any change is the end-to-end check.
 
 ### Tasks
 
-- [~] Task 2.1: Write failing tests for `volcart::Mesh` and the temporary converter: an `ITKMesh` → `Mesh` → `ITKMesh` round trip keeps vertices, faces, winding and normals
-- [ ] Task 2.2: Add `vc/core/types/Mesh.hpp` (the alias) and the temporary converter
-- [ ] Task 2.3: Port `UVMapTest` to per-wedge UVs and write failing tests for seams (one vertex, different UVs per face), a preserved `Ratio`, and no `Origin`
+- [x] Task 2.1: Write failing tests for `volcart::Mesh` and the temporary converter: an `ITKMesh` → `Mesh` → `ITKMesh` round trip keeps vertices, faces, winding and normals
+- [x] Task 2.2: Add `vc/core/types/Mesh.hpp` (the alias) and the temporary converter
+- [~] Task 2.3: Port `UVMapTest` to per-wedge UVs and write failing tests for seams (one vertex, different UVs per face), a preserved `Ratio`, and no `Origin`
 - [ ] Task 2.4: Make `volcart::UVMap` subclass `educelab::UVMap<double,2,WithChart>`. Port `UVMap::Plot` and `AlignToAxis` to `Mesh`
 - [ ] Task 2.5: Write failing `.uvm` tests: a v2 round trip, plus loading a v1 fixture that converts exactly (taken from the Task 1.1 cache)
 - [ ] Task 2.6: Implement `.uvm` v2 writing and v1 conversion on load
