@@ -245,8 +245,9 @@ auto main(int argc, char* argv[]) -> int
     // Get some info about the cloud, including chain length and z-index's
     // represented by seg.
     auto chainLength = masterCloud.width();
-    auto minIndex = static_cast<std::size_t>(floor(masterCloud.front()[2]));
-    auto maxIndex = static_cast<std::size_t>(floor(masterCloud.max()[2]));
+    auto minIndex =
+        static_cast<std::size_t>(std::lround(masterCloud.front()[2]));
+    auto maxIndex = static_cast<std::size_t>(std::lround(masterCloud.max()[2]));
 
     // Cache arguments
     // If no start index is given, our starting path is all of the points

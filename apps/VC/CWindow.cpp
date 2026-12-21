@@ -5,6 +5,7 @@
 #include <QKeySequence>
 #include <QProgressBar>
 #include <QSettings>
+#include <cmath>
 #include <opencv2/imgproc.hpp>
 
 #include "CVolumeViewerWithCurve.hpp"
@@ -851,8 +852,8 @@ void CWindow::SetUpCurves()
     if (fMasterCloud.empty()) {
         minIndex = maxIndex = fPathOnSliceIndex;
     } else {
-        minIndex = static_cast<int>(floor(fMasterCloud[0][2]));
-        maxIndex = static_cast<int>(floor(fMasterCloud.max()[2]));
+        minIndex = static_cast<int>(std::lround(fMasterCloud[0][2]));
+        maxIndex = static_cast<int>(std::lround(fMasterCloud.max()[2]));
     }
 
     fMinSegIndex = minIndex;
@@ -864,7 +865,7 @@ void CWindow::SetUpCurves()
         for (std::size_t j = 0; j < fMasterCloud.width(); ++j) {
             int pointIndex = j + (i * fMasterCloud.width());
             aCurve.SetSliceIndex(
-                static_cast<int>(floor(fMasterCloud[pointIndex][2])));
+                static_cast<int>(std::lround(fMasterCloud[pointIndex][2])));
             aCurve.InsertPoint(Vec2<double>(
                 fMasterCloud[pointIndex][0], fMasterCloud[pointIndex][1]));
         }
@@ -951,7 +952,7 @@ void CWindow::SetPathPointCloud()
     }
     fMasterCloud.pushRow(points);
 
-    fMinSegIndex = static_cast<int>(floor(fMasterCloud[0][2]));
+    fMinSegIndex = static_cast<int>(std::lround(fMasterCloud[0][2]));
     fMaxSegIndex = fMinSegIndex;
 }
 

@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstddef>
 
 #include <boost/program_options.hpp>
@@ -58,8 +59,9 @@ auto main(int argc, char* argv[]) -> int
     // Report the point set properties
     auto cols = cloud.width();
     auto rows = cloud.height();
-    auto startZ = static_cast<std::size_t>(cloud[0][2]);
-    auto endZ = static_cast<std::size_t>(cloud.getRow(rows - 1)[0][2]);
+    auto startZ = static_cast<std::size_t>(std::lround(cloud[0][2]));
+    auto endZ =
+        static_cast<std::size_t>(std::lround(cloud.getRow(rows - 1)[0][2]));
     vc::Logger()->info(
         "Original pointset :: Shape: ({}, {}), Z-Range: [{}, {}]", rows, cols,
         startZ, endZ);
@@ -70,7 +72,7 @@ auto main(int argc, char* argv[]) -> int
     for (const auto row : range(rows)) {
         // get the z-values
         auto newZ = row + startZ;
-        auto oldZ = static_cast<std::size_t>(cloud(row, 0)[2]);
+        auto oldZ = static_cast<std::size_t>(std::lround(cloud(row, 0)[2]));
 
         // if the z-values don't match...
         if (oldZ != newZ) {
@@ -93,8 +95,8 @@ auto main(int argc, char* argv[]) -> int
     // Report the new point set properties
     cols = cloud.width();
     rows = cloud.height();
-    startZ = static_cast<std::size_t>(cloud[0][2]);
-    endZ = static_cast<std::size_t>(cloud.getRow(rows - 1)[0][2]);
+    startZ = static_cast<std::size_t>(std::lround(cloud[0][2]));
+    endZ = static_cast<std::size_t>(std::lround(cloud.getRow(rows - 1)[0][2]));
     vc::Logger()->info(
         "New pointset :: Shape: ({}, {}), Z-Range: [{}, {}]", rows, cols,
         startZ, endZ);

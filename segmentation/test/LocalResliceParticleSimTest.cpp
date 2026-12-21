@@ -192,6 +192,39 @@ TEST_F(LocalResliceSegmentationFix, NoMemMapSegmentationTest)
     EXPECT_TRUE(diffCount < maxAllowedDiffCount);
 }
 
+// Every point in a row should be exactly on that row's slice
+TEST_F(LocalResliceSegmentationFix, RowsStayOnSlice)
+{
+    const auto seed =
+        pkg_.segmentation("starting-path")->getPointSet().getRow(0);
+    constexpr int startIndex = 1;
+    constexpr int endIndex = 15;
+
+    // The default window size and a small one, where the issue was first seen
+    for (const auto resliceSize : {5, 32}) {
+        for (const auto stepSize : {1, 2}) {
+            LocalResliceSegmentation segmenter;
+            segmenter.setChain(seed);
+            segmenter.setVolume(pkg_.volume());
+            segmenter.setMaterialThickness(pkg_.materialThickness());
+            segmenter.setTargetZIndex(endIndex);
+            segmenter.setStepSize(stepSize);
+            segmenter.setResliceSize(resliceSize);
+            const auto result = segmenter.compute();
+
+            ASSERT_EQ(result.height(), (endIndex - startIndex) / stepSize + 1);
+            for (std::size_t row = 0; row < result.height(); ++row) {
+                const auto z = startIndex + static_cast<int>(row) * stepSize;
+                for (const auto& pt : result.getRow(row)) {
+                    ASSERT_EQ(pt[2], z)
+                        << "row " << row << ", reslice size " << resliceSize
+                        << ", step size " << stepSize;
+                }
+            }
+        }
+    }
+}
+
 auto operator<<(std::ostream& s, PointXYZ p) -> std::ostream&
 {
     return s << "[" << p.x << ", " << p.y << ", " << p.z << "]";

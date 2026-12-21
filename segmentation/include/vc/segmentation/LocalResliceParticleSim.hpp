@@ -123,6 +123,9 @@ public:
 private:
     /**
      * @brief Estimate the normal to the curve at point index
+     *
+     * The normal always lies in the slice plane (z = 0).
+     *
      * @param currentCurve Input curve
      * @param index Index of point on curve
      */
@@ -148,6 +151,12 @@ private:
 
     /** Default minimum energy gradient */
     constexpr static double DEFAULT_MIN_ENERGY_GRADIENT = 1e-7;
+
+    /**
+     * Minimum length of a unit normal's projection onto the slice plane.
+     * Shorter projections don't give a reliable in-plane direction.
+     */
+    constexpr static double MIN_IN_PLANE_NORMAL = 1e-3;
 
     /** Target z-index */
     int endIndex_{0};

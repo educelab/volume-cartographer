@@ -1,6 +1,7 @@
 #include "vc/segmentation/OpticalFlowSegmentation.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <limits>
 #include <map>
@@ -39,7 +40,7 @@ auto minimum_elem(const Iterable& iterable, std::size_t elem = 2) -> RetType
     auto it = std::min_element(
         std::begin(iterable), std::end(iterable),
         [elem](const auto& a, const auto& b) { return a[elem] < b[elem]; });
-    return static_cast<RetType>((*it)[elem]);
+    return static_cast<RetType>(std::lround((*it)[elem]));
 }
 
 auto Estimate2DNormalAtIndex(const FittedCurve& curve, const std::size_t index)
@@ -374,7 +375,7 @@ auto OpticalFlowSegmentation::progressIterations() const -> std::size_t
     const auto minZPoint = std::min_element(
         startingChain_.begin(), startingChain_.end(),
         [](const auto& a, const auto& b) { return a[2] < b[2]; });
-    const auto startIndex = static_cast<int>(std::floor((*minZPoint)[2]));
+    const auto startIndex = static_cast<int>(std::lround((*minZPoint)[2]));
     return static_cast<std::size_t>((endIndex_ - startIndex) / stepSize_);
 }
 
