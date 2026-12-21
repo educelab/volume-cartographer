@@ -1,7 +1,10 @@
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 
+#include <cmath>
 #include <cstddef>
-#include <exception>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 static const std::vector<cv::Vec3d> BASIS_VECTORS = {
     {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
@@ -71,7 +74,8 @@ auto CuboidGenerator::compute(
                          (bases[0] * zOffset);
 
                 // Assign to the subvolume array
-                output(z, y, x) = v->interpolateAt(p);
+                const auto idx = (z * extent[1] + y) * extent[2] + x;
+                output(z, y, x) = sample(v, pt, p, idx);
             }
         }
     }

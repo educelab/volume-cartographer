@@ -31,6 +31,7 @@ auto OnEvict(int& key, Volume::SliceItem& value) -> bool
     }
     return true;
 }
+
 }  // namespace
 
 // Load a Volume from disk
@@ -182,7 +183,11 @@ auto Volume::intensityAt(const int x, const int y, const int z) const
         return 0;
     }
     // clang-format on
-    return getSliceData(z).at<std::uint16_t>(y, x);
+    const auto slice = getSliceData(z);
+    if (slice.empty()) {
+        return 0;
+    }
+    return slice.at<std::uint16_t>(y, x);
 }
 
 auto Volume::intensityAt(const cv::Vec3d& v) const -> std::uint16_t
@@ -195,41 +200,21 @@ auto Volume::intensityAt(const cv::Vec3d& v) const -> std::uint16_t
 auto Volume::interpolateAt(const double x, const double y, const double z) const
     -> std::uint16_t
 {
-    // insert safety net
-    if (!isInBounds(x, y, z)) {
-        return 0;
-    }
-
-    double intPart;
-    const double dx = std::modf(x, &intPart);
-    const auto x0 = static_cast<int>(intPart);
-    const int x1 = x0 + 1;
-    const double dy = std::modf(y, &intPart);
-    const auto y0 = static_cast<int>(intPart);
-    const int y1 = y0 + 1;
-    const double dz = std::modf(z, &intPart);
-    const auto z0 = static_cast<int>(intPart);
-    const int z1 = z0 + 1;
-
-    const auto c00 =
-        intensityAt(x0, y0, z0) * (1 - dx) + intensityAt(x1, y0, z0) * dx;
-    const auto c01 =
-        intensityAt(x0, y0, z1) * (1 - dx) + intensityAt(x1, y0, z1) * dx;
-    const auto c10 =
-        intensityAt(x0, y1, z0) * (1 - dx) + intensityAt(x1, y1, z0) * dx;
-    const auto c11 =
-        intensityAt(x0, y1, z1) * (1 - dx) + intensityAt(x1, y1, z1) * dx;
-
-    const auto c0 = c00 * (1 - dy) + c10 * dy;
-    const auto c1 = c01 * (1 - dy) + c11 * dy;
-
-    const auto c = c0 * (1 - dz) + c1 * dz;
-    return static_cast<std::uint16_t>(cvRound(c));
+    return interpolateAt({x, y, z}, Interpolation::Trilinear);
 }
-
 auto Volume::interpolateAt(const cv::Vec3d& v) const -> std::uint16_t
 {
     return interpolateAt(v[0], v[1], v[2]);
+}
+
+auto Volume::interpolateAt(const cv::Vec3d& v, const Interpolation i) const
+    -> std::uint16_t
+{
+    // Each slice is released before the next is fetched: memory-mapped slices
+    // aren't refcounted, so the cache could unmap one that is still held
+    return Interpolate(v, i, {width_, height_, slices_}, [this](const int z) {
+        return getSliceData(z);
+    });
 }
 
 auto Volume::reslice(

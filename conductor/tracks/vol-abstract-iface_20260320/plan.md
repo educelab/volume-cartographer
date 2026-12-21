@@ -29,7 +29,7 @@ Establish a complete picture of the current `Volume` public API and all call sit
 
 ### Tasks
 
-- [ ] Task 2.1: Create `core/include/vc/core/types/IVolume.hpp` (or rename existing header) with pure virtual interface — `sliceWidth()`, `sliceHeight()`, `numSlices()`, `voxelSize()`, `bounds()`, `getSliceData()`, `getSliceDataCopy()`, `intensityAt()`, `interpolateAt()`, `reslice()` — all `= 0`
+- [ ] Task 2.1: Create `core/include/vc/core/types/IVolume.hpp` (or rename existing header). Metadata (`sliceWidth()`, `sliceHeight()`, `numSlices()`, `voxelSize()`, `bounds()`) and the block read are pure virtual. Sampling (`intensityAt()`, `interpolateAt()`, `reslice()`) is non-virtual and implemented on the base over the block read (see spec: Sampling design)
 - [ ] Task 2.2: Decide (and document) whether cache-control methods (`setCacheSize`, `setCacheMemoryInBytes`) belong on the base or only `TIFFVolume`; default recommendation: base provides no-op virtual defaults, `TIFFVolume` overrides
 - [ ] Task 2.3: Ensure `Volume::Pointer = std::shared_ptr<Volume>` and `Volume::New(...)` factory pattern are defined on the base
 
@@ -70,6 +70,20 @@ Establish a complete picture of the current `Volume` public API and all call sit
 - [ ] Full test suite passes: `ctest -V --test-dir build/`
 - [ ] Project compiles with `-Wall -Wextra` without new warnings
 - [ ] `git clang-format develop --diff` shows no formatting violations
+
+## Phase 5: Refcounted Blocks and Shared Generators
+
+### Tasks
+
+- [ ] Task 5.1: Write a test: with memory-mapped slices and a shared cache capacity of 1, a slice a reader holds stays valid after the cache evicts it, and its memory is released once the reader lets it go
+- [ ] Task 5.2: Make blocks refcounted handles that own their data or mapping, replacing `SliceItem`'s separate mmap info, so eviction only drops the cache's reference
+- [ ] Task 5.3: Make `NeighborhoodGenerator::compute()` and `LineGenerator::computeAt()` `const`, so one generator can be shared by all threads
+- [ ] Task 5.4: Write a benchmark that samples z-sorted PPM mappings with each `Interpolation` mode on 1, 4 and 16 threads with a warm cache, and reports the time per sample and the shared-cache lookups per sample. `vol-cache-parallel_20260320` uses it to choose between cheaper shared-cache hits and per-thread accessors
+
+### Verification
+
+- [ ] All `vc_core_*` and `vc_texturing_*` tests pass
+- [ ] Renders are byte-identical to before this phase
 
 ## Final Verification
 

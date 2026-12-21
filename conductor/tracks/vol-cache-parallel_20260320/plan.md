@@ -30,8 +30,9 @@ Eliminate disk I/O under the global write lock. The exclusive write lock should 
 
 - [ ] Task 2.1: Refactor `cache_slice_()` in `Volume.cpp`: acquire per-slice mutex → load TIFF (no global lock held during IO) → acquire `cacheMutex_` write-lock briefly to insert into LRU → release
 - [ ] Task 2.2: Verify the double-checked locking pattern is correct after the refactor (check-under-shared-lock → acquire-per-slice-mutex → re-check → load → insert)
-- [ ] Task 2.3: Audit `LRUCache::get()` — ensure it only takes a write lock when it actually mutates the access-order list (cache hit promoting an item); if the item is already at the front, avoid the write lock
+- [ ] Task 2.3: Make cache hits take only a shared lock: replace the LRU reorder on each hit with an atomic reference bit (CLOCK or second chance), either in `LRUCache` or as a libcore `ObjectCache` eviction policy (see spec)
 - [ ] Task 2.4: Run stress test under TSan; fix any races
+- [ ] Task 2.5: Re-run the `vol-abstract-iface_20260320` sampling benchmark on 1, 4 and 16 threads, and compare it with a prototype per-thread accessor that keeps the last 4 blocks. Adopt accessors only if they are still substantially faster at the thread counts texturing uses; if so, add tasks for them, with pins counted against the cache capacity. Record the numbers and the decision in the spec
 
 ### Verification
 

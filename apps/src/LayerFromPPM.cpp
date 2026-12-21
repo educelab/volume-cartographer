@@ -1,5 +1,10 @@
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <iostream>
 #include <sstream>
+#include <string>
 
 #include <boost/program_options.hpp>
 #include <opencv2/opencv.hpp>
@@ -7,9 +12,11 @@
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/app_support/GetMemorySize.hpp"
 #include "vc/app_support/ProgressIndicator.hpp"
+#include "vc/apps/render/SamplingOptions.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
 #include "vc/core/types/VolumePkg.hpp"
@@ -88,6 +95,7 @@ auto main(int argc, char* argv[]) -> int
         .add(ioOpts)
         .add(GetTransformOpts())
         .add(filterOptions)
+        .add(GetSamplingOpts())
         .add(ppmOptions);
     // clang-format on
 
@@ -201,6 +209,10 @@ auto main(int argc, char* argv[]) -> int
 
     auto interval = parsed["interval"].as<double>();
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
+    auto interpolation =
+        static_cast<Interpolation>(parsed["interpolation"].as<int>());
+    auto jitter = parsed["jitter"].as<double>();
+    auto jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
 
     // Read the ppm
     Logger()->info("Loading PPM...");
@@ -234,6 +246,9 @@ auto main(int argc, char* argv[]) -> int
     line->setSamplingRadius(radius);
     line->setSamplingInterval(interval);
     line->setSamplingDirection(direction);
+    line->setInterpolation(interpolation);
+    line->setSamplingJitter(jitter);
+    line->setJitterSeed(jitterSeed);
 
     // Layer texture
     texturing::LayerTexture layerGen;

@@ -51,9 +51,10 @@ As a researcher running `vc_render` or `vc_generate_ppm` on a 16-core workstatio
 
 **Texturing algorithm pixel loops:**
 - All iterate `for (auto& [y, x] : ppm_->getMappings())` or equivalent
-- `NeighborhoodGenerator` instances are NOT thread-safe (they have internal state) — each thread needs its own instance
-- Use `#pragma omp parallel for` with a `firstprivate` or `threadprivate` `NeighborhoodGenerator`
-- `volume->interpolateAt()` is safe to call concurrently after `vol-cache-parallel_20260320` lands
+- `NeighborhoodGenerator` holds only configuration, and its sampling jitter is a pure hash, so it needs no per-thread copies. After `vol-abstract-iface_20260320`, `compute()` is `const` and one generator is shared by all threads
+- Give each thread contiguous runs of the z-sorted mappings (`schedule(static)`, or `dynamic` with chunks of a few rows or more), so each thread works within a few slices at a time. Fine interleaving makes threads contend on the same slices in the shared cache, and would make per-thread caches thrash
+- If `vol-cache-parallel_20260320` adopts per-thread `VolumeAccessor`s, each thread creates one at the top of the parallel region and passes it to every `compute()` call
+- Jittered and B-spline sampling don't depend on the order pixels are computed in, so parallel output stays byte-identical to the single-threaded output
 
 **Progress reporting:**
 - Current: `progressUpdated(idx)` called per-pixel — high overhead, should be throttled

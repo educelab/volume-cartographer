@@ -2,8 +2,11 @@
 
 /** @file */
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
+#include <vector>
 
 #include <opencv2/core.hpp>
 #include <smgl/Node.hpp>
@@ -11,6 +14,7 @@
 #include "vc/core/filesystem.hpp"
 #include "vc/core/neighborhood/NeighborhoodGenerator.hpp"
 #include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/UVMap.hpp"
 #include "vc/core/types/Volume.hpp"
@@ -375,6 +379,12 @@ private:
     double interval_{1};
     /** Sampling direction */
     Direction dir_{Direction::Bidirectional};
+    /** Sample interpolation */
+    Interpolation interp_{Interpolation::Trilinear};
+    /** Sampling jitter */
+    double jitter_{0};
+    /** Sampling jitter seed */
+    std::uint64_t jitterSeed_{0};
     /** Generator */
     Generator::Pointer gen_;
 
@@ -390,6 +400,15 @@ public:
      * @see Direction
      */
     smgl::InputPort<Direction> direction;
+    /**
+     * @brief Sample interpolation
+     * @see Interpolation
+     */
+    smgl::InputPort<Interpolation> interpolation;
+    /** @copybrief NeighborhoodGenerator::setSamplingJitter() */
+    smgl::InputPort<double> jitter;
+    /** @copybrief NeighborhoodGenerator::setJitterSeed() */
+    smgl::InputPort<std::uint64_t> jitterSeed;
     /** @brief Configured neighborhood generator */
     smgl::OutputPort<Generator::Pointer> generator;
 

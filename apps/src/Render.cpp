@@ -1,17 +1,26 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <exception>
+#include <iostream>
+#include <memory>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <Eigen/Eigen>
 #include <boost/program_options.hpp>
 #include <smgl/smgl.hpp>
 
 #include "vc/app_support/GetMemorySize.hpp"
+#include "vc/apps/render/SamplingOptions.hpp"
 #include "vc/core/Version.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/FileFilters.hpp"
 #include "vc/core/io/PointSetIO.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
@@ -365,6 +374,7 @@ auto main(int argc, char* argv[]) -> int
         .add(::GetMeshingOpts())
         .add(::GetUVOpts())
         .add(::GetFilteringOpts())
+        .add(::GetSamplingOpts())
         .add(::GetAdaptiveNeighborhoodOpts())
         .add(::GetCompositeOpts())
         .add(::GetIntegralOpts())
@@ -1081,6 +1091,10 @@ auto main(int argc, char* argv[]) -> int
         neighborGen->interval = parsed["interval"].as<double>();
         neighborGen->direction =
             static_cast<Direction>(parsed["direction"].as<int>());
+        neighborGen->interpolation =
+            static_cast<Interpolation>(parsed["interpolation"].as<int>());
+        neighborGen->jitter = parsed["jitter"].as<double>();
+        neighborGen->jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
 
         // Calculate neighbordhood radius
         if (parsed.count("radius") > 0) {

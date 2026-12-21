@@ -100,6 +100,48 @@ virtually unwrapped result from a segmentation.
 vc_render -v my-project.volpkg -s 20230315130225 -o first-result.obj
 ```
 
+Textures made with the max or min filter can show a moiré-like pattern: 
+contour rings that follow the surface's depth, and fine stripes. It isn't 
+classic moiré from two overlapping patterns. It's aliasing between the 
+surface's sample positions and the volume's voxel grid: a sample's value 
+depends on where it lands between voxel centers, so as the surface drifts 
+through the grid, brightness rises and falls with it. Two effects tie the 
+value to that position:
+
+- **Noise.** Trilinear interpolation averages more voxels between centers than 
+  on them, which smooths away more noise, so the max is lower there.
+- **Thin layers.** A layer less than about a voxel thick reads dimmer when it 
+  lies between voxel centers than on one. This comes from the scan's voxel 
+  grid, so sampling can reduce it but not remove it.
+
+To reduce the pattern:
+
+- `--interpolation 2` (quadratic B-spline) or `--interpolation 3` (cubic 
+  B-spline) smooth by nearly the same amount everywhere. They remove the noise 
+  part and most of the thin-layer part. Both blur slightly, lower thin peaks a 
+  little, and are slower than trilinear. Quadratic is the lighter touch.
+- `--jitter 0.5` moves each sample by up to half a voxel along each axis. This 
+  removes the noise part and breaks the thin-layer part up into fine grain. 
+  The offsets are reproducible: the same `--jitter-seed` always gives the same 
+  image.
+- `--interpolation 1` samples the nearest voxel. This removes only the noise 
+  part and loses subvoxel detail.
+
+These options are also available in `vc_render_from_ppm` and 
+`vc_layers_from_ppm`.
+
+![Moiré from noise](moire-before-after.png)
+
+Max-filtered renders of a noisy volume with an inked layer. Trilinear sampling 
+shows rings from noise; each option removes them.
+
+![Moiré from a thin layer](moire-thin-layer.png)
+
+Max-filtered renders of a noise-free volume with a thin inked layer, all shown 
+with the same contrast. The rings come from the layer's position between voxel 
+centers. The B-splines reduce them, jitter turns them into grain, and nearest 
+neighbor doesn't help.
+
 ## vc_render_from_ppm, vc_layers_from_ppm
 Special version of `vc_render` which use a pre-generated per-pixel map 
 (PPM) rather than meshing and flattening a segmentation. Saves time when 

@@ -1,9 +1,13 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <sstream>
+#include <string>
+#include <vector>
 
 #include <boost/program_options.hpp>
 #include <opencv2/imgcodecs.hpp>
@@ -12,12 +16,14 @@
 #include "vc/app_support/GetMemorySize.hpp"
 #include "vc/app_support/ProgressIndicator.hpp"
 #include "vc/apps/render/RenderTexturing.hpp"
+#include "vc/apps/render/SamplingOptions.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
 #include "vc/core/types/VolumePkg.hpp"
@@ -85,6 +91,7 @@ auto main(int argc, char* argv[]) -> int
             .add(ioOpts)
             .add(GetTransformOpts())
             .add(GetFilteringOpts())
+            .add(GetSamplingOpts())
             .add(GetAdaptiveNeighborhoodOpts())
             .add(GetCompositeOpts())
             .add(GetIntegralOpts())
@@ -184,6 +191,10 @@ auto main(int argc, char* argv[]) -> int
 
     auto interval = parsed["interval"].as<double>();
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
+    auto interpolation =
+        static_cast<Interpolation>(parsed["interpolation"].as<int>());
+    auto jitter = parsed["jitter"].as<double>();
+    auto jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
     auto shape = static_cast<Shape>(parsed["neighborhood-shape"].as<int>());
 
     ///// Composite options /////
@@ -301,6 +312,9 @@ auto main(int argc, char* argv[]) -> int
     generator->setSamplingRadius(radius);
     generator->setSamplingInterval(interval);
     generator->setSamplingDirection(direction);
+    generator->setInterpolation(interpolation);
+    generator->setSamplingJitter(jitter);
+    generator->setJitterSeed(jitterSeed);
 
     ///// Generate texture /////
     Logger()->info("Generating texture...");
@@ -330,6 +344,10 @@ auto main(int argc, char* argv[]) -> int
             ss << "Negative";
         } else {
             ss << "Both";
+        }
+        ss << " || Interpolation: " << InterpolationName(interpolation);
+        if (jitter > 0) {
+            ss << " || Jitter: " << jitter << " (seed " << jitterSeed << ")";
         }
     }
     Logger()->info(ss.str());

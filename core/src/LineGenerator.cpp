@@ -1,6 +1,12 @@
 #include "vc/core/neighborhood/LineGenerator.hpp"
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include <educelab/core/utils/Iteration.hpp>
 
@@ -11,14 +17,9 @@ namespace el = educelab;
 
 namespace
 {
-auto GetOffsets(double radius, double interval, Direction direction)
-    -> std::vector<double>
+// The [min, max] offsets of a line neighborhood
+auto Range(double radius, Direction direction) -> std::pair<double, double>
 {
-    // Interval bounds
-    if (AlmostEqual(interval, 0.0)) {
-        throw std::domain_error("Sampling interval too small");
-    }
-
     // Make sure radius is positive
     radius = std::abs(radius);
 
@@ -44,8 +45,19 @@ auto GetOffsets(double radius, double interval, Direction direction)
             min = -1 * radius;
             max = radius;
     }
+    return {min, max};
+}
+
+auto GetOffsets(double radius, double interval, Direction direction)
+    -> std::vector<double>
+{
+    // Interval bounds
+    if (AlmostEqual(interval, 0.0)) {
+        throw std::domain_error("Sampling interval too small");
+    }
 
     // Iterate through range
+    const auto [min, max] = Range(radius, direction);
     const auto count =
         static_cast<std::size_t>(std::floor((max - min) / interval) + 1);
     std::vector<double> offsets;
@@ -75,7 +87,7 @@ auto LineGenerator::compute(
     // Fill the neighborhood
     Neighborhood n(1, offsets.size());
     for (const auto [it, offset] : el::enumerate(offsets)) {
-        n(it) = v->interpolateAt(pt + axes[0] * offset);
+        n(it) = sample(v, pt, pt + axes[0] * offset, it);
     }
 
     return n;
@@ -98,4 +110,16 @@ auto LineGenerator::extents() const -> Neighborhood::Extent
 auto LineGenerator::offsets() const -> std::vector<double>
 {
     return GetOffsets(radius_[0], interval_, direction_);
+}
+
+auto LineGenerator::computeAt(
+    const Volume::Pointer& v,
+    const cv::Vec3d& pt,
+    const cv::Vec3d& axis,
+    const std::size_t idx) const -> std::uint16_t
+{
+    // Same offset as GetOffsets(), without building the whole list
+    const auto min = Range(radius_[0], direction_).first;
+    const auto offset = min + static_cast<double>(idx) * interval_;
+    return sample(v, pt, pt + axis * offset, idx);
 }
