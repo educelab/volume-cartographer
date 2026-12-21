@@ -1,7 +1,5 @@
 #include "vc/core/types/Volume.hpp"
 
-#include <array>
-#include <cmath>
 #include <iomanip>
 #include <sstream>
 
@@ -34,76 +32,6 @@ auto OnEvict(int& key, Volume::SliceItem& value) -> bool
     return true;
 }
 
-// Quadratic B-spline weights for the voxels at round(x) - 1 .. round(x) + 1
-auto QuadraticWeights(double x, int& first) -> std::array<double, 3>
-{
-    const auto c = std::round(x);
-    const auto t = x - c;
-    first = static_cast<int>(c) - 1;
-    return {
-        0.5 * (0.5 - t) * (0.5 - t), 0.75 - t * t, 0.5 * (0.5 + t) * (0.5 + t)};
-}
-
-// Cubic B-spline weights for the voxels at floor(x) - 1 .. floor(x) + 2
-auto CubicWeights(double x, int& first) -> std::array<double, 4>
-{
-    const auto f = std::floor(x);
-    const auto t = x - f;
-    const auto t2 = t * t;
-    const auto t3 = t2 * t;
-    first = static_cast<int>(f) - 1;
-    return {
-        (1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6,
-        (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6};
-}
-
-// Separable B-spline sample. Fetches each slice once; voxels outside the
-// volume count as 0, matching Volume::interpolateAt().
-template <std::size_t N, std::array<double, N> (*Weights)(double, int&)>
-auto BSplineAt(const volcart::Volume& v, const cv::Vec3d& p) -> std::uint16_t
-{
-    if (not v.isInBounds(p)) {
-        return 0;
-    }
-
-    constexpr auto taps = static_cast<int>(N);
-    std::array<int, 3> first{};
-    const std::array<std::array<double, N>, 3> w{
-        Weights(p[0], first[0]), Weights(p[1], first[1]),
-        Weights(p[2], first[2])};
-
-    const auto width = v.sliceWidth();
-    const auto height = v.sliceHeight();
-    double sum{0};
-    for (int k = 0; k < taps; k++) {
-        const auto z = first[2] + k;
-        if (z < 0 or z >= v.numSlices()) {
-            continue;
-        }
-        const auto slice = v.getSliceData(z);
-        if (slice.empty()) {
-            continue;
-        }
-        double plane{0};
-        for (int j = 0; j < taps; j++) {
-            const auto y = first[1] + j;
-            if (y < 0 or y >= height) {
-                continue;
-            }
-            const auto* row = slice.ptr<std::uint16_t>(y);
-            double line{0};
-            for (int i = 0; i < taps; i++) {
-                const auto x = first[0] + i;
-                if (x >= 0 and x < width) {
-                    line += w[0][i] * row[x];
-                }
-            }
-            plane += w[1][j] * line;
-        }
-        sum += w[2][k] * plane;
-    }
-    return static_cast<std::uint16_t>(cvRound(sum));
-}
 }  // namespace
 
 // Load a Volume from disk
@@ -272,50 +200,8 @@ auto Volume::intensityAt(const cv::Vec3d& v) const -> std::uint16_t
 auto Volume::interpolateAt(const double x, const double y, const double z) const
     -> std::uint16_t
 {
-    // insert safety net
-    if (!isInBounds(x, y, z)) {
-        return 0;
-    }
-
-    double intPart;
-    const double dx = std::modf(x, &intPart);
-    const auto x0 = static_cast<int>(intPart);
-    const int x1 = x0 + 1;
-    const double dy = std::modf(y, &intPart);
-    const auto y0 = static_cast<int>(intPart);
-    const int y1 = y0 + 1;
-    const double dz = std::modf(z, &intPart);
-    const auto z0 = static_cast<int>(intPart);
-    const int z1 = z0 + 1;
-
-    // Fetch each slice once rather than once per voxel, and release it before
-    // fetching the next: memory-mapped slices aren't refcounted, so the cache
-    // can unmap one that is still held. Out-of-range voxels read as 0.
-    const auto plane = [&](const int z) -> double {
-        if (z >= numSlices()) {
-            return 0;
-        }
-        const auto s = getSliceData(z);
-        if (s.empty()) {
-            return 0;
-        }
-        const auto at = [&](const int x, const int y) -> std::uint16_t {
-            if (x >= width_ or y >= height_) {
-                return 0;
-            }
-            return s.at<std::uint16_t>(y, x);
-        };
-        const auto c0 = at(x0, y0) * (1 - dx) + at(x1, y0) * dx;
-        const auto c1 = at(x0, y1) * (1 - dx) + at(x1, y1) * dx;
-        return c0 * (1 - dy) + c1 * dy;
-    };
-
-    const auto c0 = plane(z0);
-    const auto c1 = plane(z1);
-    const auto c = c0 * (1 - dz) + c1 * dz;
-    return static_cast<std::uint16_t>(cvRound(c));
+    return interpolateAt({x, y, z}, Interpolation::Trilinear);
 }
-
 auto Volume::interpolateAt(const cv::Vec3d& v) const -> std::uint16_t
 {
     return interpolateAt(v[0], v[1], v[2]);
@@ -324,24 +210,11 @@ auto Volume::interpolateAt(const cv::Vec3d& v) const -> std::uint16_t
 auto Volume::interpolateAt(const cv::Vec3d& v, const Interpolation i) const
     -> std::uint16_t
 {
-    switch (i) {
-        case Interpolation::NearestNeighbor:
-            if (not isInBounds(v)) {
-                return 0;
-            }
-            // Not cvRound(): it rounds halves to even, skipping voxels
-            return intensityAt(
-                static_cast<int>(std::lround(v[0])),
-                static_cast<int>(std::lround(v[1])),
-                static_cast<int>(std::lround(v[2])));
-        case Interpolation::QuadraticBSpline:
-            return BSplineAt<3, QuadraticWeights>(*this, v);
-        case Interpolation::CubicBSpline:
-            return BSplineAt<4, CubicWeights>(*this, v);
-        case Interpolation::Trilinear:
-        default:
-            return interpolateAt(v);
-    }
+    // Each slice is released before the next is fetched: memory-mapped slices
+    // aren't refcounted, so the cache could unmap one that is still held
+    return Interpolate(v, i, {width_, height_, slices_}, [this](const int z) {
+        return getSliceData(z);
+    });
 }
 
 auto Volume::reslice(

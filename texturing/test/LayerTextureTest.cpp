@@ -74,3 +74,25 @@ TEST_F(LayerTextureSampling, EagerMatchesRegular)
     // Trilinear without jitter would read the layer exactly
     EXPECT_NE(eager[2].at<std::uint16_t>(0, 0), 1000);
 }
+
+// Eager mode places each layer at the generator's offsets in every direction
+TEST_F(LayerTextureSampling, EagerMatchesRegularInEveryDirection)
+{
+    auto line = vc::LineGenerator::New();
+    line->setSamplingRadius(2);
+    line->setSamplingInterval(0.5);
+    line->setSamplingJitter(0.3);
+    for (const auto dir :
+         {vc::Direction::Bidirectional, vc::Direction::Positive,
+          vc::Direction::Negative}) {
+        line->setSamplingDirection(dir);
+        const auto regular = render(line, false);
+        const auto eager = render(line, true);
+        ASSERT_EQ(eager.size(), regular.size());
+        ASSERT_EQ(regular.size(), line->offsets().size());
+        for (std::size_t i = 0; i < regular.size(); i++) {
+            EXPECT_EQ(cv::countNonZero(eager[i] != regular[i]), 0)
+                << "direction " << static_cast<int>(dir) << ", layer " << i;
+        }
+    }
+}

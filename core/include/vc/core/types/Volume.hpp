@@ -177,6 +177,8 @@ public:
      *
      * Voxels outside the volume count as 0, and positions outside the volume
      * return 0.
+     *
+     * @see Interpolate() to sample other slice sources the same way
      */
     auto interpolateAt(const cv::Vec3d& v, Interpolation i) const
         -> std::uint16_t;

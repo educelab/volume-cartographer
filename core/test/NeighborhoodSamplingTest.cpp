@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <stdexcept>
 #include <utility>
@@ -198,4 +199,113 @@ TEST_F(NeighborhoodSampling, ReducesPhaseDependenceOfMaxFilter)
     EXPECT_LT(std::abs(quadratic), 0.25 * trilinear);
     EXPECT_LT(std::abs(cubic), 0.1 * trilinear);
     EXPECT_LT(std::abs(jittered), 100);
+}
+
+TEST_F(NeighborhoodSampling, NonFiniteJitterThrows)
+{
+    LineGenerator gen;
+    EXPECT_THROW(
+        gen.setSamplingJitter(std::numeric_limits<double>::quiet_NaN()),
+        std::invalid_argument);
+    EXPECT_THROW(
+        gen.setSamplingJitter(std::numeric_limits<double>::infinity()),
+        std::invalid_argument);
+    EXPECT_NO_THROW(gen.setSamplingJitter(0));
+}
+
+TEST_F(NeighborhoodSampling, ZeroJitterMatchesNoJitter)
+{
+    makeVolume(VoxelValue);
+    LineGenerator gen;
+    gen.setSamplingRadius(3);
+    const cv::Vec3d pt{10.3, 11.6, 12.2};
+    const auto plain = gen.compute(volume_, pt, {{1, 0, 0}});
+    gen.setSamplingJitter(0.5);
+    gen.setSamplingJitter(0);
+    const auto again = gen.compute(volume_, pt, {{1, 0, 0}});
+    EXPECT_TRUE(std::equal(plain.begin(), plain.end(), again.begin()));
+}
+
+// Offsets depend on the center, so neighboring pixels don't share a pattern
+TEST_F(NeighborhoodSampling, JitterDependsOnCenter)
+{
+    makeVolume(Ramp);
+    LineGenerator gen;
+    gen.setSamplingRadius(5);
+    gen.setSamplingJitter(0.5);
+    // Shift the center by a whole voxel: the ramp adds exactly 100 everywhere
+    const auto a = gen.compute(volume_, {15, 15, 15}, {{1, 0, 0}});
+    const auto b = gen.compute(volume_, {16, 15, 15}, {{1, 0, 0}});
+    std::size_t same{0};
+    for (std::size_t i = 0; i < a.size(); i++) {
+        same += b(i) == a(i) + 100;
+    }
+    EXPECT_LT(same, a.size() / 2);
+}
+
+TEST_F(NeighborhoodSampling, CuboidJitterIsReproducible)
+{
+    makeVolume(Ramp);
+    CuboidGenerator gen;
+    gen.setSamplingRadius(2, 2, 2);
+    gen.setSamplingJitter(0.5);
+    const cv::Vec3d pt{15.2, 14.7, 15.9};
+    const auto a = gen.compute(volume_, pt, {{1, 0, 0}});
+    const auto b = gen.compute(volume_, pt, {{1, 0, 0}});
+    EXPECT_TRUE(std::equal(a.begin(), a.end(), b.begin()));
+}
+
+// Jittered samples that leave the volume read as 0 instead of failing
+TEST_F(NeighborhoodSampling, JitterAtVolumeEdge)
+{
+    makeVolume([](int, int, int) { return std::uint16_t(1000); });
+    LineGenerator gen;
+    gen.setSamplingRadius(3);
+    gen.setSamplingJitter(0.5);
+    const auto n = gen.compute(volume_, {0, 0, 0}, {{1, 0, 0}});
+    std::size_t zeros{0};
+    for (const auto v : n) {
+        EXPECT_LE(v, 1000);
+        zeros += v == 0;
+    }
+    EXPECT_GT(zeros, 0U);
+}
+
+// computeAt(idx) is element idx of compute(), for every direction, interval,
+// interpolation and jitter setting
+TEST_F(NeighborhoodSampling, ComputeAtMatchesCompute)
+{
+    std::mt19937 rng(5);
+    std::uniform_int_distribution<int> value(0, 65535);
+    makeVolume([&](int, int, int) { return value(rng); });
+
+    const cv::Vec3d pt{15.3, 14.6, 16.2};
+    const cv::Vec3d axis = cv::normalize(cv::Vec3d{0.3, -0.5, 0.8});
+    LineGenerator gen;
+    gen.setSamplingRadius(4);
+    for (const auto dir :
+         {Direction::Bidirectional, Direction::Positive, Direction::Negative}) {
+        for (const auto interval : {1.0, 0.4}) {
+            for (const auto jitter : {0.0, 0.5}) {
+                for (const auto mode :
+                     {Interpolation::Trilinear, Interpolation::NearestNeighbor,
+                      Interpolation::QuadraticBSpline,
+                      Interpolation::CubicBSpline}) {
+                    gen.setSamplingDirection(dir);
+                    gen.setSamplingInterval(interval);
+                    gen.setSamplingJitter(jitter);
+                    gen.setInterpolation(mode);
+                    const auto n = gen.compute(volume_, pt, {axis});
+                    ASSERT_EQ(n.size(), gen.extents()[0]);
+                    for (std::size_t i = 0; i < n.size(); i++) {
+                        ASSERT_EQ(gen.computeAt(volume_, pt, axis, i), n(i))
+                            << "idx " << i << ", direction "
+                            << static_cast<int>(dir) << ", interval "
+                            << interval << ", jitter " << jitter << ", mode "
+                            << static_cast<int>(mode);
+                    }
+                }
+            }
+        }
+    }
 }

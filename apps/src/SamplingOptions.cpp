@@ -1,7 +1,10 @@
-#include "vc/app_support/SamplingOptions.hpp"
+#include "vc/apps/render/SamplingOptions.hpp"
 
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace po = boost::program_options;
 using volcart::Interpolation;
@@ -35,8 +38,8 @@ auto GetSamplingOpts() -> po::options_description
         }
     };
     const auto checkJitter = [](const double j) {
-        if (j < 0) {
-            throw po::error("--jitter cannot be negative");
+        if (not(j >= 0) or std::isinf(j)) {
+            throw po::error("--jitter must be a finite number >= 0");
         }
     };
 

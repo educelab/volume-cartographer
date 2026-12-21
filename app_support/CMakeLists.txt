@@ -1,11 +1,7 @@
 project(libvc_app_support VERSION ${VC_VERSION} LANGUAGES CXX)
 
 # Command line app support library
-set(app_support_srcs
-    src/GeneralOptions.cpp
-    src/GetMemorySize.cpp
-    src/SamplingOptions.cpp
-)
+set(app_support_srcs src/GeneralOptions.cpp src/GetMemorySize.cpp)
 
 add_library(app_support STATIC ${app_support_srcs})
 add_library(VC::app_support ALIAS app_support)
@@ -15,7 +11,6 @@ target_include_directories(app_support PUBLIC
 target_link_libraries(app_support
     PUBLIC
         Boost::program_options
-        VC::core
     INTERFACE
         indicators::indicators
 )

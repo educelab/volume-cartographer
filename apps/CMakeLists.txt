@@ -85,7 +85,7 @@ target_link_libraries(vc_segment
 )
 
 ## Rendering ##
-add_executable(vc_render src/Render.cpp)
+add_executable(vc_render src/Render.cpp src/SamplingOptions.cpp)
 target_link_libraries(vc_render
     VC::app_support
     VC::core
@@ -94,9 +94,16 @@ target_link_libraries(vc_render
     Boost::program_options
     Eigen3::Eigen
 )
+target_include_directories(vc_render PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+)
 
 ## Render from PPM
-add_executable(vc_render_from_ppm src/RenderFromPPM.cpp src/RenderTexturing.cpp)
+add_executable(vc_render_from_ppm
+    src/RenderFromPPM.cpp
+    src/RenderTexturing.cpp
+    src/SamplingOptions.cpp
+)
 target_link_libraries(vc_render_from_ppm
     VC::core
     VC::texturing
@@ -120,13 +127,16 @@ target_link_libraries(vc_generate_ppm
 )
 
 ## Layers from PPM
-add_executable(vc_layers_from_ppm src/LayerFromPPM.cpp)
+add_executable(vc_layers_from_ppm src/LayerFromPPM.cpp src/SamplingOptions.cpp)
 target_link_libraries(vc_layers_from_ppm
     VC::app_support
     VC::core
     VC::texturing
     ${VC_FS_LIB}
     Boost::program_options
+)
+target_include_directories(vc_layers_from_ppm PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
 
 ## Metadata Editor ##

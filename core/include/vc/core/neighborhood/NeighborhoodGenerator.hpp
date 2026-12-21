@@ -5,9 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <stdexcept>
 #include <vector>
 
+#include <opencv2/core.hpp>
+
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/NDArray.hpp"
 #include "vc/core/types/Volume.hpp"
 
@@ -46,7 +48,7 @@ public:
 
     /**@{*/
     /** @brief Get the dimensionality of the neighborhood generator */
-    std::size_t dim() { return dim_; }
+    std::size_t dim();
 
     /** @brief Get the size of the neighborhood returned by this class
      *
@@ -70,32 +72,17 @@ public:
      *
      * @throws std::invalid_argument if the radius is negative
      */
-    void setSamplingRadius(double r, std::size_t axis = 0)
-    {
-        if (r < 0) {
-            throw std::invalid_argument("Sampling radius cannot be negative");
-        }
-        radius_[axis] = r;
-    }
+    void setSamplingRadius(double r, std::size_t axis = 0);
 
     /**
      * @brief Set the sampling search radius for all axes
      *
      * @throws std::invalid_argument if a radius is negative
      */
-    void setSamplingRadius(double r0, double r1, double r2)
-    {
-        setSamplingRadius(cv::Vec3d{r0, r1, r2});
-    }
+    void setSamplingRadius(double r0, double r1, double r2);
 
     /** @overload setSamplingRadius(double, double, double) */
-    void setSamplingRadius(const cv::Vec3d& radii)
-    {
-        if (radii[0] < 0 or radii[1] < 0 or radii[2] < 0) {
-            throw std::invalid_argument("Sampling radius cannot be negative");
-        }
-        radius_ = radii;
-    }
+    void setSamplingRadius(const cv::Vec3d& radii);
 
     /**
      * @brief Set the sampling interval: how frequently along the radius (in
@@ -103,34 +90,31 @@ public:
      *
      * Default = 1.0
      */
-    void setSamplingInterval(double i) { interval_ = i; }
+    void setSamplingInterval(double i);
 
     /**
      * @brief Set the filtering search direction
      *
      * Default: Bidirectional
      */
-    void setSamplingDirection(Direction d) { direction_ = d; }
+    void setSamplingDirection(Direction d);
 
     /**
      * @brief Enable/Disable auto-generation of missing axes
      *
      * Derived classes are not guaranteed to make use of this functionality
      */
-    void setAutoGenAxes(bool b) { autoGenAxes_ = b; }
+    void setAutoGenAxes(bool b);
 
     /**
      * @brief Set how samples between voxel centers are computed
      *
      * Default: Trilinear
      */
-    void setInterpolation(Interpolation i) { interp_ = i; }
+    void setInterpolation(Interpolation i);
 
     /** @copybrief setInterpolation() */
-    [[nodiscard]] auto interpolation() const -> Interpolation
-    {
-        return interp_;
-    }
+    [[nodiscard]] auto interpolation() const -> Interpolation;
 
     /**
      * @brief Set the sampling jitter, in voxels
@@ -141,25 +125,22 @@ public:
      *
      * Default: 0 (disabled)
      *
-     * @throws std::invalid_argument if the jitter is negative
+     * @throws std::invalid_argument if the jitter is negative or not finite
      */
     void setSamplingJitter(double j);
 
     /** @copybrief setSamplingJitter() */
-    [[nodiscard]] auto samplingJitter() const -> double { return jitter_; }
+    [[nodiscard]] auto samplingJitter() const -> double;
 
     /**
      * @brief Set the seed for the sampling jitter
      *
      * Default: 0
      */
-    void setJitterSeed(std::uint64_t s) { jitterSeed_ = s; }
+    void setJitterSeed(std::uint64_t s);
 
     /** @copybrief setJitterSeed() */
-    [[nodiscard]] auto jitterSeed() const -> std::uint64_t
-    {
-        return jitterSeed_;
-    }
+    [[nodiscard]] auto jitterSeed() const -> std::uint64_t;
     /**@}*/
 
     /**@{*/
@@ -168,24 +149,21 @@ public:
         const Volume::Pointer& v,
         const cv::Vec3d& pt,
         const std::vector<cv::Vec3d>& axes) = 0;
+    /**@}*/
 
+protected:
     /**
      * @brief Sample the volume at p, the idx-th sample of the neighborhood
      * centered on pt, applying the configured jitter and interpolation
-     *
-     * compute() fills neighborhoods with this, so callers that need one
-     * element at a time get the same values.
      */
     [[nodiscard]] auto sample(
         const Volume::Pointer& v,
         const cv::Vec3d& pt,
         const cv::Vec3d& p,
         std::size_t idx) const -> std::uint16_t;
-    /**@}*/
 
-protected:
     /** Default constructor */
-    explicit NeighborhoodGenerator(std::size_t dim) : dim_{dim} {}
+    explicit NeighborhoodGenerator(std::size_t dim);
 
     virtual ~NeighborhoodGenerator() = default;
 

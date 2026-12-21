@@ -1,6 +1,10 @@
 #include "vc/core/neighborhood/NeighborhoodGenerator.hpp"
 
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
+#include <stdexcept>
 
 using namespace volcart;
 
@@ -30,12 +34,76 @@ auto Signed(std::uint64_t h) -> double
 }
 }  // namespace
 
-void NeighborhoodGenerator::setSamplingJitter(double j)
+NeighborhoodGenerator::NeighborhoodGenerator(const std::size_t dim) : dim_{dim}
 {
-    if (j < 0) {
-        throw std::invalid_argument("Sampling jitter cannot be negative");
+}
+
+auto NeighborhoodGenerator::dim() -> std::size_t { return dim_; }
+
+void NeighborhoodGenerator::setSamplingRadius(
+    const double r, const std::size_t axis)
+{
+    if (r < 0) {
+        throw std::invalid_argument("Sampling radius cannot be negative");
+    }
+    radius_[axis] = r;
+}
+
+void NeighborhoodGenerator::setSamplingRadius(
+    const double r0, const double r1, const double r2)
+{
+    setSamplingRadius(cv::Vec3d{r0, r1, r2});
+}
+
+void NeighborhoodGenerator::setSamplingRadius(const cv::Vec3d& radii)
+{
+    if (radii[0] < 0 or radii[1] < 0 or radii[2] < 0) {
+        throw std::invalid_argument("Sampling radius cannot be negative");
+    }
+    radius_ = radii;
+}
+
+void NeighborhoodGenerator::setSamplingInterval(const double i)
+{
+    interval_ = i;
+}
+
+void NeighborhoodGenerator::setSamplingDirection(const Direction d)
+{
+    direction_ = d;
+}
+
+void NeighborhoodGenerator::setAutoGenAxes(const bool b) { autoGenAxes_ = b; }
+
+void NeighborhoodGenerator::setInterpolation(const Interpolation i)
+{
+    interp_ = i;
+}
+
+auto NeighborhoodGenerator::interpolation() const -> Interpolation
+{
+    return interp_;
+}
+
+void NeighborhoodGenerator::setSamplingJitter(const double j)
+{
+    // Also rejects NaN, which would turn every sample into 0
+    if (not(j >= 0) or std::isinf(j)) {
+        throw std::invalid_argument("Sampling jitter must be finite and >= 0");
     }
     jitter_ = j;
+}
+
+auto NeighborhoodGenerator::samplingJitter() const -> double { return jitter_; }
+
+void NeighborhoodGenerator::setJitterSeed(const std::uint64_t s)
+{
+    jitterSeed_ = s;
+}
+
+auto NeighborhoodGenerator::jitterSeed() const -> std::uint64_t
+{
+    return jitterSeed_;
 }
 
 auto NeighborhoodGenerator::sample(

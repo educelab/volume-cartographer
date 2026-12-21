@@ -2,8 +2,11 @@
 
 /** @file */
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
+#include <vector>
 
 #include <opencv2/core.hpp>
 #include <smgl/Node.hpp>
@@ -11,6 +14,7 @@
 #include "vc/core/filesystem.hpp"
 #include "vc/core/neighborhood/NeighborhoodGenerator.hpp"
 #include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/UVMap.hpp"
 #include "vc/core/types/Volume.hpp"

@@ -1,7 +1,11 @@
 #include "vc/texturing/LayerTexture.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
+#include <utility>
 
 #include <opencv2/core.hpp>
 
@@ -89,7 +93,7 @@ auto LayerTexture::compute() -> Texture
             }
         }
         // Iterate over the output offsets
-        for (auto [it, offset] : enumerate(offsets)) {
+        for (std::size_t it = 0; it < offsets.size(); it++) {
             cv::Mat result = cv::Mat::zeros(height, width, CV_16UC1);
             // Precompute base progress for this layer
             const auto baseProgress = it * mappings.size();
@@ -110,7 +114,7 @@ auto LayerTexture::compute() -> Texture
                 // Interpolate the pixel
                 const auto yy = static_cast<int>(y);
                 const auto xx = static_cast<int>(x);
-                auto v = gen_->sample(vol_, pos, pos + normal * offset, it);
+                auto v = gen_->computeAt(vol_, pos, normal, it);
                 if (layers) {
                     v = detail::LayerModel::Subtract(
                         v, layers->neighbors(

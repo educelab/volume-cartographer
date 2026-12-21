@@ -2,6 +2,11 @@
 
 /** @file */
 
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
 #include "vc/core/neighborhood/NeighborhoodGenerator.hpp"
 
 namespace volcart
@@ -54,6 +59,18 @@ public:
         const Volume::Pointer& v,
         const cv::Vec3d& pt,
         const std::vector<cv::Vec3d>& axes) override;
+
+    /**
+     * @brief Compute only element idx of compute(v, pt, {axis})
+     *
+     * For callers that need one element at a time, such as one layer of a
+     * layer stack. idx must be less than extents()[0].
+     */
+    [[nodiscard]] auto computeAt(
+        const Volume::Pointer& v,
+        const cv::Vec3d& pt,
+        const cv::Vec3d& axis,
+        std::size_t idx) const -> std::uint16_t;
     /**@}*/
 };
 

@@ -1,7 +1,12 @@
 #include "vc/graph/texturing.hpp"
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 

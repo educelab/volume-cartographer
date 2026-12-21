@@ -1,7 +1,10 @@
 #include "vc/core/neighborhood/CuboidGenerator.hpp"
 
+#include <cmath>
 #include <cstddef>
-#include <exception>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 static const std::vector<cv::Vec3d> BASIS_VECTORS = {
     {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};

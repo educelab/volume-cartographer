@@ -1,6 +1,10 @@
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <iostream>
 #include <sstream>
+#include <string>
 
 #include <boost/program_options.hpp>
 #include <opencv2/opencv.hpp>
@@ -8,10 +12,11 @@
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/app_support/GetMemorySize.hpp"
 #include "vc/app_support/ProgressIndicator.hpp"
-#include "vc/app_support/SamplingOptions.hpp"
+#include "vc/apps/render/SamplingOptions.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
 #include "vc/core/types/VolumePkg.hpp"

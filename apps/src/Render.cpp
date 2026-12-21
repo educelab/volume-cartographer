@@ -1,18 +1,26 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <exception>
+#include <iostream>
+#include <memory>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <Eigen/Eigen>
 #include <boost/program_options.hpp>
 #include <smgl/smgl.hpp>
 
 #include "vc/app_support/GetMemorySize.hpp"
-#include "vc/app_support/SamplingOptions.hpp"
+#include "vc/apps/render/SamplingOptions.hpp"
 #include "vc/core/Version.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/FileFilters.hpp"
 #include "vc/core/io/PointSetIO.hpp"
+#include "vc/core/types/Interpolation.hpp"
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"

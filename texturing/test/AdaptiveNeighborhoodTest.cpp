@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/neighborhood/CuboidGenerator.hpp"

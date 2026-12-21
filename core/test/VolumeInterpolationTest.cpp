@@ -2,7 +2,9 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <random>
 #include <utility>
 #include <vector>
@@ -279,4 +281,69 @@ TEST_F(VolumeKernels, ThinLayerPeakDependsOnPosition)
     EXPECT_NEAR(drop(Interpolation::Trilinear), 0.293, 0.01);
     EXPECT_NEAR(drop(Interpolation::QuadraticBSpline), 0.130, 0.01);
     EXPECT_NEAR(drop(Interpolation::CubicBSpline), 0.095, 0.01);
+}
+
+TEST_F(VolumeKernels, NonFinitePositionsAreZero)
+{
+    makeVolume([](int, int, int) { return std::uint16_t(1000); });
+    constexpr auto NAN_D = std::numeric_limits<double>::quiet_NaN();
+    constexpr auto INF_D = std::numeric_limits<double>::infinity();
+    for (const auto i : ALL_MODES) {
+        EXPECT_EQ(at(i, {NAN_D, 3, 3}), 0);
+        EXPECT_EQ(at(i, {3, INF_D, 3}), 0);
+        EXPECT_EQ(at(i, {3, 3, -INF_D}), 0);
+    }
+}
+
+// Voxels past the edge read as 0, so kernels that reach past it read lower
+TEST_F(VolumeKernels, EdgesReadPaddingAsZero)
+{
+    constexpr double C{1000};
+    makeVolume([](int, int, int) { return std::uint16_t(C); });
+    constexpr double LAST{SIZE - 1};
+
+    EXPECT_EQ(at(Interpolation::Trilinear, {LAST, 5, 5}), C);
+    EXPECT_EQ(at(Interpolation::Trilinear, {LAST + 0.5, 5, 5}), C / 2);
+    EXPECT_EQ(at(Interpolation::NearestNeighbor, {LAST + 0.4, 5, 5}), C);
+    EXPECT_NEAR(at(Interpolation::QuadraticBSpline, {0, 5, 5}), C * 0.875, 0.5);
+    EXPECT_NEAR(
+        at(Interpolation::CubicBSpline, {LAST, 5, 5}), C * 5.0 / 6.0, 0.5);
+}
+
+// Interpolate() works on any slice source, and Volume uses it unchanged
+TEST_F(VolumeInterpolation, InterpolateMatchesVolumeForInMemorySlices)
+{
+    std::vector<cv::Mat> slices;
+    for (int z = 0; z < D; z++) {
+        slices.push_back(volume_->getSliceDataCopy(z));
+    }
+    const cv::Vec3i size{W, H, D};
+    const auto get = [&](const int z) { return slices[z]; };
+
+    std::mt19937 rng(13);
+    std::uniform_real_distribution<double> x(-1, W + 1);
+    std::uniform_real_distribution<double> y(-1, H + 1);
+    std::uniform_real_distribution<double> z(-1, D + 1);
+    for (int n = 0; n < 2000; n++) {
+        const cv::Vec3d p{x(rng), y(rng), z(rng)};
+        for (const auto mode : ALL_MODES) {
+            ASSERT_EQ(
+                Interpolate(p, mode, size, get),
+                volume_->interpolateAt(p, mode))
+                << "at " << p << ", mode " << static_cast<int>(mode);
+        }
+    }
+}
+
+TEST(InterpolateSlices, EmptyVolumeReadsZeroWithoutFetching)
+{
+    bool fetched{false};
+    const auto get = [&](int) {
+        fetched = true;
+        return cv::Mat{};
+    };
+    for (const auto mode : ALL_MODES) {
+        EXPECT_EQ(Interpolate({0, 0, 0}, mode, {0, 0, 0}, get), 0);
+    }
+    EXPECT_FALSE(fetched);
 }
