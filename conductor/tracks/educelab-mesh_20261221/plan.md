@@ -3,7 +3,7 @@
 **Track ID:** educelab-mesh_20261221
 **Spec:** [spec.md](./spec.md)
 **Created:** 2026-12-21
-**Status:** [~] In Progress
+**Status:** [x] Complete
 
 ## Overview
 
@@ -144,6 +144,10 @@ captured before any change is the end-to-end check.
   - `docs/pages/apps-list.md`, `docs/pages/graphs.md`, `CLAUDE.md`, `conductor/tech-stack.md`, `CONTEXT.md` and ADRs 0001–0002
 - [x] Ready for review
   - Phases 2–6 were done while the user was away. Their verifications are recorded above and await the user's review
+- [x] PR opened against `develop`: #171
+  - Changes from review: `graph/src/CacheIO.hpp` is gone (the version 1 check is private to `graph/src/core.cpp`), and `PPMGenerator`'s unreachable missing-normal check is removed. The cache reload check gives the same PPM as before
+  - The ACVD test compares with `develop`'s saved mesh, except on libc++, where `std::shuffle` differs (educelab/acvd#4). The property checks run everywhere
+  - `VCConfig.cmake.in` no longer includes `VTK_USE_FILE`, so `find_package(VC)` works again for installed builds. The anisotropic ACVD crash is #173
 
 ---
 

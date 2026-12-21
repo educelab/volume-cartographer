@@ -2,9 +2,9 @@
   "id": "educelab-mesh_20261221",
   "title": "Adopt educelab::Mesh as the Canonical Mesh Type",
   "type": "refactor",
-  "status": "in_progress",
+  "status": "complete",
   "created": "2026-12-21T17:40:28Z",
-  "updated": "2026-12-22T00:30:00Z",
+  "updated": "2026-12-21T22:50:31Z",
   "phases": {
     "total": 6,
     "completed": 6
@@ -15,7 +15,7 @@
   },
   "github_issue": 139,
   "current_phase": 6,
-  "current_task": "review",
+  "current_task": null,
   "commits": [
     "58af0bee: chore: record vc_render baseline",
     "ebff4e51: ci: build against libcore v0.3.0-rc.3",
@@ -36,8 +36,16 @@
     "c3d6a4a8: build: link ITK only for transforms",
     "e69b9f18: docs: drop stale ITK mesh mentions from comments",
     "43e5f251: test(meshing): cover ACVD, ProjectMesh and per-corner PPM UVs",
-    "fb778b07: test(meshing): compare ACVD output with develop's saved mesh"
+    "fb778b07: test(meshing): compare ACVD output with develop's saved mesh",
+    "c507ae40: chore: link the PR and follow-up issue",
+    "d3519937: refactor(graph): read UV map caches inline and drop an unreachable check",
+    "7fa15a6a: test(meshing): skip the saved ACVD mesh on libc++",
+    "48b6691f: fix(build): stop including VTK_USE_FILE in the installed config"
   ],
   "followup_issue": 172,
-  "pull_request": 171
+  "pull_request": 171,
+  "related_issues": [
+    173,
+    "educelab/acvd#4"
+  ]
 }
