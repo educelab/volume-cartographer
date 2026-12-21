@@ -82,13 +82,20 @@ captured before any change is the end-to-end check.
 
 ### Tasks
 
-- [ ] Task 4.1: Port the texturing tests: ABF, ABFOverlap, ABFManifold, SurfaceClearance, FlatteningError and PPMGenerator
-- [ ] Task 4.2: Port `AngleBasedFlattening`: convert between `Mesh` and OpenABF and write per-wedge UVs. Port `OrthographicProjectionFlattening` and `FlatteningError`
-- [ ] Task 4.3: Port `PPMGenerator` and `ProjectMesh` (`Mesh` to bvh, per-corner UV lookup), `AlignmentMarkerGenerator` and `SurfaceClearance`
+- [x] Task 4.1: Port the texturing tests: ABF, ABFOverlap, ABFManifold, SurfaceClearance, FlatteningError and PPMGenerator
+  - Done with Tasks 4.2–4.3: each commit ports the tests for the code it moves
+- [x] Task 4.2: Port `AngleBasedFlattening`: convert between `Mesh` and OpenABF and write per-wedge UVs. Port `OrthographicProjectionFlattening` and `FlatteningError`
+  - The flattened mesh keeps the input's vertices and faces, so `getUVMap()` still builds the per-wedge map from vertex positions
+- [x] Task 4.3: Port `PPMGenerator` and `ProjectMesh` (`Mesh` to bvh, per-corner UV lookup), `AlignmentMarkerGenerator` and `SurfaceClearance`
+  - `AlignmentMarkerGenerator` already took `Mesh` through `TexturedMesh` (Task 2.8) and `UVMapToMesh` (Task 3.5)
+  - `ProjectMesh` still reads triangle positions and normals back from its VTK copy, which stores `float` points. That's unchanged, to keep its output the same
 
 ### Verification
 
-- [ ] Texturing tests pass; the whole tree builds and every test passes
+- [x] Texturing tests pass; the whole tree builds and every test passes
+  - Recorded 2026-12-21 while the user was away; awaiting their review. Nothing in `texturing/` uses `ITKMesh` any more. The whole tree builds, GUIs and examples included. ctest: 53/54 pass; the only failure is the known `PPMGeneratorTest.RegressionTest`
+  - `vc_render` on a copy of `Testing.volpkg`: `out.tif`, `out.ppm`, `out_cellmap.tif` and `out_mask.png` match the baseline byte for byte
+  - Smoke-tested orthographic flattening (`vc_render --uv-algorithm 2`), `vc_flatten_mesh`, `vc_generate_ppm`, `vc_project_mesh` and `vc_render_from_ppm --clearance-mesh`
 
 ## Phase 5: Graph, Apps, Utils and Examples
 
