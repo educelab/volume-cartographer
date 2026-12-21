@@ -1,0 +1,107 @@
+# Implementation Plan: Adopt educelab::Mesh as the Canonical Mesh Type
+
+**Track ID:** educelab-mesh_20261221
+**Spec:** [spec.md](./spec.md)
+**Created:** 2026-12-21
+**Status:** [ ] Not Started
+
+## Overview
+
+Swap `ITKMesh` for `volcart::Mesh` (`educelab::Mesh<double,3,WithNormal>`)
+from the bottom of the module chain up: core, meshing, texturing, then
+graph/apps/utils. A temporary `ITKMesh`↔`Mesh` converter at the edge of each
+unported module keeps every phase building and passing tests. It exists only
+on the feature branch and is deleted in the last phase. A `vc_render` baseline
+captured before any change is the end-to-end check.
+
+## Phase 1: Baseline, Dependencies and Domain Docs
+
+### Tasks
+
+- [ ] Task 1.1: On current `develop`, run `vc_render` on a copy of `Testing.volpkg` (`-s local-reslice-particle-sim`). Keep the OBJ, TIF, PPM and the render cache, including its v1 `.uvm` files, outside the repo. Record the location and the TIF/PPM SHA-256s in this plan
+- [ ] Task 1.2: Bump the libcore pin from v0.3.0-rc.1 to rc.3 in the CI workflows and the Dockerfile
+- [ ] Task 1.3: Commit `CONTEXT.md`. Write ADR 0001 (`educelab::Mesh` is canonical, `ITKMesh` removed, area-weighted normals kept) and ADR 0002 (`volcart::UVMap` subclasses libcore's per-wedge `UVMap` in double precision; `.uvm` v2). Add `docs/adr` to `DOXYGEN_EXCLUDE`
+
+### Verification
+
+- [ ] Baseline recorded; CI is green on rc.3; the `docs` target builds without the ADRs
+
+## Phase 2: Core Types and Mesh I/O
+
+### Tasks
+
+- [ ] Task 2.1: Write failing tests for `volcart::Mesh` and the temporary converter: an `ITKMesh` → `Mesh` → `ITKMesh` round trip keeps vertices, faces, winding and normals
+- [ ] Task 2.2: Add `vc/core/types/Mesh.hpp` (the alias) and the temporary converter
+- [ ] Task 2.3: Port `UVMapTest` to per-wedge UVs and write failing tests for seams (one vertex, different UVs per face), a preserved `Ratio`, and no `Origin`
+- [ ] Task 2.4: Make `volcart::UVMap` subclass `educelab::UVMap<double,2,WithChart>`. Port `UVMap::Plot` and `AlignToAxis` to `Mesh`
+- [ ] Task 2.5: Write failing `.uvm` tests: a v2 round trip, plus loading a v1 fixture that converts exactly (taken from the Task 1.1 cache)
+- [ ] Task 2.6: Implement `.uvm` v2 writing and v1 conversion on load
+- [ ] Task 2.7: Port the OBJ/PLY reader and writer tests to `MeshIO` and write failing tests for: OBJ seam round trip, the v-flip, normals, writing the texture image and MTL, and textured PLY written as per-vertex colours
+- [ ] Task 2.8: Turn `MeshIO::ReadMesh`/`WriteMesh` into wrappers over libcore's `read_mesh`/`write_mesh` and delete volume-cartographer's own OBJ/PLY readers and writers. Port `TexturedMesh`, `ApplyTransform`, `MeshMath`, `ShapePrimitive::mesh()` and the `ManifoldFixtures`
+
+### Verification
+
+- [ ] Core tests pass; the whole tree builds and every test passes with the converter in place
+
+## Phase 3: Meshing
+
+### Tasks
+
+- [ ] Task 3.1: Port the meshing tests to `Mesh`: normals, smoothing, scaling, resampling, the manifold and non-manifold checks, the ordered mesher and orient normals
+- [ ] Task 3.2: Rename `ITK2VTK`/`VTK2ITK` to `MeshToVTK`/`VTKToMesh`, along with their tests and golden files, then port them
+- [ ] Task 3.3: Port `CalculateNormals` (area weighting unchanged), `OrientNormals`, `ScaleMesh`, `LaplacianSmooth`, `OrderedPointSetMesher` and `OrderedResampling`
+- [ ] Task 3.4: Port `SmoothNormals`: replace `ITKPointsLocator`'s radius search with a VTK point locator and check that the neighbour sets match the old ones (neighbour order may differ, so compare normals within a tolerance)
+- [ ] Task 3.5: Port `ACVD` (through `MeshToVTK`), `ManifoldCleanup`, `NonManifold` and `FaceConnectivity`. Rename `UVMapToITKMesh` to `UVMapToMesh`
+
+### Verification
+
+- [ ] Meshing tests pass; the whole tree builds and every test passes
+
+## Phase 4: Texturing
+
+### Tasks
+
+- [ ] Task 4.1: Port the texturing tests: ABF, ABFOverlap, ABFManifold, SurfaceClearance, FlatteningError and PPMGenerator
+- [ ] Task 4.2: Port `AngleBasedFlattening`: convert between `Mesh` and OpenABF and write per-wedge UVs. Port `OrthographicProjectionFlattening` and `FlatteningError`
+- [ ] Task 4.3: Port `PPMGenerator` and `ProjectMesh` (`Mesh` to bvh, per-corner UV lookup), `AlignmentMarkerGenerator` and `SurfaceClearance`
+
+### Verification
+
+- [ ] Texturing tests pass; the whole tree builds and every test passes
+
+## Phase 5: Graph, Apps, Utils and Examples
+
+### Tasks
+
+- [ ] Task 5.1: Move graph ports to `Mesh::Pointer` without changing node class names, port names or serialized keys. Fix the flattening nodes' `mesh`/`uvMesh` cache key so it still reads the old key
+- [ ] Task 5.2: Port the apps (Render, GeneratePPM, Mesher, RenderFromPPM, ProjectMesh, Canny, Projection, VC), the 10 utils and the examples
+- [ ] Task 5.3: End to end: compare `vc_render` output with the Task 1.1 baseline (identical TIF and PPM; OBJ equal to its printed precision). Reload the old render cache and re-render it
+- [ ] Task 5.4: Update `docs/pages/` wherever user-visible behaviour or tool output changed
+
+### Verification
+
+- [ ] Baseline comparison passes; the old cache reloads; the whole tree builds and every test passes
+
+## Phase 6: Removal and ITK Audit
+
+### Tasks
+
+- [ ] Task 6.1: Delete `ITKMesh.hpp`/`.cpp`, `QuadEdgeMesh.hpp`, `DeepCopy` and the temporary converter
+- [ ] Task 6.2: In CMake, drop the `ITKMesh` and `ITKQuadEdgeMesh` components, link ITK only from targets that use ITK transforms, and remove `vc_meshing`'s `ITKTransform` link. Update `VCConfig.cmake.in` and the ITK row in `tech-stack.md`
+- [ ] Task 6.3: Audit the remaining ITK uses and file a follow-up issue that links #139. It lists the transforms with file and line, plus angle-weighted normals, the float question and RT#21 charts
+- [ ] Task 6.4: Run `git clang-format develop` and the full `ctest`
+
+### Verification
+
+- [ ] No `ITKMesh` or `itk::Mesh` references remain; build and tests pass; follow-up issue filed
+
+## Final Verification
+
+- [ ] All acceptance criteria met
+- [ ] Tests passing
+- [ ] Documentation updated (if applicable)
+- [ ] Ready for review
+
+---
+
+_Generated by Conductor. Tasks will be marked [~] in progress and [x] complete._

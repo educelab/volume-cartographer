@@ -1,0 +1,17 @@
+{
+  "id": "educelab-mesh_20261221",
+  "title": "Adopt educelab::Mesh as the Canonical Mesh Type",
+  "type": "refactor",
+  "status": "pending",
+  "created": "2026-12-21T17:40:28Z",
+  "updated": "2026-12-21T17:40:28Z",
+  "phases": {
+    "total": 6,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 27,
+    "completed": 0
+  },
+  "github_issue": 139
+}
