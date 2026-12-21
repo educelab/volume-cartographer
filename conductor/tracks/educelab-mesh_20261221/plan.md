@@ -28,13 +28,14 @@ captured before any change is the end-to-end check.
 
 ### Verification
 
-- [ ] Baseline recorded; CI is green on rc.3; the `docs` target builds without the ADRs
+- [x] Baseline recorded; CI is green on rc.3; the `docs` target builds without the ADRs
+  - Approved 2026-12-21. CI run 50867837018 passed: Linux on rc.3, macOS on rc.2 until educelab/homebrew-code#23 publishes rc.3
 
 ## Phase 2: Core Types and Mesh I/O
 
 ### Tasks
 
-- [ ] Task 2.1: Write failing tests for `volcart::Mesh` and the temporary converter: an `ITKMesh` → `Mesh` → `ITKMesh` round trip keeps vertices, faces, winding and normals
+- [~] Task 2.1: Write failing tests for `volcart::Mesh` and the temporary converter: an `ITKMesh` → `Mesh` → `ITKMesh` round trip keeps vertices, faces, winding and normals
 - [ ] Task 2.2: Add `vc/core/types/Mesh.hpp` (the alias) and the temporary converter
 - [ ] Task 2.3: Port `UVMapTest` to per-wedge UVs and write failing tests for seams (one vertex, different UVs per face), a preserved `Ratio`, and no `Origin`
 - [ ] Task 2.4: Make `volcart::UVMap` subclass `educelab::UVMap<double,2,WithChart>`. Port `UVMap::Plot` and `AlignToAxis` to `Mesh`
