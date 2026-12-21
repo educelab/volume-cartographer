@@ -120,21 +120,30 @@ captured before any change is the end-to-end check.
 
 ### Tasks
 
-- [ ] Task 6.1: Delete `ITKMesh.hpp`/`.cpp`, `QuadEdgeMesh.hpp`, `DeepCopy` and the temporary converter
-- [ ] Task 6.2: In CMake, drop the `ITKMesh` and `ITKQuadEdgeMesh` components, link ITK only from targets that use ITK transforms, and remove `vc_meshing`'s `ITKTransform` link. Update `VCConfig.cmake.in` and the ITK row in `tech-stack.md`
-- [ ] Task 6.3: Audit the remaining ITK uses and file a follow-up issue that links #139. It lists the transforms with file and line, plus angle-weighted normals, the float question and RT#21 charts
-- [ ] Task 6.4: Run `git clang-format develop` and the full `ctest`
+- [x] Task 6.1: Delete `ITKMesh.hpp`/`.cpp`, `QuadEdgeMesh.hpp`, `DeepCopy` and the temporary converter
+  - `ShapePrimitive::itkMesh()` and the `ITKMesh` overload of `ApplyTransform` went too
+- [x] Task 6.2: In CMake, drop the `ITKMesh` and `ITKQuadEdgeMesh` components, link ITK only from targets that use ITK transforms, and remove `vc_meshing`'s `ITKTransform` link. Update `VCConfig.cmake.in` and the ITK row in `tech-stack.md`
+  - `vc_core` and `vc_meshing` no longer link ITK. `vc_texturing` links `ITKTransform` publicly, because `ProjectMesh.hpp` exposes ITK transform types, so its users still get ITK
+- [x] Task 6.3: Audit the remaining ITK uses and file a follow-up issue that links #139. It lists the transforms with file and line, plus angle-weighted normals, the float question and RT#21 charts
+  - **Drafted, not filed:** the user files it. The draft is `~/temp/vc-educelab-mesh-pending/followup-issue.md`. The audit also fixed two stale comments
+- [x] Task 6.4: Run `git clang-format develop` and the full `ctest`
+  - Checking the spec found no tests for ACVD and `ProjectMesh`, or for `PPMGenerator` reading each corner's UV. They are added here. ACVD's anisotropic mode crashes on `develop` as well as here, so only isotropic is tested
 
 ### Verification
 
-- [ ] No `ITKMesh` or `itk::Mesh` references remain; build and tests pass; follow-up issue filed
+- [x] No `ITKMesh` or `itk::Mesh` references remain; build and tests pass; follow-up issue filed
+  - Recorded 2026-12-21 while the user was away; awaiting their review. No `ITKMesh`, `itk::Mesh`, `QuadEdgeMesh` or `DeepCopy` remains outside the docs that describe the change. ctest: 55/56 pass; the only failure is the known `PPMGeneratorTest.RegressionTest`. The follow-up issue is drafted but not filed
 
 ## Final Verification
 
-- [ ] All acceptance criteria met
-- [ ] Tests passing
-- [ ] Documentation updated (if applicable)
+- [x] All acceptance criteria met
+  - All met except filing the follow-up issue, which is drafted and left to the user
+- [x] Tests passing
+  - Everything except `PPMGeneratorTest.RegressionTest`, which also fails on `develop` in the arm64 CI container
+- [x] Documentation updated (if applicable)
+  - `docs/pages/apps-list.md`, `docs/pages/graphs.md`, `CLAUDE.md`, `conductor/tech-stack.md`, `CONTEXT.md` and ADRs 0001–0002
 - [ ] Ready for review
+  - The work after `aa4e4145` exists only as unsigned snapshots, because commit signing failed while the user was away. Replaying them as signed commits is the last step
 
 ---
 

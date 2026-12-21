@@ -4,18 +4,18 @@
   "type": "refactor",
   "status": "in_progress",
   "created": "2026-12-21T17:40:28Z",
-  "updated": "2026-12-21T23:00:00Z",
+  "updated": "2026-12-21T23:59:00Z",
   "phases": {
     "total": 6,
-    "completed": 5
+    "completed": 6
   },
   "tasks": {
     "total": 27,
-    "completed": 23
+    "completed": 27
   },
   "github_issue": 139,
   "current_phase": 6,
-  "current_task": "6.1",
+  "current_task": "final-verification",
   "commits": [
     "58af0bee: chore: record vc_render baseline",
     "ebff4e51: ci: build against libcore v0.3.0-rc.3",
@@ -31,7 +31,12 @@
     "pending-09: refactor(texturing): port PPMGenerator, ProjectMesh and SurfaceClearance to Mesh",
     "pending-11: refactor(graph): move graph ports to Mesh and fix the flattening cache",
     "pending-12: refactor(utils): port vc_transform_mesh and the last examples to Mesh",
-    "pending-13: docs: describe mesh output and old render caches"
+    "pending-13: docs: describe mesh output and old render caches",
+    "pending-15: refactor(core): delete ITKMesh and QuadEdgeMesh",
+    "pending-16: build: link ITK only for transforms",
+    "pending-17: docs: drop stale ITK mesh mentions from comments",
+    "pending-18: test(meshing): cover ACVD, ProjectMesh and per-corner PPM UVs"
   ],
-  "pending_commits_note": "pending-NN entries are unsigned tree snapshots in ~/temp/vc-educelab-mesh-pending, replayed as signed commits once signing works"
+  "pending_commits_note": "pending-NN entries are unsigned tree snapshots in ~/temp/vc-educelab-mesh-pending, replayed as signed commits once signing works",
+  "followup_issue_draft": "~/temp/vc-educelab-mesh-pending/followup-issue.md"
 }
