@@ -37,11 +37,12 @@ captured before any change is the end-to-end check.
 
 - [x] Task 2.1: Write failing tests for `volcart::Mesh` and the temporary converter: an `ITKMesh` → `Mesh` → `ITKMesh` round trip keeps vertices, faces, winding and normals
 - [x] Task 2.2: Add `vc/core/types/Mesh.hpp` (the alias) and the temporary converter
-- [~] Task 2.3: Port `UVMapTest` to per-wedge UVs and write failing tests for seams (one vertex, different UVs per face), a preserved `Ratio`, and no `Origin`
-- [ ] Task 2.4: Make `volcart::UVMap` subclass `educelab::UVMap<double,2,WithChart>`. Port `UVMap::Plot` and `AlignToAxis` to `Mesh`
-- [ ] Task 2.5: Write failing `.uvm` tests: a v2 round trip, plus loading a v1 fixture that converts exactly (taken from the Task 1.1 cache)
-- [ ] Task 2.6: Implement `.uvm` v2 writing and v1 conversion on load
-- [ ] Task 2.7: Port the OBJ/PLY reader and writer tests to `MeshIO` and write failing tests for: OBJ seam round trip, the v-flip, normals, writing the texture image and MTL, and textured PLY written as per-vertex colours
+- [x] Task 2.3: Port `UVMapTest` to per-wedge UVs and write failing tests for seams (one vertex, different UVs per face), a preserved `Ratio`, and no `Origin`
+- [x] Task 2.4: Make `volcart::UVMap` subclass `educelab::UVMap<double,2,WithChart>`. Port `UVMap::Plot` and `AlignToAxis` to `Mesh`
+  - Tasks 2.3–2.6 landed as one commit: `UVMapIO` can't compile against the old map, and every per-vertex caller (PPMGenerator, flattening, UVMapToITKMesh, graph, examples) had to move to face/corner lookups to keep the tree building
+- [x] Task 2.5: Write failing `.uvm` tests: a v2 round trip, plus loading a v1 fixture that converts exactly (taken from the Task 1.1 cache)
+- [x] Task 2.6: Implement `.uvm` v2 writing and v1 conversion on load
+- [~] Task 2.7: Port the OBJ/PLY reader and writer tests to `MeshIO` and write failing tests for: OBJ seam round trip, the v-flip, normals, writing the texture image and MTL, and textured PLY written as per-vertex colours
 - [ ] Task 2.8: Turn `MeshIO::ReadMesh`/`WriteMesh` into wrappers over libcore's `read_mesh`/`write_mesh` and delete volume-cartographer's own OBJ/PLY readers and writers. Port `TexturedMesh`, `ApplyTransform`, `MeshMath`, `ShapePrimitive::mesh()` and the `ManifoldFixtures`
 
 ### Verification
