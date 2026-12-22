@@ -689,10 +689,34 @@ void CWindow::DoSegmentation()
         return;
     }
 
+    // Check this before the run, which would discard any edits to the curve
+    const auto distance = std::abs(fSegParams.targetIndex - fPathOnSliceIndex);
+    if (fSegParams.stepSize > distance) {
+        QMessageBox::information(
+            this, tr("Info"),
+            tr("The step size is larger than the distance to the ending slice. "
+               "Use a step size of %1 or less, or an ending slice that's "
+               "farther away.")
+                .arg(distance));
+        return;
+    }
+
     // Setup LRPS
     auto segIdx = this->ui.cmbSegMethods->currentIndex();
     Segmenter::Pointer segmenter;
     if (segIdx == 0) {
+        // LRPS looks for the next curve in the lower half of the window
+        const auto maxStep = (fSegParams.fWindowWidth - 1) / 2;
+        if (fSegParams.stepSize > maxStep) {
+            QMessageBox::information(
+                this, tr("Info"),
+                tr("The step size is too large for the maxima window width. "
+                   "Use a step size of %1 or less, or a window width of at "
+                   "least %2.")
+                    .arg(maxStep)
+                    .arg(2 * fSegParams.stepSize + 1));
+            return;
+        }
         auto lrps = vcs::LocalResliceSegmentation::New();
         lrps->setMaterialThickness(fVpkg->materialThickness());
         lrps->setTargetZIndex(fSegParams.targetIndex);
@@ -868,7 +892,6 @@ void CWindow::SetUpCurves()
         return;
     }
     fIntersections.clear();
-    fMinSegIndex = static_cast<int>(std::lround(fMasterCloud[0][2]));
 
     // assign rows of particles to the curves
     for (std::size_t i = 0; i < fMasterCloud.height(); ++i) {
@@ -881,6 +904,12 @@ void CWindow::SetUpCurves()
         }
         fIntersections.push_back(aCurve);
     }
+
+    // Rows of null points aren't on a slice
+    const auto first = std::find_if(
+        fIntersections.begin(), fIntersections.end(),
+        [](auto& c) { return c.GetSliceIndex() >= 0; });
+    fMinSegIndex = first != fIntersections.end() ? first->GetSliceIndex() : 0;
 }
 
 // Set the current curve
@@ -989,9 +1018,7 @@ void CWindow::OpenVolume()
     aVpkgPath = QDir::cleanPath(aVpkgPath);
 
     // Checks the Folder Path for .volpkg extension
-    auto const extension = aVpkgPath.toStdString().substr(
-        aVpkgPath.toStdString().length() - 7, aVpkgPath.toStdString().length());
-    if (extension != ".volpkg") {
+    if (not aVpkgPath.endsWith(".volpkg")) {
         QMessageBox::warning(
             this, tr("ERROR"),
             "The selected file is not of the correct type: \".volpkg\"");
