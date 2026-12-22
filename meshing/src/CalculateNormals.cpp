@@ -3,13 +3,26 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <memory>
 
 using namespace volcart;
 using namespace volcart::meshing;
 
-// Smallest ratio of twice a face's area to its longest edge squared
-static constexpr double COLLINEAR_TOLERANCE{1e-10};
+// Smallest height of a face, relative to its largest coordinate. Points often
+// come from float data, such as ACVD's, so a collinear face can have a height
+// of up to about two float roundings. The rest is margin.
+static constexpr double COLLINEAR_TOLERANCE{
+    4. * std::numeric_limits<float>::epsilon()};
+
+namespace
+{
+/** Largest absolute coordinate of a vertex */
+auto MaxCoordinate(const Mesh::Vertex& v) -> double
+{
+    return std::max({std::abs(v[0]), std::abs(v[1]), std::abs(v[2])});
+}
+}  // namespace
 
 CalculateNormals::CalculateNormals(const Mesh::Pointer& mesh)
     : input_{mesh}, output_{std::make_shared<Mesh>(*mesh)}
@@ -44,8 +57,11 @@ void CalculateNormals::compute_normals_()
         // The normal of a collinear face is only rounding error, but its angle
         // can be close to pi
         const auto mag = normal.magnitude();
-        const auto maxEdge2 = std::max({ab.dot(ab), bc.dot(bc), ca.dot(ca)});
-        if (not(mag > COLLINEAR_TOLERANCE * maxEdge2)) {
+        const auto maxEdge =
+            std::sqrt(std::max({ab.dot(ab), bc.dot(bc), ca.dot(ca)}));
+        const auto maxCoord =
+            std::max({MaxCoordinate(a), MaxCoordinate(b), MaxCoordinate(c)});
+        if (not(mag > COLLINEAR_TOLERANCE * maxCoord * maxEdge)) {
             continue;
         }
 

@@ -100,6 +100,33 @@ TEST(CalculateNormals, IgnoresCollinearFaces)
     EXPECT_DOUBLE_EQ(n[2], 1.);
 }
 
+// Points stored as float are only collinear to within float rounding
+TEST(CalculateNormals, IgnoresCollinearFacesInFloatPrecision)
+{
+    const auto insert = [](Mesh& m, double x, double y, double z) {
+        m.insert_vertex(
+            static_cast<float>(x), static_cast<float>(y),
+            static_cast<float>(z));
+    };
+    for (const auto offset : {0.1, 100.1, 5000.1}) {
+        auto mesh = Mesh::New();
+        insert(*mesh, offset, offset, offset);
+        insert(*mesh, offset + 20., offset, offset);
+        insert(*mesh, offset, offset + 20., offset);
+        // Vertex 0 is between these two
+        insert(*mesh, offset - 1.1, offset - 3.3, offset + 5.7);
+        insert(*mesh, offset + 2.2, offset + 6.6, offset - 11.4);
+        mesh->insert_face(0, 1, 2);  // normal +z
+        mesh->insert_face(0, 3, 4);
+
+        const auto out = CalculateNormals(mesh).compute();
+        const auto& n = *out->vertex(0).normal;
+        EXPECT_DOUBLE_EQ(n[0], 0.) << "offset " << offset;
+        EXPECT_DOUBLE_EQ(n[1], 0.) << "offset " << offset;
+        EXPECT_DOUBLE_EQ(n[2], 1.) << "offset " << offset;
+    }
+}
+
 // A vertex with no area around it has no direction, so its normal is zero
 TEST(CalculateNormals, NoAreaGivesZeroNormal)
 {
