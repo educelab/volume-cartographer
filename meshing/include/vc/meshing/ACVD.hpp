@@ -21,7 +21,8 @@ namespace volcart::meshing
  * Iteratively loops over the mesh until the approximated centroidal voronoi
  * diagrams for the mesh are approximately equivalent in area. It then takes
  * the point on the mesh that is nearest to the centroid of each diagram as a
- * new vertex in the resampled output mesh.
+ * new vertex in the resampled output mesh. The output's faces are wound
+ * consistently, and its normals are computed with CalculateNormals.
  *
  * This class provides both the isotropic and anisotropic versions of the
  * algorithm.
