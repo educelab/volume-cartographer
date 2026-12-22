@@ -66,10 +66,14 @@ if(CMAKE_GENERATOR MATCHES "Ninja|.*Makefiles.*" AND "${CMAKE_BUILD_TYPE}" MATCH
 endif()
 
 ### OpenCV ###
-find_package(OpenCV 3 QUIET)
-if(NOT OpenCV_FOUND)
-    find_package(OpenCV 4 QUIET REQUIRED)
+# OpenCV's version file only accepts requests for the same major version, so check
+# the supported range here
+find_package(OpenCV QUIET REQUIRED)
+if(OpenCV_VERSION VERSION_LESS 3 OR OpenCV_VERSION VERSION_GREATER_EQUAL 6)
+    message(FATAL_ERROR "Found OpenCV ${OpenCV_VERSION} in ${OpenCV_DIR}, but \
+    version 3, 4, or 5 is required.")
 endif()
+message(STATUS "Using OpenCV: ${OpenCV_VERSION}")
 
 ### libtiff ###
 find_package(TIFF 4.0 REQUIRED)

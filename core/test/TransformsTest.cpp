@@ -573,6 +573,29 @@ TEST(Transforms, CompositeApply)
     SmallOrClose(result, {-5., 10., 0.});
 }
 
+TEST(Transforms, CompositeApplyVector)
+{
+    // Scale, rotate, then translate (which shouldn't affect vectors)
+    auto tfm = CompositeTransform::New();
+    auto affine = AffineTransform::New();
+    affine->scale(5);
+    tfm->push_back(affine);
+    affine->reset();
+    affine->rotate(90, 0, 0, 1);
+    tfm->push_back(affine);
+    affine->reset();
+    affine->translate(0, 10, 0);
+    tfm->push_back(affine);
+
+    SmallOrClose(tfm->applyVector({0, 1, 0}), {-5., 0., 0.});
+    SmallOrClose(tfm->applyUnitVector({0, 1, 0}), {-1., 0., 0.});
+
+    // Should match the equivalent single transform
+    tfm->simplify();
+    ASSERT_EQ(tfm->size(), 1);
+    SmallOrClose(tfm->applyVector({0, 1, 0}), {-5., 0., 0.});
+}
+
 TEST(Transforms, CompositeExplicitInvert)
 {
     auto tfm = CompositeTransform::New();

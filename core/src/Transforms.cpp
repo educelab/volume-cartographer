@@ -430,7 +430,7 @@ auto CompositeTransform::applyVector(const cv::Vec3d& vector) const -> cv::Vec3d
     for (const auto& t : tfms_) {
         vec = t->applyVector(vec);
     }
-    return vector;
+    return vec;
 }
 
 void CompositeTransform::push_front(const Transform3D::Pointer& t)
