@@ -385,6 +385,20 @@ TEST_F(LocalResliceDirectionFix, StopsAtUserBounds)
     EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
 }
 
+TEST_F(LocalResliceDirectionFix, RejectsStepsBelowOne)
+{
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setChain(seedAt(60));
+    for (const auto target : {50, 70}) {
+        segmenter_.setTargetZIndex(target);
+        for (const auto step : {0.5, 0., -1.}) {
+            SCOPED_TRACE(step);
+            segmenter_.setStepSize(step);
+            EXPECT_THROW(segmenter_.compute(), std::domain_error);
+        }
+    }
+}
+
 TEST_F(LocalResliceDirectionFix, TargetEqualsStart)
 {
     EXPECT_THROW(run(pkg_.volume(), seedAt(5), 5), std::domain_error);

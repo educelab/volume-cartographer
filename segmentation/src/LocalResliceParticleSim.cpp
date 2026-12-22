@@ -76,6 +76,8 @@ void LocalResliceSegmentation::setConsiderPrevious(bool b)
 
 auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
 {
+    check_step_size_();
+
     // Reset progress and status
     progressStarted();
     status_ = Status::Success;

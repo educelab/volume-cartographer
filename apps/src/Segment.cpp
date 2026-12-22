@@ -333,11 +333,11 @@ auto main(int argc, char* argv[]) -> int
 
     // Step size
     auto step = parsed["step-size"].as<double>();
-    if (alg == Algorithm::OFS and not(step >= 1 and std::floor(step) == step)) {
-        std::cerr
-            << "[error]: 'step-size' must be a whole number of at least 1 "
-               "for OFS"
-            << std::endl;
+    if (alg != Algorithm::TFF and
+        not(step >= 1 and step <= std::numeric_limits<int>::max() and
+            std::floor(step) == step)) {
+        std::cerr << "[error]: 'step-size' must be a whole number of at least 1"
+                  << std::endl;
         return EXIT_FAILURE;
     }
 

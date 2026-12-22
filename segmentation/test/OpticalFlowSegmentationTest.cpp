@@ -366,6 +366,30 @@ TEST_F(OpticalFlowSegmentationFix, RestoresCallersThreadLimit)
 }
 #endif
 
+TEST_F(OpticalFlowSegmentationFix, RejectsStepsBelowOne)
+{
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setChain(seedAt(60));
+    for (const auto target : {50, 70}) {
+        segmenter_.setTargetZIndex(target);
+        for (const auto step : {0.5, 0., -1.}) {
+            SCOPED_TRACE(step);
+            segmenter_.setStepSize(step);
+            EXPECT_THROW(segmenter_.compute(), std::domain_error);
+        }
+    }
+}
+
+// Slice numbers in debug filenames are padded to the volume's last slice
+TEST_F(OpticalFlowSegmentationFix, DebugFilenamesArePadded)
+{
+    std::filesystem::remove_all("debugvis");
+    segmenter_.setDumpVis(true);
+    run(seedAt(60), 62);
+    EXPECT_TRUE(std::filesystem::exists("debugvis/whole_chain/060_chain.png"));
+    std::filesystem::remove_all("debugvis");
+}
+
 // Counts threads with /proc, and relies on how GCC's OpenMP keeps its threads
 #if defined(_OPENMP) && defined(__linux__) && !defined(__clang__)
 TEST_F(OpticalFlowSegmentationFix, MaxThreadsLimitsRun)
