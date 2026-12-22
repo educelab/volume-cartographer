@@ -152,11 +152,7 @@ TEST(UVMap, Ratio)
     map.ratio(10., 5.);
     EXPECT_EQ(map.ratio().width, 10.);
     EXPECT_EQ(map.ratio().height, 5.);
-    EXPECT_EQ(map.ratio().aspect, 2.);
-
-    map.ratio(3.);
-    EXPECT_EQ(map.ratio().width, 10.);
-    EXPECT_EQ(map.ratio().aspect, 3.);
+    EXPECT_EQ(map.ratio().aspect(), 2.);
 }
 
 TEST(UVMap, CopyKeepsRatioAndWedges)
@@ -192,7 +188,7 @@ TEST(UVMap, Rotate45)
     EXPECT_EQ(uv45.size(), uvMap.size());
     EXPECT_FLOAT_EQ(uv45.ratio().width, std::sqrt(2.));
     EXPECT_FLOAT_EQ(uv45.ratio().height, std::sqrt(2.));
-    EXPECT_FLOAT_EQ(uv45.ratio().aspect, 1.);
+    EXPECT_FLOAT_EQ(uv45.ratio().aspect(), 1.);
     EXPECT_FLOAT_EQ(uv45.at(0)[0], 0.);
     EXPECT_FLOAT_EQ(uv45.at(0)[1], 0.5);
     EXPECT_FLOAT_EQ(uv45.at(1)[0], 0.5);
@@ -215,7 +211,7 @@ TEST(UVMap, RotateMultiplesOf90)
     EXPECT_EQ(uv90.size(), uvMap.size());
     EXPECT_EQ(uv90.ratio().width, uvMap.ratio().height);
     EXPECT_EQ(uv90.ratio().height, uvMap.ratio().width);
-    EXPECT_EQ(uv90.ratio().aspect, 1. / uvMap.ratio().aspect);
+    EXPECT_EQ(uv90.ratio().aspect(), 1. / uvMap.ratio().aspect());
     EXPECT_EQ(AsVec(uv90.at(0)), cv::Vec2d(1, 0));
     EXPECT_EQ(AsVec(uv90.at(1)), cv::Vec2d(1, 1));
     EXPECT_EQ(AsVec(uv90.at(2)), cv::Vec2d(0, 0));
@@ -226,7 +222,7 @@ TEST(UVMap, RotateMultiplesOf90)
     UVMap::Rotate(uv180, UVMap::Rotation::CW180);
     EXPECT_EQ(uv180.ratio().width, uvMap.ratio().width);
     EXPECT_EQ(uv180.ratio().height, uvMap.ratio().height);
-    EXPECT_EQ(uv180.ratio().aspect, uvMap.ratio().aspect);
+    EXPECT_EQ(uv180.ratio().aspect(), uvMap.ratio().aspect());
     EXPECT_EQ(AsVec(uv180.at(0)), cv::Vec2d(1, 1));
     EXPECT_EQ(AsVec(uv180.at(1)), cv::Vec2d(0, 1));
     EXPECT_EQ(AsVec(uv180.at(2)), cv::Vec2d(1, 0));
@@ -237,7 +233,7 @@ TEST(UVMap, RotateMultiplesOf90)
     UVMap::Rotate(uv270, UVMap::Rotation::CCW90);
     EXPECT_EQ(uv270.ratio().width, uvMap.ratio().height);
     EXPECT_EQ(uv270.ratio().height, uvMap.ratio().width);
-    EXPECT_EQ(uv270.ratio().aspect, 1. / uvMap.ratio().aspect);
+    EXPECT_EQ(uv270.ratio().aspect(), 1. / uvMap.ratio().aspect());
     EXPECT_EQ(AsVec(uv270.at(0)), cv::Vec2d(0, 1));
     EXPECT_EQ(AsVec(uv270.at(1)), cv::Vec2d(0, 0));
     EXPECT_EQ(AsVec(uv270.at(2)), cv::Vec2d(1, 1));

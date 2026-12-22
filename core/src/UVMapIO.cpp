@@ -30,7 +30,6 @@ struct Header {
     std::size_t faces{0};
     double width{0};
     double height{0};
-    double aspect{0};
 };
 
 template <typename T>
@@ -82,8 +81,6 @@ auto ReadHeader(std::ifstream& in) -> Header
             h.width = el::to_numeric<double>(value);
         } else if (key == "height") {
             h.height = el::to_numeric<double>(value);
-        } else if (key == "aspect") {
-            h.aspect = el::to_numeric<double>(value);
         }
     }
 
@@ -104,7 +101,6 @@ auto ReadVersion2(std::ifstream& in, const Header& h) -> UVMap
 
     UVMap map;
     map.ratio(h.width, h.height);
-    map.ratio(h.aspect);
 
     map.reserve_uvs(h.uvs);
     for (std::size_t i = 0; i < h.uvs; ++i) {
@@ -202,7 +198,6 @@ void vio::WriteUVMap(const fs::path& path, const UVMap& uvMap)
     out << "faces: " << uvMap.num_faces() << "\n";
     out << "width: " << el::to_string(ratio.width) << "\n";
     out << "height: " << el::to_string(ratio.height) << "\n";
-    out << "aspect: " << el::to_string(ratio.aspect) << "\n";
     out << "<>\n";
 
     for (std::size_t i = 0; i < uvMap.size(); ++i) {

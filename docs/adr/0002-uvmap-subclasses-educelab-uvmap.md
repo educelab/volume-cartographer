@@ -6,7 +6,7 @@ status: accepted
 
 `volcart::UVMap` publicly inherits
 `educelab::UVMap<double, 2, educelab::traits::WithChart>` and adds the existing
-`Ratio` (the width, height and aspect of texture space), which sizes the images
+`Ratio` (the width and height of texture space), which sizes the images
 generated from the map.
 
 The old `volcart::UVMap` stored one UV per vertex, so a vertex could not carry

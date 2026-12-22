@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include <opencv2/imgproc.hpp>
 
@@ -71,13 +72,10 @@ auto UVMap::face_corner_count(std::size_t face) const -> std::size_t
 
 auto UVMap::ratio() const -> UVMap::Ratio { return ratio_; }
 
-void UVMap::ratio(double a) { ratio_.aspect = a; }
-
 void UVMap::ratio(double w, double h)
 {
     ratio_.width = w;
     ratio_.height = h;
-    ratio_.aspect = w / h;
 }
 
 auto UVMap::Plot(const UVMap& uv, const Color& color) -> cv::Mat
@@ -86,7 +84,7 @@ auto UVMap::Plot(const UVMap& uv, const Color& color) -> cv::Mat
     if (w < MIN_DEBUG_WIDTH) {
         w = MIN_DEBUG_WIDTH;
     }
-    auto h = static_cast<int>(std::ceil(w / uv.ratio_.aspect));
+    auto h = static_cast<int>(std::ceil(w / uv.ratio_.aspect()));
     cv::Mat r = cv::Mat::zeros(h, w, CV_8UC3);
 
     for (std::size_t i = 0; i < uv.size(); ++i) {
@@ -111,7 +109,7 @@ auto UVMap::Plot(
     }
 
     if (height < 0) {
-        height = static_cast<int>(std::ceil(width / uv.ratio_.aspect));
+        height = static_cast<int>(std::ceil(width / uv.ratio_.aspect()));
     }
     cv::Mat r = cv::Mat::zeros(height, width, CV_8UC3);
 
@@ -276,9 +274,9 @@ void UVMap::Rotate(UVMap& uv, Rotation rotation)
 
 void UVMap::Rotate(UVMap& uv, Rotation rotation, cv::Mat& texture)
 {
-    // Update the aspect ratio
+    // Swap the width and height
     if (rotation == Rotation::CW90 or rotation == Rotation::CCW90) {
-        uv.ratio_ = {uv.ratio_.height, uv.ratio_.width, 1. / uv.ratio_.aspect};
+        std::swap(uv.ratio_.width, uv.ratio_.height);
     }
 
     // Update each UV coordinate

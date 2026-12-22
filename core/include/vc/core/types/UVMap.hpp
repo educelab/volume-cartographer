@@ -26,8 +26,8 @@ namespace volcart
  * are relative to the top-left corner of texture space, with `v` increasing
  * down the image rows, and usually lie in `[0,1]`.
  *
- * Since UVs are relative, the map also stores the width, height and aspect
- * ratio of texture space (Ratio), which size the images generated from it.
+ * Since UVs are relative, the map also stores the width and height of
+ * texture space (Ratio), which size the images generated from it.
  *
  * @ingroup Types
  */
@@ -40,9 +40,14 @@ public:
     /** Pointer type */
     using Pointer = std::shared_ptr<UVMap>;
 
-    /** Aspect ratio structure */
+    /** Size of texture space */
     struct Ratio {
-        double width{1}, height{1}, aspect{1};
+        /** Width */
+        double width{1};
+        /** Height */
+        double height{1};
+        /** @brief Aspect ratio: width / height */
+        [[nodiscard]] auto aspect() const -> double { return width / height; }
     };
 
     /** Static New function for all constructors of T */
@@ -91,13 +96,10 @@ public:
     /**@}*/
 
     /**@{*/
-    /** @brief Get the size information (aspect ratio, width, height) */
+    /** @brief Get the size of texture space */
     [[nodiscard]] auto ratio() const -> Ratio;
 
-    /** @brief Set the aspect ratio */
-    void ratio(double a);
-
-    /** @brief Set the aspect ration by width and height parameters */
+    /** @brief Set the size of texture space */
     void ratio(double w, double h);
     /**@}*/
 
@@ -192,7 +194,7 @@ public:
 private:
     /** Corner slots per face */
     std::vector<std::size_t> faceCorners_;
-    /** Aspect ratio */
+    /** Size of texture space */
     Ratio ratio_;
 };
 }  // namespace volcart

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <string>
 
@@ -73,7 +74,6 @@ auto SampleMap() -> UVMap
     map.map(1, 1, d);
     map.map(1, 3, a);
     map.ratio(293.58219871, 212.82533);
-    map.ratio(1. / 3.);
     return map;
 }
 }  // namespace
@@ -86,7 +86,7 @@ TEST(UVMapIO, WriteAndReadVersion2)
 
     EXPECT_EQ(read.ratio().width, map.ratio().width);
     EXPECT_EQ(read.ratio().height, map.ratio().height);
-    EXPECT_EQ(read.ratio().aspect, map.ratio().aspect);
+    EXPECT_EQ(read.ratio().aspect(), map.ratio().aspect());
 
     ASSERT_EQ(read.size(), map.size());
     for (std::size_t i = 0; i < map.size(); ++i) {
@@ -120,6 +120,19 @@ TEST(UVMapIO, WritesVersion2)
     EXPECT_EQ(line, "type: per-wedge");
 }
 
+TEST(UVMapIO, IgnoresUnknownHeaderFields)
+{
+    io::WriteUVMap("UVMapIO_Known.uvm", SampleMap());
+    std::ifstream in{"UVMapIO_Known.uvm", std::ios::binary};
+    std::string contents{std::istreambuf_iterator<char>{in}, {}};
+    contents.insert(contents.find("<>"), "aspect: 3\n");
+    std::ofstream{"UVMapIO_Unknown.uvm", std::ios::binary} << contents;
+
+    const auto map = io::ReadUVMap("UVMapIO_Unknown.uvm");
+    EXPECT_EQ(map.size(), SampleMap().size());
+    EXPECT_EQ(map.ratio().aspect(), SampleMap().ratio().aspect());
+}
+
 TEST(UVMapIO, ReportsFileVersion)
 {
     io::WriteUVMap("UVMapIO_Version.uvm", SampleMap());
@@ -141,7 +154,7 @@ TEST(UVMapIO, Version1ConvertsExactly)
 
     EXPECT_EQ(map.ratio().width, raw.width);
     EXPECT_EQ(map.ratio().height, raw.height);
-    EXPECT_EQ(map.ratio().aspect, raw.width / raw.height);
+    EXPECT_EQ(map.ratio().aspect(), raw.width / raw.height);
 
     // Each vertex keeps its own pool entry, so pool index is the vertex ID
     ASSERT_EQ(map.size(), raw.uvs.size());
