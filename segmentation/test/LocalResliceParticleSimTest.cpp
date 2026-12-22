@@ -192,6 +192,65 @@ TEST_F(LocalResliceSegmentationFix, NoMemMapSegmentationTest)
     EXPECT_TRUE(diffCount < maxAllowedDiffCount);
 }
 
+// Every point in a row should be exactly on that row's slice
+TEST_F(LocalResliceSegmentationFix, RowsStayOnSlice)
+{
+    const auto seed =
+        pkg_.segmentation("starting-path")->getPointSet().getRow(0);
+    constexpr int startIndex = 1;
+    constexpr int endIndex = 15;
+
+    // The default window size and a small one, where the issue was first seen
+    for (const auto resliceSize : {5, 32}) {
+        for (const auto stepSize : {1, 2}) {
+            LocalResliceSegmentation segmenter;
+            segmenter.setChain(seed);
+            segmenter.setVolume(pkg_.volume());
+            segmenter.setMaterialThickness(pkg_.materialThickness());
+            segmenter.setTargetZIndex(endIndex);
+            segmenter.setStepSize(stepSize);
+            segmenter.setResliceSize(resliceSize);
+            const auto result = segmenter.compute();
+
+            ASSERT_EQ(result.height(), (endIndex - startIndex) / stepSize + 1);
+            for (std::size_t row = 0; row < result.height(); ++row) {
+                const auto z = startIndex + static_cast<int>(row) * stepSize;
+                for (const auto& pt : result.getRow(row)) {
+                    ASSERT_EQ(pt[2], z)
+                        << "row " << row << ", reslice size " << resliceSize
+                        << ", step size " << stepSize;
+                }
+            }
+        }
+    }
+}
+
+// Points that are off the seed's slice shouldn't change where it starts
+TEST_F(LocalResliceSegmentationFix, OffSliceSeedPoints)
+{
+    constexpr int startIndex = 3;
+    constexpr int endIndex = 6;
+    auto seed = pkg_.segmentation("starting-path")->getPointSet().getRow(0);
+    for (auto& pt : seed) {
+        pt[2] = startIndex;
+    }
+    seed[1][2] = 2.4;
+    seed[2][2] = 3.6;
+
+    segmenter_.setChain(seed);
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setMaterialThickness(pkg_.materialThickness());
+    segmenter_.setTargetZIndex(endIndex);
+    const auto result = segmenter_.compute();
+
+    ASSERT_EQ(result.height(), endIndex - startIndex + 1);
+    for (std::size_t row = 0; row < result.height(); ++row) {
+        for (const auto& pt : result.getRow(row)) {
+            ASSERT_EQ(pt[2], startIndex + static_cast<int>(row));
+        }
+    }
+}
+
 auto operator<<(std::ostream& s, PointXYZ p) -> std::ostream&
 {
     return s << "[" << p.x << ", " << p.y << ", " << p.z << "]";
