@@ -170,7 +170,7 @@ vc_render_from_ppm -v my-project.volpkg -p seg-map.ppm -o params-2.tif --filter 
 Samples are taken on the surface and at every `--interval` from it, up to 
 `--radius`. If the radius isn't a multiple of the interval, sampling stops at the 
 last interval inside it: a radius of 1.5 with an interval of 1 samples at -1, 0, 
-and 1.
+and 1. The tools log this effective radius when it isn't the one you set.
 
 To find the volume position of a pixel in a layer image, you need the PPM and the 
 interval:

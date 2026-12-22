@@ -209,6 +209,7 @@ auto main(int argc, char* argv[]) -> int
     }
 
     auto interval = parsed["interval"].as<double>();
+    ReportEffectiveRadius({radius}, interval, parsed.count("radius"));
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
     auto interpolation =
         static_cast<Interpolation>(parsed["interpolation"].as<int>());

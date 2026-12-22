@@ -5,6 +5,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
+
+#include "vc/core/neighborhood/LineGenerator.hpp"
+#include "vc/core/util/Logging.hpp"
 
 namespace po = boost::program_options;
 using volcart::Interpolation;
@@ -64,6 +68,36 @@ void CheckInterval(const double i)
 {
     if (not(i > 0) or std::isinf(i)) {
         throw po::error("--interval must be a finite number > 0");
+    }
+}
+
+void ReportEffectiveRadius(
+    const std::vector<double>& radii,
+    const double interval,
+    const std::size_t numRequested)
+{
+    std::string given;
+    std::string effective;
+    bool differs{false};
+    bool warn{false};
+    for (std::size_t i = 0; i < radii.size(); i++) {
+        volcart::LineGenerator line;
+        line.setSamplingRadius(radii[i]);
+        line.setSamplingInterval(interval);
+        const auto r = line.offsets().back();
+        if (std::abs(radii[i] - r) > 1e-5 * interval) {
+            differs = true;
+            warn = warn or i < numRequested;
+        }
+        const std::string sep = i > 0 ? " x " : "";
+        given += sep + fmt::format("{:.4g}", radii[i]);
+        effective += sep + fmt::format("{:.4g}", r);
+    }
+    if (differs) {
+        volcart::Logger()->log(
+            warn ? spdlog::level::warn : spdlog::level::info,
+            "Effective radius is {}, not {}, because samples are {:.4g} apart",
+            effective, given, interval);
     }
 }
 
