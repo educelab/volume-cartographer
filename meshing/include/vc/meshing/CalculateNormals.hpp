@@ -18,7 +18,8 @@ namespace volcart::meshing
  * @brief Calculate vertex normals for a Mesh
  *
  * Given a mesh, generates a copy of that mesh with embedded vertex
- * normals. A vertex with no area around it gets a zero normal.
+ * normals. Each face is weighted by its angle at the vertex. A vertex with no
+ * area around it gets a zero normal.
  *
  * @ingroup Meshing
  */
@@ -58,8 +59,8 @@ private:
     /**
      * @brief Compute normals for each vertex.
      *
-     * For each face, computes the normal to that face and adds the resulting
-     * vector to a sum vector for each vertex in that face.
+     * For each face, computes the unit normal and adds it to a sum vector for
+     * each vertex in that face, weighted by the face's angle at that vertex.
      */
     void compute_normals_();
 

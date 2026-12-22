@@ -35,12 +35,13 @@ pass between the two toolkits without conversion.
 
 ## Consequences
 
-- Vertex normals stay **area-weighted**. `CalculateNormals` keeps its current
-  maths instead of using libcore's angle-weighted `vertex_normal()`, which
-  registration-toolkit adopted. Changing the weighting would shift textures on
-  irregular triangulations, so it waits for a measured comparison.
-- `vc_render` output on `Testing.volpkg` stays identical to that of the ITK
-  version, which is how the migration is checked end to end.
+- Vertex normals stayed **area-weighted** during the migration, so that textures
+  didn't change with it. A later comparison on real meshes (#174) found
+  **angle-weighted** normals more accurate, so `CalculateNormals` now uses them,
+  as registration-toolkit does. It keeps its own implementation because
+  libcore's `vertex_normal()` returns NaN at a vertex of a face with no area.
+- `vc_render` output on `Testing.volpkg` stayed identical to that of the ITK
+  version, which is how the migration was checked end to end.
 - smgl node class names, port names and serialized keys don't change, so render
   graphs saved in existing volume packages still load.
 - The public library API no longer exposes `ITKMesh`, so code built against

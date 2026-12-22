@@ -26,27 +26,78 @@ TEST(CalculateNormals, ComputePlaneNormals)
     }
 }
 
-// Each face adds its unnormalized normal, so larger faces weigh more
-TEST(CalculateNormals, WeightsByFaceArea)
+// Faces are weighted by their angle at the vertex, whatever their area
+TEST(CalculateNormals, WeightsByFaceAngle)
 {
     auto mesh = Mesh::New();
     mesh->insert_vertex(0., 0., 0.);
     mesh->insert_vertex(2., 0., 0.);
     mesh->insert_vertex(0., 2., 0.);
-    mesh->insert_vertex(0., 0., 1.);
+    mesh->insert_vertex(1., 0., 1.);
     mesh->insert_vertex(1., 0., 0.);
-    mesh->insert_face(0, 1, 2);  // area 2, normal +z
-    mesh->insert_face(0, 3, 4);  // area 0.5, normal +y
+    mesh->insert_face(0, 1, 2);  // 90 degrees at vertex 0, normal +z
+    mesh->insert_face(0, 3, 4);  // 45 degrees at vertex 0, normal +y
 
     const auto out = CalculateNormals(mesh).compute();
     const auto& n = *out->vertex(0).normal;
-    const auto len = std::sqrt(17.);
+    const auto len = std::sqrt(5.);
     EXPECT_DOUBLE_EQ(n[0], 0.);
     EXPECT_DOUBLE_EQ(n[1], 1. / len);
-    EXPECT_DOUBLE_EQ(n[2], 4. / len);
+    EXPECT_DOUBLE_EQ(n[2], 2. / len);
 
     // The input is unchanged
     EXPECT_FALSE(mesh->vertex(0).normal.has_value());
+}
+
+// Splitting a face through a vertex doesn't change the normal there
+TEST(CalculateNormals, DoesNotDependOnTriangulation)
+{
+    auto mesh = Mesh::New();
+    mesh->insert_vertex(0., 0., 0.);
+    mesh->insert_vertex(1., 0., 0.);
+    mesh->insert_vertex(0., 1., 0.);
+    mesh->insert_vertex(0., 0., 1.);
+    mesh->insert_face(0, 1, 2);
+    mesh->insert_face(0, 2, 3);
+    mesh->insert_face(0, 3, 1);
+    const auto whole = CalculateNormals(mesh).compute();
+
+    auto split = Mesh::New();
+    split->insert_vertex(0., 0., 0.);
+    split->insert_vertex(1., 0., 0.);
+    split->insert_vertex(0., 1., 0.);
+    split->insert_vertex(0., 0., 1.);
+    split->insert_vertex(0.9, 0.1, 0.);
+    split->insert_face(0, 1, 4);
+    split->insert_face(0, 4, 2);
+    split->insert_face(0, 2, 3);
+    split->insert_face(0, 3, 1);
+    const auto out = CalculateNormals(split).compute();
+
+    for (std::size_t i = 0; i < 3; ++i) {
+        EXPECT_NEAR(
+            (*out->vertex(0).normal)[i], (*whole->vertex(0).normal)[i], 1e-15);
+    }
+}
+
+// Faces with no area are ignored, even if rounding gives them a tiny one
+TEST(CalculateNormals, IgnoresCollinearFaces)
+{
+    auto mesh = Mesh::New();
+    mesh->insert_vertex(0.1, 0.1, 0.);
+    mesh->insert_vertex(1.1, 0.1, 0.);
+    mesh->insert_vertex(0.1, 1.1, 0.);
+    mesh->insert_vertex(0.1 - 0.1, 0.1 - 0.3, 0.1);
+    mesh->insert_vertex(0.1 + 0.2, 0.1 + 0.6, -0.2);
+    mesh->insert_face(0, 1, 2);  // normal +z
+    mesh->insert_face(0, 3, 4);  // vertex 0 is between the other two
+    mesh->insert_face(0, 0, 1);  // repeated vertex
+
+    const auto out = CalculateNormals(mesh).compute();
+    const auto& n = *out->vertex(0).normal;
+    EXPECT_DOUBLE_EQ(n[0], 0.);
+    EXPECT_DOUBLE_EQ(n[1], 0.);
+    EXPECT_DOUBLE_EQ(n[2], 1.);
 }
 
 // A vertex with no area around it has no direction, so its normal is zero
