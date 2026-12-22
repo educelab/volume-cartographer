@@ -418,29 +418,16 @@ auto main(int argc, char* argv[]) -> int
         return 0;
     }
 
-    // Backward runs replace the slices they cover. Keep the rows below the
-    // result and the rows after the start.
+    // The result only meets the existing surface at the starting slice, so
+    // remove every row past the start in the direction of the run
     if (backwards) {
-        const auto firstSlice =
-            vs::ChainSegmentationAlgorithm::StartSlice(mutableCloud.getRow(0));
-        auto keep = startRow;
-        while (keep > 0) {
-            const auto slice = vs::ChainSegmentationAlgorithm::StartSlice(
-                masterCloud.getRow(keep - 1));
-            if (slice >= 0 and slice < firstSlice) {
-                break;
-            }
-            --keep;
+        immutableCloud = mutableCloud;
+        if (startRow + 1 < masterCloud.height()) {
+            immutableCloud.append(
+                masterCloud.copyRows(startRow + 1, masterCloud.height()));
         }
-        immutableCloud = masterCloud.copyRows(0, keep);
-    }
-
-    // Update the master cloud with the points we saved and concat the new
-    // points into the space
-    immutableCloud.append(mutableCloud);
-    if (backwards and startRow + 1 < masterCloud.height()) {
-        immutableCloud.append(
-            masterCloud.copyRows(startRow + 1, masterCloud.height()));
+    } else {
+        immutableCloud.append(mutableCloud);
     }
 
     // Save point cloud and mesh

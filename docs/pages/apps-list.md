@@ -176,8 +176,10 @@ vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --end-index 200
 vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --start-index 100 --end-index 50
 ```
 
-A backward run replaces the slices from the end index to the start index and 
-keeps the rest. A forward run removes any existing slices after the start index.
+A new run only lines up with the existing segmentation at the start index. 
+Every existing slice past the start, in the direction of the run, is removed, 
+including slices beyond the end index. In the backward example above, slices 
+below 50 are removed and slices above 100 are kept.
 
 ## vc_convert_pointset
 Convert a Volume Cartographer point cloud file (`.vcps`) to a mesh file 
