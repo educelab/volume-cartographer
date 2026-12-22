@@ -7,7 +7,6 @@
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
-// OpenCV 5 moved cv::DistanceTypes out of imgproc
 #if CV_VERSION_MAJOR >= 5
 #include <opencv2/geometry/2d.hpp>
 #endif
