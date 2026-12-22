@@ -74,6 +74,11 @@ TEST_F(OpticalFlowSegmentationFix, TargetEqualsStart)
         segmenter_.setChain(seed);
         EXPECT_THROW(segmenter_.compute(), std::domain_error);
     }
+
+    // One point nearer to another slice doesn't change the start
+    seed[0][2] = 4.4;
+    segmenter_.setChain(seed);
+    EXPECT_THROW(segmenter_.compute(), std::domain_error);
 }
 
 TEST_F(OpticalFlowSegmentationFix, SmokeTest)

@@ -225,6 +225,32 @@ TEST_F(LocalResliceSegmentationFix, RowsStayOnSlice)
     }
 }
 
+// Points that are off the seed's slice shouldn't change where it starts
+TEST_F(LocalResliceSegmentationFix, OffSliceSeedPoints)
+{
+    constexpr int startIndex = 3;
+    constexpr int endIndex = 6;
+    auto seed = pkg_.segmentation("starting-path")->getPointSet().getRow(0);
+    for (auto& pt : seed) {
+        pt[2] = startIndex;
+    }
+    seed[1][2] = 2.4;
+    seed[2][2] = 3.6;
+
+    segmenter_.setChain(seed);
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setMaterialThickness(pkg_.materialThickness());
+    segmenter_.setTargetZIndex(endIndex);
+    const auto result = segmenter_.compute();
+
+    ASSERT_EQ(result.height(), endIndex - startIndex + 1);
+    for (std::size_t row = 0; row < result.height(); ++row) {
+        for (const auto& pt : result.getRow(row)) {
+            ASSERT_EQ(pt[2], startIndex + static_cast<int>(row));
+        }
+    }
+}
+
 auto operator<<(std::ostream& s, PointXYZ p) -> std::ostream&
 {
     return s << "[" << p.x << ", " << p.y << ", " << p.z << "]";

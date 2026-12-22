@@ -57,6 +57,22 @@ public:
     void setChain(Chain c) { startingChain_ = std::move(c); }
     /**@}*/
 
+    /**
+     * @brief Get the slice that a chain is on
+     *
+     * This is the slice nearest to the chain's median z, so a few points can
+     * be off the slice. The chain can't be empty.
+     */
+    static auto StartSlice(Chain chain) -> int
+    {
+        const auto mid =
+            chain.begin() + static_cast<std::ptrdiff_t>(chain.size() / 2);
+        std::nth_element(
+            chain.begin(), mid, chain.end(),
+            [](const auto& a, const auto& b) { return a[2] < b[2]; });
+        return static_cast<int>(std::lround((*mid)[2]));
+    }
+
     /**@{*/
     /** @brief Set the number of propagation steps
      *
@@ -101,16 +117,6 @@ public:
 protected:
     /** Default constructor */
     ChainSegmentationAlgorithm() = default;
-
-    /** @brief Get the slice nearest to a chain's lowest point */
-    static auto StartSlice(const Chain& chain) -> int
-    {
-        const auto it = std::min_element(
-            chain.begin(), chain.end(),
-            [](const auto& a, const auto& b) { return a[2] < b[2]; });
-        return static_cast<int>(std::lround((*it)[2]));
-    }
-
     /** Volume */
     Volume::Pointer vol_;
     /** Seed chain */

@@ -106,6 +106,11 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
         throw std::domain_error("End index <= start index");
     }
 
+    // Move any points that are off the starting slice onto it
+    for (auto& v : currentVs) {
+        v[2] = startIndex;
+    }
+
     // Collection to hold all positions
     std::vector<std::vector<Voxel>> points;
     points.reserve(
@@ -391,7 +396,7 @@ auto LocalResliceSegmentation::estimate_normal_at_index_(
         normal[2] = 0;
         // Use the curve's normal if the eigenvector is mostly along z
         if (cv::norm(normal) > MIN_IN_PLANE_NORMAL) {
-            return cv::normalize(normal);
+            return normal;
         }
     }
     auto tan3d = D1At(currentCurve.points(), index, 3);
