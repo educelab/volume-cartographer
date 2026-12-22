@@ -454,8 +454,12 @@ auto OpticalFlowSegmentation::compute_curve_(
         // Convert pt to ROI coordinates
         const auto roiPt = pt - minPt;
 
-        // Get the optical flow vector at the current point
-        auto flowVec = flow.at<cv::Vec2f>(roiPt);
+        // Get the optical flow vector at the nearest pixel. Rounding can go one
+        // past the last pixel.
+        cv::Point flowPt = roiPt;
+        flowPt.x = std::min(flowPt.x, flow.cols - 1);
+        flowPt.y = std::min(flowPt.y, flow.rows - 1);
+        auto flowVec = flow.at<cv::Vec2f>(flowPt);
 
         // Check if the flow magnitude is more than
         // opticalFlowDisplacementThreshold_ pixels
@@ -468,11 +472,13 @@ auto OpticalFlowSegmentation::compute_curve_(
                 const cv::Point2f xyPt{
                     static_cast<float>(x), static_cast<float>(y)};
                 const auto neighborPt = roiPt + xyPt;
-                if (::IsInBounds(neighborPt, flow)) {
+                const cv::Point neighborPx = neighborPt;
+                if (::IsInBounds(neighborPt, flow) and
+                    ::IsInBounds(neighborPx, flow)) {
                     const auto neighborIntensity =
-                        gray2.at<std::uint8_t>(neighborPt);
+                        gray2.at<std::uint8_t>(neighborPx);
                     if (neighborIntensity > opticalFlowPixelThreshold_) {
-                        avgFlow += flow.at<cv::Vec2f>(neighborPt);
+                        avgFlow += flow.at<cv::Vec2f>(neighborPx);
                         count++;
                     }
                 }
@@ -499,11 +505,15 @@ auto OpticalFlowSegmentation::compute_curve_(
         const auto curr = nextVs[i];
         const cv::Point pt(
             static_cast<int>(curr[0]) - xMin, static_cast<int>(curr[1]) - yMin);
-        const auto currIntensity = gray2.at<std::uint8_t>(pt);
+        // The flow can carry a point out of the region, where there's no
+        // intensity to read. Smooth it like a point outside the sheet.
+        const auto inRegion = ::IsInBounds(pt, gray2);
+        const auto currIntensity = inRegion ? gray2.at<std::uint8_t>(pt) : 0;
         const auto meanIntensity =
-            ::GetMeanPixelValue(integralImg, pt, windowSize);
+            inRegion ? ::GetMeanPixelValue(integralImg, pt, windowSize) : 0.F;
 
-        if (meanIntensity < static_cast<float>(outsideThreshold_) ||
+        if (!inRegion ||
+            meanIntensity < static_cast<float>(outsideThreshold_) ||
             currIntensity < outsideThreshold_ ||
             currIntensity > smoothByBrightness_) {
 
