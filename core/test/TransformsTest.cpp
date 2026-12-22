@@ -1,11 +1,13 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "vc/core/types/PerPixelMap.hpp"
 #include "vc/core/types/Transforms.hpp"
@@ -751,35 +753,27 @@ TEST(Transforms, LoadErrorsNameFileAndField)
     using ::testing::AllOf;
     using ::testing::HasSubstr;
 
-    // Missing required fields
-    auto path = WriteTransformFile(
-        "NoType", R"({"transform-type": "IdentityTransform"})");
-    EXPECT_THAT(
-        LoadError(path), AllOf(HasSubstr(path.string()), HasSubstr("'type'")));
-
-    path = WriteTransformFile("NoTransformType", R"({"type": "Transform3D"})");
-    EXPECT_THAT(
-        LoadError(path),
-        AllOf(HasSubstr(path.string()), HasSubstr("'transform-type'")));
-
-    path = WriteTransformFile(
-        "NoParams",
-        R"({"type": "Transform3D", "transform-type": "AffineTransform"})");
-    EXPECT_THAT(
-        LoadError(path),
-        AllOf(HasSubstr(path.string()), HasSubstr("'params'")));
-
-    // Optional field with the wrong type
-    path = WriteTransformFile("BadSource", R"({
-        "type": "Transform3D",
-        "transform-type": "IdentityTransform",
-        "source": 1
-    })");
-    EXPECT_THAT(
-        LoadError(path),
-        AllOf(HasSubstr(path.string()), HasSubstr("'source'")));
+    // Name, file contents, and the field the error should mention
+    const std::vector<std::array<std::string, 3>> cases{
+        {"NoType", R"({"transform-type": "IdentityTransform"})", "'type'"},
+        {"NoTransformType", R"({"type": "Transform3D"})", "'transform-type'"},
+        {"NoParams",
+         R"({"type": "Transform3D", "transform-type": "AffineTransform"})",
+         "'params'"},
+        // Optional field with the wrong type
+        {"BadSource", R"({
+            "type": "Transform3D",
+            "transform-type": "IdentityTransform",
+            "source": 1
+        })",
+         "'source'"}};
+    for (const auto& [name, json, field] : cases) {
+        const auto path = WriteTransformFile(name, json);
+        EXPECT_THAT(
+            LoadError(path), AllOf(HasSubstr(path.string()), HasSubstr(field)));
+    }
 
     // Unreadable file
-    path = "vc_core_Transforms_DoesNotExist.json";
+    const fs::path path{"vc_core_Transforms_DoesNotExist.json"};
     EXPECT_THAT(LoadError(path), HasSubstr(path.string()));
 }
