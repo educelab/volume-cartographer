@@ -199,7 +199,7 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
 
         // Intersection point UV coords
         auto inter = hit->intersection;
-        cv::Vec3d bCoord{inter.u, inter.v, 1 - inter.u - inter.v};
+        cv::Vec3d bCoord{1 - inter.u - inter.v, inter.u, inter.v};
 
         // Get the 3D position of the intersection pt
         auto xyz = BarycentricToCartesian(bCoord, A, B, C);
