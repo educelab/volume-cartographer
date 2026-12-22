@@ -36,16 +36,6 @@ if((VC_BUILD_APPS OR VC_BUILD_UTILS) AND VC_BUILD_GUI)
     qt_standard_project_setup()
 endif()
 
-### ITK ###
-set(VC_ITK_COMPONENTS
-    ITKCommon
-    ITKTransform
-    ITKIOTransformBase
-    ITKIOTransformInsightLegacy
-)
-find_package(ITK 4.10 COMPONENTS ${VC_ITK_COMPONENTS} QUIET REQUIRED)
-include(${ITK_USE_FILE})
-
 ### VTK ###
 find_package(VTK 9 QUIET REQUIRED)
 

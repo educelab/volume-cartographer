@@ -836,3 +836,22 @@ TEST(Transforms, LoadErrorsNameFileAndField)
     const fs::path path{"vc_core_Transforms_DoesNotExist.json"};
     EXPECT_THAT(LoadError(path), HasSubstr(path.string()));
 }
+
+TEST(Transforms, FlatAffineIsNotInvertible)
+{
+    const auto tfm = AffineTransform::New();
+    EXPECT_TRUE(tfm->invertible());
+    tfm->scale(1, 0, 1);
+    EXPECT_FALSE(tfm->invertible());
+}
+
+TEST(Transforms, SaveErrorNamesFile)
+{
+    const fs::path path{"vc_core_Transforms_NoDirectory/tfm.json"};
+    try {
+        Transform3D::Save(path, IdentityTransform::New());
+        FAIL() << "Save didn't throw";
+    } catch (const std::runtime_error& e) {
+        EXPECT_THAT(e.what(), ::testing::HasSubstr(path.string()));
+    }
+}

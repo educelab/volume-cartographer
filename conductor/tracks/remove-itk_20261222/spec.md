@@ -28,8 +28,8 @@ matter, we'll add our own format for them later.
 ## Acceptance Criteria
 
 - [ ] `ProjectMesh::setTransform()` takes a `Transform3D::Pointer`. It maps the
-      target pixel `(x, y, 0)` to a texture pixel and ignores the output's z. The
-      direction is the same as before.
+      target pixel `(x, y, 0)` to a texture pixel. The direction is the same as
+      before. A transform that moves pixels out of z = 0 is an error.
 - [ ] `ProjectMesh::setUseInverseTransform()` and the ITK type aliases are
       removed. Callers invert the transform themselves.
 - [ ] `vc_project_mesh --tfm` reads a `Transform3D` JSON file. `--inverse` works
@@ -65,14 +65,15 @@ conflict fixed.
 
 - **Inverting composites:** `CompositeTransform` isn't invertible, but every type
   it can hold is composable. `vc_project_mesh` can call `simplify()` and invert
-  the single transform that's left, so the installed headers don't change.
+  the single transform that's left, so `Transforms.hpp` doesn't change.
 - **Order of operations:** `AffineTransform` applies each call after the ones
   before it. `vc_transform_mesh` currently translates, then scales, and
   `--scale-precompose` reverses that.
 - **Existing bugs this fixes:** `vc_project_mesh` ignores a `.tfm` that isn't a
   composite without saying so. `vc_transform_mesh` casts whatever it reads to a
   composite without checking. `ProjectMesh` never initializes
-  `useFirstIntersection_`.
+  `useFirstIntersection_`. `ProjectMesh` also gives the ray's corner weights to
+  the wrong corners, which scrambles positions inside each triangle.
 - **Breaking changes for the v2.29 notes:** the `ProjectMesh` API, the file formats
   of both tools, the normals from `vc_transform_mesh`, and projects that relied on
   getting ITK through `VC::texturing`.

@@ -2,10 +2,9 @@
 
 /** @file */
 
-#include <itkCompositeTransform.h>
-
 #include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
+#include "vc/core/types/Transforms.hpp"
 
 namespace volcart::texturing
 {
@@ -25,9 +24,7 @@ namespace volcart::texturing
  * registration transform can be passed. In this scenario this class will
  * iterate over the provided target image space, first mapping each point using
  * the transform to find its corresponding location in the mesh bounding box
- * plane before performing the ray intersection. The inverse transform may be
- * specified if registration was performed with the mesh texture as the fixed
- * image.
+ * plane before performing the ray intersection.
  *
  * By default, the last mesh intersection point is used for each ray, optionally
  * this may be changed to the first intersection point.
@@ -52,10 +49,6 @@ public:
         /** @brief PPM dimensions determine image plane sample rate */
         Dimensions
     };
-    /** Composite transform type */
-    using CompositeTransform = itk::CompositeTransform<double, 2>;
-    /** Transform point type */
-    using Point = itk::Point<double, 2>;
 
     /** @brief Default constructor */
     ProjectMesh() = default;
@@ -67,10 +60,13 @@ public:
     /**@}*/
 
     /**@{*/
-    /** @brief Set the image transform from mesh texture to target */
-    void setTransform(CompositeTransform::Pointer transform);
-    /** @brief Invert the image transform prior to use */
-    void setUseInverseTransform(bool useInverse);
+    /**
+     * @brief Set the transform from target image pixels to texture pixels
+     *
+     * Pixels are points with z = 0. The transform must keep them there, or
+     * compute() throws std::invalid_argument.
+     */
+    void setTransform(const Transform3D::Pointer& transform);
     /** @brief Set the PPM space sampling mode */
     void setSampleMode(SampleMode mode);
     /** @brief Set the texture image dimensions */
@@ -97,10 +93,8 @@ private:
     /** Output PPM */
     PerPixelMap outputPPM_;
 
-    /** Transform from target image to PPM space */
-    CompositeTransform::Pointer tfm_;
-    /** Invert transform prior to use */
-    bool useInverse_{false};
+    /** Transform from target image to texture image */
+    Transform3D::Pointer tfm_;
 
     /** PPM sampling mode */
     SampleMode mode_{SampleMode::Rate};
@@ -118,6 +112,6 @@ private:
     double sampleRateY_{1.0};
 
     /** Use the first mesh intersection rather than the last */
-    bool useFirstIntersection_;
+    bool useFirstIntersection_{false};
 };
 }  // namespace volcart::texturing

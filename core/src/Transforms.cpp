@@ -19,7 +19,11 @@ namespace
 void WriteMetadata(const fs::path& path, const nlohmann::ordered_json& m)
 {
     std::ofstream o{path};
-    o << m << "\n";
+    o << m << std::endl;
+    if (not o) {
+        throw std::runtime_error(
+            "Cannot write transform file '" + path.string() + "'");
+    }
 }
 
 auto LoadMetadata(const fs::path& path) -> nlohmann::ordered_json
@@ -221,7 +225,10 @@ auto AffineTransform::params() const -> Parameters { return params_; }
 
 void AffineTransform::params(const Parameters& params) { params_ = params; }
 
-auto AffineTransform::invertible() const -> bool { return true; }
+auto AffineTransform::invertible() const -> bool
+{
+    return cv::determinant(params_) != 0;
+}
 
 auto AffineTransform::invert() const -> Transform3D::Pointer
 {

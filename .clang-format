@@ -41,8 +41,6 @@ IncludeCategories:
     Priority:        2
   - Regex:           '^<|"vtk.*>'
     Priority:        3
-  - Regex:           '^<|"itk.*>'
-    Priority:        4
   - Regex:           '^<|"opencv\d?.*>'
     Priority:        5
   - Regex:           '^<|".*'

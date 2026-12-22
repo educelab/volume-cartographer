@@ -1,25 +1,16 @@
-#include <cstddef>
+#include <cstdlib>
+#include <exception>
 #include <iostream>
 
 #include <boost/program_options.hpp>
-#include <itkAffineTransform.h>
-#include <itkCompositeTransform.h>
-#include <itkTransformFileReader.h>
-#include <itkTransformFileWriter.h>
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/MeshIO.hpp"
+#include "vc/core/types/Transforms.hpp"
 
 namespace fs = volcart::filesystem;
 namespace po = boost::program_options;
 namespace vc = volcart;
-
-// Transforms
-using AffineTransform = itk::AffineTransform<double, 3>;
-using Displacement = AffineTransform::OutputVectorType;
-using CompositeTransform = itk::CompositeTransform<double, 3>;
-using TransformWriter = itk::TransformFileWriterTemplate<double>;
-using TransformReader = itk::TransformFileReaderTemplate<double>;
 
 auto main(int argc, char** argv) -> int
 {
@@ -33,8 +24,9 @@ auto main(int argc, char** argv) -> int
            "Input mesh file")
         ("output-mesh,o", po::value<std::string>()->required(),
            "Output mesh file")
-        ("input-tfm", po::value<std::string>(), "Input transformation file")
-        ("output-tfm,t", po::value<std::string>(), "Output transformation file");
+        ("input-tfm", po::value<std::string>(), "Input Transform3D .json "
+           "file. Replaces the options below.")
+        ("output-tfm,t", po::value<std::string>(), "Output Transform3D .json file");
 
     po::options_description transformOpts("Transformations");
     transformOpts.add_options()
@@ -66,62 +58,40 @@ auto main(int argc, char** argv) -> int
         return EXIT_FAILURE;
     }
 
+    // Load or build the transform
+    vc::Transform3D::Pointer tfm;
+    if (parsed.count("input-tfm") > 0) {
+        try {
+            tfm = vc::Transform3D::Load(parsed["input-tfm"].as<std::string>());
+        } catch (const std::exception& e) {
+            std::cerr << "ERROR: " << e.what() << '\n';
+            return EXIT_FAILURE;
+        }
+    } else {
+        // Each call applies after the ones before it
+        auto affine = vc::AffineTransform::New();
+        const auto scale = parsed["scale"].as<double>();
+        const auto scaleFirst = parsed.count("scale-precompose") > 0;
+        if (scaleFirst) {
+            affine->scale(scale);
+        }
+        affine->translate(
+            parsed["translate-x"].as<double>(),
+            parsed["translate-y"].as<double>(),
+            parsed["translate-z"].as<double>());
+        if (not scaleFirst) {
+            affine->scale(scale);
+        }
+        tfm = affine;
+    }
+
     // Load mesh
     std::cout << "Loading mesh..." << std::endl;
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
     auto meshGroup = vc::ReadMesh(inputPath);
-    auto mesh = meshGroup.mesh;
 
-    // Setup composite transform
-    auto compositeTrans = CompositeTransform::New();
-
-    // Load transform
-    if (parsed.count("input-tfm") > 0) {
-        fs::path tfmPath = parsed["input-tfm"].as<std::string>();
-        auto readTfm = TransformReader::New();
-        readTfm->SetFileName(tfmPath.string());
-        readTfm->Update();
-        auto it = readTfm->GetTransformList()->begin();
-        auto* tfm = static_cast<CompositeTransform*>((*it).GetPointer());
-        compositeTrans->AddTransform(tfm);
-    }
-
-    // Build affine transform
-    else {
-        auto affine = AffineTransform::New();
-
-        // Add translation
-        Displacement displacement;
-        displacement[0] = parsed["translate-x"].as<double>();
-        displacement[1] = parsed["translate-y"].as<double>();
-        displacement[2] = parsed["translate-z"].as<double>();
-        affine->Translate(displacement);
-
-        // Add scale
-        auto precompose = parsed.count("scale-precompose") > 0;
-        affine->Scale(parsed["scale"].as<double>(), precompose);
-
-        // Build composite transform
-        compositeTrans->AddTransform(affine);
-    }
-
-    // Simplify the transform
-    compositeTrans->FlattenTransformQueue();
-
-    // Apply the composite transform to the vertices. As before, normals are
-    // left as they were.
     std::cout << "Applying transform..." << std::endl;
-    for (std::size_t i = 0; i < mesh->num_vertices(); ++i) {
-        auto& v = mesh->vertex(i);
-        CompositeTransform::InputPointType p;
-        p[0] = v[0];
-        p[1] = v[1];
-        p[2] = v[2];
-        const auto out = compositeTrans->TransformPoint(p);
-        v[0] = out[0];
-        v[1] = out[1];
-        v[2] = out[2];
-    }
+    const auto mesh = vc::ApplyTransform(meshGroup.mesh, tfm);
 
     // Write the new mesh
     std::cout << "Writing mesh..." << std::endl;
@@ -130,13 +100,13 @@ auto main(int argc, char** argv) -> int
 
     ///// Write the final transformations /////
     if (parsed.count("output-tfm") > 0) {
-        fs::path transformPath = parsed["output-tfm"].as<std::string>();
         std::cout << "Writing transformation to file..." << std::endl;
-
-        auto transformWriter = TransformWriter::New();
-        transformWriter->SetFileName(transformPath.string());
-        transformWriter->SetInput(compositeTrans);
-        transformWriter->Update();
+        try {
+            vc::Transform3D::Save(parsed["output-tfm"].as<std::string>(), tfm);
+        } catch (const std::exception& e) {
+            std::cerr << "ERROR: " << e.what() << '\n';
+            return EXIT_FAILURE;
+        }
     }
 
     return EXIT_SUCCESS;

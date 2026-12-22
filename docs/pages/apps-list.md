@@ -273,7 +273,42 @@ image axes.
 
 ## vc_transform_mesh
 Apply various linear transforms to a mesh. Primarily useful for visualization
-purposes.
+purposes. Normals are transformed along with the vertices.
+
+```shell
+# Scale by 2, then move along x, and save the transform
+vc_transform_mesh -i mesh.obj -o moved.obj -s 2 -x 10 --scale-precompose --output-tfm tfm.json
+
+# Apply the same transform to another mesh
+vc_transform_mesh -i other.obj -o other-moved.obj --input-tfm tfm.json
+```
+
+### Transform files
+Transforms are JSON files, the same as in a volume package's `transforms`
+directory:
+
+```json
+{
+  "type": "Transform3D",
+  "transform-type": "AffineTransform",
+  "params": [[2.0, 0.0, 0.0, 10.0],
+             [0.0, 2.0, 0.0, 0.0],
+             [0.0, 0.0, 2.0, 0.0],
+             [0.0, 0.0, 0.0, 1.0]]
+}
+```
+
+Volume Cartographer 2.28 and earlier used ITK transform files (`.tfm`) in
+`vc_transform_mesh` and `vc_project_mesh`. These no longer load, but you can copy
+an affine transform by hand. For a 3D affine, `Parameters` lists the 3x3 matrix
+row by row, then the translation. `FixedParameters` is the center of rotation. If
+it's all zeros, the translation is the last column of `params`. Otherwise, use
+`translation + center - matrix * center`.
+
+`vc_project_mesh --tfm` maps pixels in the target image to pixels in the texture
+image, so its transform must be flat. For a 2D affine, put the 2x2 matrix in the
+top left of `params` and the translation in the first two rows of the last column,
+and use 1 for the other diagonal values. B-spline transforms can't be converted.
 
 ## vc_volpkg_upgrade
 We occasionally upgrade the Volume Package (`.volpkg`) file format to support 
