@@ -2,9 +2,9 @@
 
 /** @file */
 
-#include <iostream>
+#include <vector>
 
-#include <opencv2/core.hpp>
+#include <educelab/core/types/Vec.hpp>
 
 #include "vc/core/types/Mesh.hpp"
 
@@ -18,7 +18,7 @@ namespace volcart::meshing
  * @brief Calculate vertex normals for a Mesh
  *
  * Given a mesh, generates a copy of that mesh with embedded vertex
- * normals.
+ * normals. A vertex with no area around it gets a zero normal.
  *
  * @ingroup Meshing
  */
@@ -78,6 +78,6 @@ private:
     Mesh::Pointer output_;
 
     /** Storage for summed normals, organized by vertex ID */
-    std::vector<cv::Vec3d> vertexNormals_;
+    std::vector<educelab::Vec<double, 3>> vertexNormals_;
 };
 }  // namespace volcart::meshing

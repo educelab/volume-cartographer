@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstddef>
 
 #include "vc/core/shapes/Plane.hpp"
 #include "vc/meshing/CalculateNormals.hpp"
@@ -46,4 +47,35 @@ TEST(CalculateNormals, WeightsByFaceArea)
 
     // The input is unchanged
     EXPECT_FALSE(mesh->vertex(0).normal.has_value());
+}
+
+// A vertex with no area around it has no direction, so its normal is zero
+TEST(CalculateNormals, NoAreaGivesZeroNormal)
+{
+    auto mesh = Mesh::New();
+    mesh->insert_vertex(0., 0., 0.);
+    mesh->insert_vertex(1., 0., 0.);
+    mesh->insert_vertex(2., 0., 0.);
+    mesh->insert_vertex(0., 0., 5.);
+    mesh->insert_face(0, 1, 2);  // collinear; vertex 3 is in no face
+
+    const auto out = CalculateNormals(mesh).compute();
+    for (std::size_t i = 0; i < out->num_vertices(); ++i) {
+        ASSERT_TRUE(out->vertex(i).normal.has_value());
+        for (const auto n : *out->vertex(i).normal) {
+            EXPECT_EQ(n, 0.);
+        }
+    }
+}
+
+TEST(CalculateNormals, TinyFacesHaveUnitNormals)
+{
+    auto mesh = Mesh::New();
+    mesh->insert_vertex(0., 0., 0.);
+    mesh->insert_vertex(1e-9, 0., 0.);
+    mesh->insert_vertex(0., 1e-9, 0.);
+    mesh->insert_face(0, 1, 2);
+
+    const auto out = CalculateNormals(mesh).compute();
+    EXPECT_DOUBLE_EQ((*out->vertex(0).normal)[2], 1.);
 }
