@@ -69,7 +69,8 @@ auto main(int argc, char* argv[]) -> int
         ("start-index", po::value<std::size_t>(),
             "Starting slice index. Default to highest z-index in path")
         ("end-index", po::value<std::size_t>(),
-            "Ending slice index. Mutually exclusive with 'stride'")
+            "Ending slice index. LRPS can also segment backward to an index "
+            "below the starting slice. Mutually exclusive with 'stride'")
         ("stride", po::value<std::size_t>(),
             "Number of slices to propagate through relative to the starting slice index. "
             "Mutually exclusive with 'end-index'")
@@ -297,12 +298,16 @@ auto main(int argc, char* argv[]) -> int
     }
 
     // Sanity check for whether we actually need to run the algorithm
-    if (startIndex >= endIndex) {
-        std::cerr << "[info]: startIndex(" << startIndex << ") >= endIndex("
-                  << endIndex
-                  << "), do not need to segment. Consider using --stride "
-                     "option instead of manually specifying endIndex"
-                  << std::endl;
+    if (startIndex == endIndex) {
+        std::cerr << "[info]: Starting slice and ending slice are both "
+                  << startIndex << ". Nothing to segment." << std::endl;
+        std::exit(1);
+    }
+    const auto backwards = endIndex < startIndex;
+    if (backwards and alg != Algorithm::LRPS) {
+        std::cerr << "[error]: Ending slice " << endIndex
+                  << " is below starting slice " << startIndex
+                  << ". Only LRPS can segment backward." << std::endl;
         std::exit(1);
     }
 
@@ -413,9 +418,30 @@ auto main(int argc, char* argv[]) -> int
         return 0;
     }
 
+    // Backward runs replace the slices they cover. Keep the rows below the
+    // result and the rows after the start.
+    if (backwards) {
+        const auto firstSlice =
+            vs::ChainSegmentationAlgorithm::StartSlice(mutableCloud.getRow(0));
+        auto keep = startRow;
+        while (keep > 0) {
+            const auto slice = vs::ChainSegmentationAlgorithm::StartSlice(
+                masterCloud.getRow(keep - 1));
+            if (slice >= 0 and slice < firstSlice) {
+                break;
+            }
+            --keep;
+        }
+        immutableCloud = masterCloud.copyRows(0, keep);
+    }
+
     // Update the master cloud with the points we saved and concat the new
     // points into the space
     immutableCloud.append(mutableCloud);
+    if (backwards and startRow + 1 < masterCloud.height()) {
+        immutableCloud.append(
+            masterCloud.copyRows(startRow + 1, masterCloud.height()));
+    }
 
     // Save point cloud and mesh
     seg->setPointSet(immutableCloud);

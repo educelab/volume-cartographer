@@ -17,17 +17,20 @@ namespace volcart::segmentation
  * @class LocalResliceSegmentation
  * @brief Local Reslice %Particle Simulation (LRPS) segmentation
  *
- * This algorithm propagates a chain of points forward through a volume from
- * a starting z-index to an ending z-index. Each point is assumed to start
- * within a "channel" of maximum intensity, that is, the bright voxels of a
- * page layer. As the chain propagates forward, each point produces a reslice
- * image that is locally orthogonal to the layer. Using this view, the algorithm
- * finds the weighted set of maxima local to the point. These are assumed to be
- * layer voxels on the current or a nearby layer. Using the sorted maxima for
- * each point, the algorithm then selects the propagated positions for all
- * points in the chain that minimize the energy loss of the chain curvature.
+ * This algorithm propagates a chain of points through a volume from a starting
+ * z-index to an ending z-index, which can be above or below the start. Each
+ * point is assumed to start within a "channel" of maximum intensity, that is,
+ * the bright voxels of a page layer. As the chain propagates, each point
+ * produces a reslice image that is locally orthogonal to the layer. Using this
+ * view, the algorithm finds the weighted set of maxima local to the point.
+ * These are assumed to be layer voxels on the current or a nearby layer. Using
+ * the sorted maxima for each point, the algorithm then selects the propagated
+ * positions for all points in the chain that minimize the energy loss of the
+ * chain curvature.
  *
- * The ending index is inclusive.
+ * The output rows are in ascending z and include the starting chain. They are
+ * one step apart, so the ending index is only reached if it's a whole number of
+ * steps from the start.
  *
  * @ingroup lrps
  */

@@ -166,6 +166,19 @@ a new segmentation in the main `VC` GUI, then use this tool to propagate the
 result to new slices. Includes the Thinned Flood Fill algorithm, which is not 
 yet available in the GUI.
 
+The Local Reslice Particle Simulation algorithm (`LRPS`) can also segment 
+backward, toward slice 0. Set `--end-index` to a slice below the start:
+```shell
+# Forward from the last segmented slice to slice 200
+vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --end-index 200
+
+# Backward from slice 100 to slice 50
+vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --start-index 100 --end-index 50
+```
+
+A backward run replaces the slices from the end index to the start index and 
+keeps the rest. A forward run removes any existing slices after the start index.
+
 ## vc_convert_pointset
 Convert a Volume Cartographer point cloud file (`.vcps`) to a mesh file 
 (PLY/OBJ). Does not perform triangulation.
