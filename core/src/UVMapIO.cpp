@@ -3,18 +3,17 @@
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
-#include <iomanip>
-#include <limits>
-#include <sstream>
 #include <string>
 #include <tuple>
 #include <unordered_map>
 
+#include <educelab/core/utils/String.hpp>
+
 #include "vc/core/types/Exceptions.hpp"
-#include "vc/core/util/String.hpp"
 
 using namespace volcart;
 
+namespace el = educelab;
 namespace fs = volcart::filesystem;
 namespace vio = volcart::io;
 
@@ -51,42 +50,40 @@ auto ReadBinary(std::ifstream& in) -> T
 auto ReadHeader(std::ifstream& in) -> Header
 {
     Header h;
-    std::string line;
-    while (std::getline(in, line)) {
-        trim(line);
+    std::string buffer;
+    while (std::getline(in, buffer)) {
+        const auto line = el::trim(buffer);
         if (line == "<>") {
             break;
         }
-        if (line.empty() or line[0] == '#') {
+        if (line.empty() or line.front() == '#') {
             continue;
         }
-        const auto colon = line.find(':');
-        if (colon == std::string::npos) {
+        const auto [k, sep, v] = el::partition(line, ":");
+        if (sep.empty()) {
             continue;
         }
-        auto key = line.substr(0, colon);
-        auto value = line.substr(colon + 1);
-        trim(key);
-        trim(value);
+        const auto key = el::trim(k);
+        const auto value = el::trim(v);
 
         if (key == "filetype") {
             h.fileType = value;
         } else if (key == "version") {
-            h.version = std::stoi(value);
+            h.version = el::to_numeric<int>(value);
         } else if (key == "type") {
             h.type = value;
         } else if (key == "size") {
-            h.size = std::stoul(value);
+            h.size = el::to_numeric<std::size_t>(value);
         } else if (key == "uvs") {
-            h.uvs = std::stoul(value);
+            h.uvs = el::to_numeric<std::size_t>(value);
         } else if (key == "faces") {
-            h.faces = std::stoul(value);
+            h.faces = el::to_numeric<std::size_t>(value);
         } else if (key == "width") {
-            h.width = std::stod(value);
+            h.width = el::to_numeric<double>(value);
         } else if (key == "height") {
-            h.height = std::stod(value);
+            h.height = el::to_numeric<double>(value);
         } else if (key == "aspect") {
-            h.aspect = std::stod(value);
+            h.aspect = el::to_numeric<double>(value);
         }
     }
 
@@ -197,18 +194,16 @@ void vio::WriteUVMap(const fs::path& path, const UVMap& uvMap)
     }
 
     const auto ratio = uvMap.ratio();
-    std::stringstream ss;
-    ss << std::setprecision(std::numeric_limits<double>::max_digits10);
-    ss << "filetype: uvmap\n";
-    ss << "version: " << VERSION << "\n";
-    ss << "type: per-wedge\n";
-    ss << "uvs: " << uvMap.size() << "\n";
-    ss << "faces: " << uvMap.num_faces() << "\n";
-    ss << "width: " << ratio.width << "\n";
-    ss << "height: " << ratio.height << "\n";
-    ss << "aspect: " << ratio.aspect << "\n";
-    ss << "<>\n";
-    out << ss.rdbuf();
+    // to_string writes the shortest text that reads back exactly
+    out << "filetype: uvmap\n";
+    out << "version: " << VERSION << "\n";
+    out << "type: per-wedge\n";
+    out << "uvs: " << uvMap.size() << "\n";
+    out << "faces: " << uvMap.num_faces() << "\n";
+    out << "width: " << el::to_string(ratio.width) << "\n";
+    out << "height: " << el::to_string(ratio.height) << "\n";
+    out << "aspect: " << el::to_string(ratio.aspect) << "\n";
+    out << "<>\n";
 
     for (std::size_t i = 0; i < uvMap.size(); ++i) {
         const auto& uv = uvMap.at(i);

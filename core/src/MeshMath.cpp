@@ -9,20 +9,6 @@
 namespace volcart::meshmath
 {
 
-namespace
-{
-// Summed in the same order as itk::Point::EuclideanDistanceTo
-auto Distance(const Mesh::Vertex& a, const Mesh::Vertex& b) -> double
-{
-    double sum{0};
-    for (std::size_t i = 0; i < 3; ++i) {
-        const auto d = b[i] - a[i];
-        sum += d * d;
-    }
-    return std::sqrt(sum);
-}
-}  // namespace
-
 auto SurfaceArea(const Mesh::Pointer& mesh) -> double
 {
     if (mesh == nullptr) {
@@ -37,8 +23,9 @@ auto SurfaceArea(const Mesh::Pointer& mesh) -> double
         const auto& v2 = mesh->vertex(face[2]);
 
         // Get cell surface area
-        auto sa =
-            TriangleArea(Distance(v0, v1), Distance(v0, v2), Distance(v1, v2));
+        auto sa = TriangleArea(
+            (v1 - v0).magnitude(), (v2 - v0).magnitude(),
+            (v2 - v1).magnitude());
 
         // Note: Can get NaN's when using std::math
         if (std::isnan(sa)) {

@@ -62,10 +62,7 @@ auto SmoothNormals(const Mesh::Pointer& input, double radius) -> Mesh::Pointer
         for (vtkIdType n = 0; n < neighbors->GetNumberOfIds(); ++n) {
             const auto id = static_cast<std::size_t>(neighbors->GetId(n));
             const auto& nb = input->vertex(id);
-            const auto dx = nb[0] - v[0];
-            const auto dy = nb[1] - v[1];
-            const auto dz = nb[2] - v[2];
-            if (dx * dx + dy * dy + dz * dz > radius2) {
+            if ((nb - v).magnitude2() > radius2) {
                 continue;
             }
             sum += NormalOf(nb);
