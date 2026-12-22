@@ -3,10 +3,13 @@
 #include <utility>
 #include <vector>
 
-#include "vc/segmentation/ChainSegmentationAlgorithm.hpp"
+#include <opencv2/core.hpp>
 
-using Algorithm = volcart::segmentation::ChainSegmentationAlgorithm;
-using PointSet = Algorithm::PointSet;
+#include "vc/app_support/CombineRun.hpp"
+#include "vc/core/types/OrderedPointSet.hpp"
+
+using volcart::CombineRun;
+using PointSet = volcart::OrderedPointSet<cv::Vec3d>;
 using Rows = std::vector<std::pair<double, double>>;
 
 namespace
@@ -35,40 +38,40 @@ auto Summary(const PointSet& ps) -> Rows
 const auto EXISTING = MakeRows({1, 2, 3, 4, 5}, 0);
 }  // namespace
 
-TEST(ChainSegmentationAlgorithm, CombineForwardRun)
+TEST(CombineRun, ForwardRun)
 {
     // Rows 4 and 5 are past the start. The run doesn't reach row 5.
     const auto run = MakeRows({3, 4}, 1);
-    const auto result = Algorithm::CombineRun(EXISTING, 2, run, false);
+    const auto result = CombineRun(EXISTING, 2, run, false);
     EXPECT_EQ(Summary(result), (Rows{{1, 0}, {2, 0}, {3, 1}, {4, 1}}));
 }
 
-TEST(ChainSegmentationAlgorithm, CombineBackwardRun)
+TEST(CombineRun, BackwardRun)
 {
     // Rows 1 and 2 are past the start. The run doesn't reach row 1.
     const auto run = MakeRows({2, 3}, 1);
-    const auto result = Algorithm::CombineRun(EXISTING, 2, run, true);
+    const auto result = CombineRun(EXISTING, 2, run, true);
     EXPECT_EQ(Summary(result), (Rows{{2, 1}, {3, 1}, {4, 0}, {5, 0}}));
 }
 
-TEST(ChainSegmentationAlgorithm, CombineRunFromEnds)
+TEST(CombineRun, FromEnds)
 {
     const Rows added{{1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 1}, {6, 1}};
     auto run = MakeRows({5, 6}, 1);
-    auto result = Algorithm::CombineRun(EXISTING, 4, run, false);
+    auto result = CombineRun(EXISTING, 4, run, false);
     EXPECT_EQ(Summary(result), added);
 
     // Every other row is past the start
     run = MakeRows({4, 5}, 1);
-    result = Algorithm::CombineRun(EXISTING, 4, run, true);
+    result = CombineRun(EXISTING, 4, run, true);
     EXPECT_EQ(Summary(result), (Rows{{4, 1}, {5, 1}}));
 
     run = MakeRows({1, 2}, 1);
-    result = Algorithm::CombineRun(EXISTING, 0, run, false);
+    result = CombineRun(EXISTING, 0, run, false);
     EXPECT_EQ(Summary(result), (Rows{{1, 1}, {2, 1}}));
 
     run = MakeRows({0, 1}, 1);
-    result = Algorithm::CombineRun(EXISTING, 0, run, true);
+    result = CombineRun(EXISTING, 0, run, true);
     const Rows prepended{{0, 1}, {1, 1}, {2, 0}, {3, 0}, {4, 0}, {5, 0}};
     EXPECT_EQ(Summary(result), prepended);
 }

@@ -8,6 +8,7 @@
 
 #include <boost/program_options.hpp>
 
+#include "vc/app_support/CombineRun.hpp"
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/app_support/GetMemorySize.hpp"
 #include "vc/app_support/ProgressIndicator.hpp"
@@ -541,8 +542,8 @@ auto main(int argc, char* argv[]) -> int
                   << mutableCloud.getRow(lastRow)[0][2] << std::endl;
     }
 
-    masterCloud = vs::ChainSegmentationAlgorithm::CombineRun(
-        masterCloud, startRow, mutableCloud, backwards);
+    masterCloud =
+        vc::CombineRun(masterCloud, startRow, mutableCloud, backwards);
 
     // Save point cloud and mesh
     seg->setPointSet(masterCloud);

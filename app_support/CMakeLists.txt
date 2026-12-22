@@ -1,7 +1,11 @@
 project(libvc_app_support VERSION ${VC_VERSION} LANGUAGES CXX)
 
 # Command line app support library
-set(app_support_srcs src/GeneralOptions.cpp src/GetMemorySize.cpp)
+set(app_support_srcs
+    src/CombineRun.cpp
+    src/GeneralOptions.cpp
+    src/GetMemorySize.cpp
+)
 
 add_library(app_support STATIC ${app_support_srcs})
 add_library(VC::app_support ALIAS app_support)
@@ -11,6 +15,7 @@ target_include_directories(app_support PUBLIC
 target_link_libraries(app_support
     PUBLIC
         Boost::program_options
+        VC::core
     INTERFACE
         indicators::indicators
 )
@@ -45,4 +50,28 @@ target_link_libraries(gui_support
         Qt6::Gui
 )
 target_compile_features(gui_support PUBLIC cxx_std_17)
+endif()
+
+### Testing ###
+if(VC_BUILD_TESTS)
+    set(test_srcs
+        test/CombineRunTest.cpp
+    )
+
+    # Add a test executable for each src
+    foreach(src ${test_srcs})
+        get_filename_component(filename ${src} NAME_WE)
+        set(testname vc_app_support_${filename})
+        add_executable(${testname} ${src})
+        target_link_libraries(${testname}
+            VC::app_support
+            gtest_main
+            gmock_main
+        )
+        add_test(
+            NAME ${testname}
+            WORKING_DIRECTORY ${EXECUTABLE_OUTPUT_PATH}
+            COMMAND ${testname}
+        )
+    endforeach()
 endif()

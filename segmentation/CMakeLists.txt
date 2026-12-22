@@ -68,7 +68,6 @@ endif()
 ### Testing ###
 if(VC_BUILD_TESTS)
 set(test_srcs
-    test/ChainSegmentationAlgorithmTest.cpp
     test/CommonTest.cpp
     test/ComputeVolumetricMaskTest.cpp
     test/CubicSplineTest.cpp

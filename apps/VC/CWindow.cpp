@@ -11,6 +11,7 @@
 
 #include "CVolumeViewerWithCurve.hpp"
 #include "UDataManipulateUtils.hpp"
+#include "vc/app_support/CombineRun.hpp"
 #include "vc/core/types/Color.hpp"
 #include "vc/core/types/Exceptions.hpp"
 #include "vc/core/util/Iteration.hpp"
@@ -780,8 +781,7 @@ void CWindow::onSegmentationFinished(
     }
 
     const auto backwards = fSegParams.targetIndex < fPathOnSliceIndex;
-    fMasterCloud =
-        Segmenter::CombineRun(fMasterCloud, fStartRow, ps, backwards);
+    fMasterCloud = vc::CombineRun(fMasterCloud, fStartRow, ps, backwards);
 
     // Runs stop early if the path leaves the volume
     if (status == Segmenter::Status::ReturnedEarly) {
