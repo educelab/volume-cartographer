@@ -15,7 +15,7 @@ RUN apt-get update \
         -DSMGL_BUILD_JSON=OFF -DSMGL_USE_BOOSTFS=OFF -DSMGL_BUILD_TESTS=OFF -DSMGL_BUILD_DOCS=OFF \
     && cmake --build /tmp/smgl/build && cmake --install /tmp/smgl/build \
     && mkdir -p /tmp/libcore \
-    && curl -fsSL https://github.com/educelab/libcore/archive/refs/tags/v0.3.0-rc.1.tar.gz | tar -xz --strip-components=1 -C /tmp/libcore \
+    && curl -fsSL https://github.com/educelab/libcore/archive/refs/tags/v0.3.0-rc.3.tar.gz | tar -xz --strip-components=1 -C /tmp/libcore \
     && cmake -S /tmp/libcore -B /tmp/libcore/build -GNinja -DCMAKE_BUILD_TYPE=Release \
         -DEDUCE_CORE_BUILD_TESTS=OFF -DEDUCE_CORE_BUILD_DOCS=OFF -DEDUCE_CORE_BUILD_EXAMPLES=OFF \
     && cmake --build /tmp/libcore/build && cmake --install /tmp/libcore/build \

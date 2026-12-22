@@ -2,10 +2,11 @@
 
 #include <array>
 #include <cstddef>
+#include <tuple>
 #include <vector>
 
 #include "vc/core/shapes/Plane.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/meshing/NonManifold.hpp"
 #include "vc/testing/ManifoldFixtures.hpp"
 
@@ -16,27 +17,10 @@ using namespace volcart::testing;
 using Ids = std::vector<std::size_t>;
 using Edges = std::vector<std::array<std::size_t, 2>>;
 
-namespace
-{
-void AddFace(
-    const ITKMesh::Pointer& mesh,
-    std::size_t id,
-    const std::array<std::size_t, 3>& face)
-{
-    ITKCell::CellAutoPointer cell;
-    cell.TakeOwnership(new ITKTriangle);
-    for (int i = 0; i < 3; ++i) {
-        cell->SetPointId(i, face[i]);
-    }
-    mesh->SetCell(id, cell);
-}
-}  // namespace
-
 TEST(NonManifoldTest, CleanMeshesReportNothing)
 {
     for (const auto& mesh :
-         {CleanDisk(), TwoComponents(), shapes::Plane().itkMesh(),
-          ITKMesh::New()}) {
+         {CleanDisk(), TwoComponents(), shapes::Plane().mesh(), Mesh::New()}) {
         const auto report = FindNonManifold(mesh);
         EXPECT_TRUE(report.isManifold());
         EXPECT_TRUE(report.degenerateFaces.empty());
@@ -76,24 +60,23 @@ TEST(NonManifoldTest, DegenerateFace)
 TEST(NonManifoldTest, IgnoresWinding)
 {
     auto mesh = CleanDisk();
-    AddFace(mesh, 0, {0, 1, 5});
+    mesh->face(0) = {0, 1, 5};
     EXPECT_TRUE(FindNonManifold(mesh).isManifold());
 }
 
 // Two closed fans meeting at a point, away from any boundary
 TEST(NonManifoldTest, InteriorBowtie)
 {
-    auto mesh = ITKMesh::New();
+    auto mesh = Mesh::New();
     for (std::size_t i = 0; i < 7; ++i) {
-        mesh->SetPoint(i, ITKPoint());
+        std::ignore = mesh->insert_vertex(0, 0, 0);
     }
     // Two tetrahedra sharing vertex 0
-    std::size_t id{0};
     for (const std::size_t i : {1, 4}) {
-        AddFace(mesh, id++, {0, i, i + 1});
-        AddFace(mesh, id++, {0, i + 1, i + 2});
-        AddFace(mesh, id++, {0, i + 2, i});
-        AddFace(mesh, id++, {i, i + 2, i + 1});
+        std::ignore = mesh->insert_face(0, i, i + 1);
+        std::ignore = mesh->insert_face(0, i + 1, i + 2);
+        std::ignore = mesh->insert_face(0, i + 2, i);
+        std::ignore = mesh->insert_face(i, i + 2, i + 1);
     }
     const auto report = FindNonManifold(mesh);
     EXPECT_TRUE(report.edges.empty());
@@ -104,7 +87,7 @@ TEST(NonManifoldTest, InteriorBowtie)
 TEST(NonManifoldTest, MissingVertexIsDegenerate)
 {
     auto mesh = CleanDisk();
-    AddFace(mesh, 32, {12, 13, 25});
+    std::ignore = mesh->insert_face(12, 13, 25);
     const auto report = FindNonManifold(mesh);
     EXPECT_EQ(report.degenerateFaces, Ids{32});
     EXPECT_TRUE(report.edges.empty());

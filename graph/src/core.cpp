@@ -13,6 +13,22 @@ using namespace volcart;
 namespace fs = volcart::filesystem;
 namespace el = educelab;
 
+namespace
+{
+// Version 1 UV maps need the mesh's faces, which the UV map nodes don't have,
+// so they recompute instead
+auto ReadCachedUVMap(const fs::path& path) -> UVMap::Pointer
+{
+    if (io::UVMapFileVersion(path) == 1) {
+        Logger()->info(
+            "Ignoring version 1 UV map cache, which will be recomputed: {}",
+            path.string());
+        return nullptr;
+    }
+    return UVMap::New(io::ReadUVMap(path));
+}
+}  // namespace
+
 // Enum conversions
 namespace volcart
 {
@@ -170,8 +186,8 @@ SegmentationPropertiesNode::SegmentationPropertiesNode()
 
 MeshPropertiesNode::MeshPropertiesNode()
     : mesh{&mesh_}
-    , numVertices{[&]() { return mesh_->GetNumberOfPoints(); }}
-    , numFaces{[&]() { return mesh_->GetNumberOfCells(); }}
+    , numVertices{[&]() { return mesh_->num_vertices(); }}
+    , numFaces{[&]() { return mesh_->num_faces(); }}
 {
     registerInputPort("mesh", mesh);
     registerOutputPort("numVertices", numVertices);
@@ -344,7 +360,7 @@ void RotateUVMapNode::deserialize_(
     theta_ = meta["theta"].get<double>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = UVMap::New(io::ReadUVMap(cacheDir / uvMapFile));
+        uvMapOut_ = ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -380,7 +396,7 @@ void FlipUVMapNode::deserialize_(
     axis_ = meta["flipAxis"].get<FlipAxis>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = UVMap::New(io::ReadUVMap(cacheDir / uvMapFile));
+        uvMapOut_ = ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -398,7 +414,7 @@ AlignUVMapToAxisNode::AlignUVMapToAxisNode()
 
     compute = [&]() {
         uvMapOut_ = UVMap::New(*uvMapIn_);
-        UVMap::AlignToAxis(*uvMapOut_, mesh_, axis_);
+        UVMap::AlignToAxis(*uvMapOut_, *mesh_, axis_);
     };
 }
 
@@ -419,7 +435,7 @@ void AlignUVMapToAxisNode::deserialize_(
     axis_ = meta["axis"].get<UVMap::AlignmentAxis>();
     if (meta.contains("uvMap")) {
         auto uvMapFile = meta["uvMap"].get<std::string>();
-        uvMapOut_ = UVMap::New(io::ReadUVMap(cacheDir / uvMapFile));
+        uvMapOut_ = ReadCachedUVMap(cacheDir / uvMapFile);
     }
 }
 
@@ -433,7 +449,7 @@ PlotUVMapNode::PlotUVMapNode()
     compute = [&]() {
         if (uvMap_ and uvMesh_ and not uvMap_->empty()) {
             Logger()->debug("[graph.core] plotting UV map");
-            plot_ = UVMap::Plot(*uvMap_, uvMesh_);
+            plot_ = UVMap::Plot(*uvMap_, *uvMesh_);
         }
     };
 }

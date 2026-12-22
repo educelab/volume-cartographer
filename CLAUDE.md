@@ -94,7 +94,7 @@ Dependencies run `core` → `meshing`, `segmentation` → `texturing` (which als
 
 The format version is `VOLPKG_VERSION_LATEST`. Changing the format means adding a migration in `VolumePkg.cpp`, which `vc_volpkg_upgrade` runs.
 
-**Pipeline.** Volume → segmentation (ordered point set) → triangle mesh (`ITKMesh`) → resampled mesh → `UVMap` (flattening) → `PerPixelMap` → texture image. The PPM maps each output pixel to a 3D position and normal, so one PPM can be textured many ways (`vc_render_from_ppm`, `vc_layers_from_ppm`).
+**Pipeline.** Volume → segmentation (ordered point set) → triangle mesh (`Mesh`) → resampled mesh → `UVMap` (flattening) → `PerPixelMap` → texture image. The PPM maps each output pixel to a 3D position and normal, so one PPM can be textured many ways (`vc_render_from_ppm`, `vc_layers_from_ppm`).
 
 `vc_render` runs everything after segmentation itself. `vc_mesher`, `vc_flatten_mesh` and `vc_generate_ppm` run individual stages.
 

@@ -2,31 +2,19 @@
 
 #include "vc/meshing/ScaleMesh.hpp"
 
+#include <cstddef>
+#include <memory>
+
 namespace volcart::meshing
 {
 
-void ScaleMesh(
-    const ITKMesh::Pointer& input,
-    const ITKMesh::Pointer& output,
-    double scaleFactor)
+auto ScaleMesh(const Mesh::Pointer& input, double scaleFactor) -> Mesh::Pointer
 {
-    // Copies the input mesh onto the output mesh
-    DeepCopy(input, output);
-
-    // Multiplies each component of each vertex by the scale factor
-    for (auto v = output->GetPoints()->Begin(); v != output->GetPoints()->End();
-         ++v) {
-        v->Value()[0] *= scaleFactor;
-        v->Value()[1] *= scaleFactor;
-        v->Value()[2] *= scaleFactor;
+    auto output = std::make_shared<Mesh>(*input);
+    for (std::size_t i = 0; i < output->num_vertices(); ++i) {
+        output->vertex(i) *= scaleFactor;
     }
-}
-
-auto ScaleMesh(const ITKMesh::Pointer& input, double scaleFactor)
-    -> ITKMesh::Pointer
-{
-    auto output = ITKMesh::New();
-    ScaleMesh(input, output, scaleFactor);
     return output;
 }
+
 }  // namespace volcart::meshing

@@ -3,10 +3,9 @@
 #include <boost/program_options.hpp>
 
 #include "vc/core/filesystem.hpp"
-#include "vc/core/io/OBJReader.hpp"
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/util/Logging.hpp"
-#include "vc/meshing/UVMapToITKMesh.hpp"
+#include "vc/meshing/UVMapToMesh.hpp"
 
 namespace fs = volcart::filesystem;
 namespace po = boost::program_options;
@@ -50,39 +49,32 @@ auto main(int argc, char** argv) -> int
     // Get the parsed options
     // Load mesh
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
-    vc::io::OBJReader reader;
-    reader.setPath(inputPath);
-    auto mesh = reader.read();
+    auto input = vc::ReadMesh(inputPath);
+    auto mesh = input.mesh;
 
     // get UVMap
-    auto uvMap = reader.getUVMap();
-    if (uvMap->empty()) {
+    auto uvMap = input.uv;
+    if (not uvMap or uvMap->empty()) {
         vc::Logger()->error("Input mesh has empty or null UV map.");
         return EXIT_FAILURE;
     }
 
-    // Call UVMap to ITKMesh
-    vc::meshing::UVMapToITKMesh mesher;
+    // Call UVMap to Mesh
+    vc::meshing::UVMapToMesh mesher;
     mesher.setScaleToUVDimensions(true);
     mesher.setUVMap(uvMap);
     mesher.setMesh(mesh);
     vc::Logger()->info("Generating mesh from UV map...");
-    auto itkMesh = mesher.compute();
+    auto flatMesh = mesher.compute();
 
     // Write the new mesh
     fs::path outputPath = parsed["output-mesh"].as<std::string>();
-    vc::io::OBJWriter writer;
-    writer.setPath(outputPath);
-    writer.setMesh(itkMesh);
-
-    auto texture = reader.getTextureMat();
-    if (!texture.empty()) {
-        writer.setUVMap(uvMap);
-        writer.setTexture(reader.getTextureMat());
-    } else {
+    if (input.texture.empty()) {
         vc::Logger()->warn("Input mesh has empty or null texture image.");
+        vc::WriteMesh(outputPath, flatMesh);
+    } else {
+        vc::WriteMesh(outputPath, flatMesh, uvMap, input.texture);
     }
-    writer.write();
 
     return EXIT_SUCCESS;
 }

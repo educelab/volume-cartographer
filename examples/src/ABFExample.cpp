@@ -5,7 +5,7 @@
  * demonstrate the new HierarchicalLSCM API but do not produce reference files.
  */
 
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/shapes/Arch.hpp"
 #include "vc/core/shapes/Plane.hpp"
 #include "vc/core/shapes/Spiral.hpp"
@@ -14,7 +14,6 @@
 auto main() -> int
 {
     // Create the mesh writer
-    volcart::io::OBJWriter mesh_writer;
 
     // Set up the test objects
     volcart::shapes::Plane plane;
@@ -27,75 +26,63 @@ auto main() -> int
 
     //// Plane tests ////
     // Plane ABF & LSCM
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(true);
     abf.compute();
-    mesh_writer.setPath("abf_Plane.obj");
-    mesh_writer.setMesh(abf.getMesh());
-    mesh_writer.write();
+    volcart::WriteMesh("abf_Plane.obj", abf.getMesh());
 
     // Plane LSCM only
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(false);
     abf.compute();
-    mesh_writer.setPath("abf_Plane_LSCMOnly.obj");
-    mesh_writer.setMesh(abf.getMesh());
-    mesh_writer.write();
+    volcart::WriteMesh("abf_Plane_LSCMOnly.obj", abf.getMesh());
 
     //// Arch tests ////
     // Arch ABF & LSCM
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(true);
     abf.compute();
-    mesh_writer.setPath("abf_Arch.obj");
-    mesh_writer.setMesh(abf.getMesh());
-    mesh_writer.write();
+    volcart::WriteMesh("abf_Arch.obj", abf.getMesh());
 
     // Arch LSCM only
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(false);
     abf.compute();
-    mesh_writer.setPath("abf_Arch_LSCMOnly.obj");
-    mesh_writer.setMesh(abf.getMesh());
-    mesh_writer.write();
+    volcart::WriteMesh("abf_Arch_LSCMOnly.obj", abf.getMesh());
 
     //// Spiral tests ////
     // Spiral ABF & LSCM
-    abf.setMesh(spiral.itkMesh());
+    abf.setMesh(spiral.mesh());
     abf.setUseABF(true);
     abf.compute();
-    mesh_writer.setPath("abf_Spiral.obj");
-    mesh_writer.setMesh(abf.getMesh());
-    mesh_writer.write();
+    volcart::WriteMesh("abf_Spiral.obj", abf.getMesh());
 
     // Spiral LSCM only
-    abf.setMesh(spiral.itkMesh());
+    abf.setMesh(spiral.mesh());
     abf.setUseABF(false);
     abf.compute();
-    mesh_writer.setPath("abf_Spiral_LSCMOnly.obj");
-    mesh_writer.setMesh(abf.getMesh());
-    mesh_writer.write();
+    volcart::WriteMesh("abf_Spiral_LSCMOnly.obj", abf.getMesh());
 
     //// HierarchicalLSCM examples ////
     abf.setUseHLSCM(true);
 
     // Plane ABF + HierarchicalLSCM
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(true);
     abf.compute();
 
     // Plane HierarchicalLSCM only
-    abf.setMesh(plane.itkMesh());
+    abf.setMesh(plane.mesh());
     abf.setUseABF(false);
     abf.compute();
 
     // Arch ABF + HierarchicalLSCM
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(true);
     abf.compute();
 
     // Arch HierarchicalLSCM only
-    abf.setMesh(arch.itkMesh());
+    abf.setMesh(arch.mesh());
     abf.setUseABF(false);
     abf.compute();
 

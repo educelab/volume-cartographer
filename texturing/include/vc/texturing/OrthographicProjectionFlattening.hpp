@@ -31,7 +31,7 @@ public:
     static Pointer New();
 
     /** @brief Compute the parameterization */
-    ITKMesh::Pointer compute() override;
+    Mesh::Pointer compute() override;
 };
 
 }  // namespace volcart::texturing

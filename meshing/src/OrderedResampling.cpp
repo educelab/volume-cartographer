@@ -2,7 +2,11 @@
 
 #include "vc/meshing/OrderedResampling.hpp"
 
+#include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <stdexcept>
+#include <tuple>
 
 #include "vc/core/util/Logging.hpp"
 #include "vc/meshing/CalculateNormals.hpp"
@@ -11,16 +15,16 @@ using namespace volcart::meshing;
 
 //// Set Inputs/Get Output ////
 void OrderedResampling::setMesh(
-    const ITKMesh::Pointer& mesh, int inWidth, int inHeight)
+    const Mesh::Pointer& mesh, int inWidth, int inHeight)
 {
     input_ = mesh;
     inWidth_ = inWidth;
     inHeight_ = inHeight;
 }
 
-auto OrderedResampling::getOutputMesh() const -> volcart::ITKMesh::Pointer
+auto OrderedResampling::getOutputMesh() const -> volcart::Mesh::Pointer
 {
-    if (output_.IsNull()) {
+    if (not output_) {
         Logger()->error("Output mesh is null");
         return nullptr;
     } else {
@@ -31,7 +35,7 @@ auto OrderedResampling::getOutputMesh() const -> volcart::ITKMesh::Pointer
 ///// Processing /////
 void OrderedResampling::compute()
 {
-    output_ = ITKMesh::New();
+    output_ = Mesh::New();
 
     // Dimensions of resampled, ordered mesh
     outWidth_ = (inWidth_ + 1) / 2;
@@ -44,8 +48,7 @@ void OrderedResampling::compute()
     // Loop iterator
     int k = 0;
     // Adds certain points from old mesh into the new mesh
-    for (auto pointsIt = input_->GetPoints()->Begin();
-         pointsIt != input_->GetPoints()->End(); pointsIt++, k++) {
+    for (std::size_t i = 0; i < input_->num_vertices(); ++i, ++k) {
 
         // If we've reached the end of a row, reset k and flip the lineSkip
         // bool
@@ -61,15 +64,16 @@ void OrderedResampling::compute()
 
         // Only add every other point
         if (k % 2 == 0) {
-            output_->SetPoint(output_->GetNumberOfPoints(), pointsIt.Value());
+            // Positions only: the output's normals are recomputed
+            const auto& v = input_->vertex(i);
+            std::ignore = output_->insert_vertex(v[0], v[1], v[2]);
         }
     }
 
     // Something went wrong with resampling. Number of points aren't what we
     // expect...
     assert(
-        static_cast<int>(output_->GetNumberOfPoints()) ==
-            outWidth_ * outHeight_ &&
+        static_cast<int>(output_->num_vertices()) == outWidth_ * outHeight_ &&
         "Error resampling. Output and expected output don't match.");
 
     // Vertices for each face in the new mesh
@@ -87,10 +91,10 @@ void OrderedResampling::compute()
             point3 = point2 + outWidth_;
             point4 = point3 - 1;
 
-            if (point1 >= output_->GetNumberOfPoints() ||
-                point2 >= output_->GetNumberOfPoints() ||
-                point3 >= output_->GetNumberOfPoints() ||
-                point4 >= output_->GetNumberOfPoints()) {
+            if (point1 >= output_->num_vertices() ||
+                point2 >= output_->num_vertices() ||
+                point3 >= output_->num_vertices() ||
+                point4 >= output_->num_vertices()) {
                 throw std::out_of_range(
                     "Predicted vertex index for face generation out of range "
                     "of point set.");
@@ -108,22 +112,14 @@ void OrderedResampling::compute()
 
     Logger()->info(
         "OrderedResampling: Points in resampled mesh" +
-        std::to_string(output_->GetNumberOfPoints()));
+        std::to_string(output_->num_vertices()));
     Logger()->info(
         "OrderedResampling: Cells in resampled mesh " +
-        std::to_string(output_->GetNumberOfCells()));
+        std::to_string(output_->num_faces()));
 }
 
 void OrderedResampling::add_cell_(
     std::uint32_t a, std::uint32_t b, std::uint32_t c)
 {
-    ITKCell::CellAutoPointer currentCell;
-
-    currentCell.TakeOwnership(new ITKTriangle);
-
-    currentCell->SetPointId(0, a);
-    currentCell->SetPointId(1, b);
-    currentCell->SetPointId(2, c);
-
-    output_->SetCell(output_->GetNumberOfCells(), currentCell);
+    std::ignore = output_->insert_face(a, b, c);
 }

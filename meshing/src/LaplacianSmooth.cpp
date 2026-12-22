@@ -3,12 +3,12 @@
 #include <vtkSmoothPolyDataFilter.h>
 
 #include "vc/meshing/CalculateNormals.hpp"
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 using namespace volcart;
 using namespace volcart::meshing;
 
-void LaplacianSmooth::setInputMesh(const ITKMesh::Pointer& m) { input_ = m; }
+void LaplacianSmooth::setInputMesh(const Mesh::Pointer& m) { input_ = m; }
 void LaplacianSmooth::setIterations(std::size_t i) { iters_ = i; }
 void LaplacianSmooth::setRelaxationFactor(double f) { relax_ = f; }
 void LaplacianSmooth::setFeatureEdgeSmoothing(bool b) { edgeSmooth_ = b; }
@@ -29,9 +29,9 @@ auto LaplacianSmooth::boundarySmoothing() const -> bool
     return boundarySmooth_;
 }
 
-auto LaplacianSmooth::compute() -> ITKMesh::Pointer
+auto LaplacianSmooth::compute() -> Mesh::Pointer
 {
-    auto vtkMesh = ITK2VTK(input_);
+    auto vtkMesh = MeshToVTK(input_);
     auto smoother = vtkSmartPointer<vtkSmoothPolyDataFilter>::New();
     smoother->SetInputData(vtkMesh);
     smoother->SetNumberOfIterations(static_cast<int>(iters_));
@@ -41,7 +41,7 @@ auto LaplacianSmooth::compute() -> ITKMesh::Pointer
     smoother->SetEdgeAngle(edgeAngle_);
     smoother->SetBoundarySmoothing(static_cast<vtkTypeBool>(boundarySmooth_));
     smoother->Update();
-    output_ = VTK2ITK(smoother->GetOutput());
+    output_ = VTKToMesh(smoother->GetOutput());
 
     // Recalculate the normals on the mesh
     CalculateNormals normals;
@@ -51,4 +51,4 @@ auto LaplacianSmooth::compute() -> ITKMesh::Pointer
     return output_;
 }
 
-auto LaplacianSmooth::getOutputMesh() -> ITKMesh::Pointer { return output_; }
+auto LaplacianSmooth::getOutputMesh() -> Mesh::Pointer { return output_; }

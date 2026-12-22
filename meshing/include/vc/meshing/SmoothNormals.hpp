@@ -2,7 +2,7 @@
 
 /** @file */
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -12,13 +12,13 @@ namespace volcart::meshing
  *
  * @brief Smooth vertex normals within a specified radius.
  *
- * Uses ITK's neighborhood locator to get the list of neighboring vertices
- * within the provided spherical radius. Returns a DeepCopy of the
- * original mesh, with smoothed vertex normals.
+ * Each vertex's normal becomes the average of its own normal and the normals
+ * of every vertex within the radius, itself included. Returns a copy of the
+ * mesh with the smoothed normals.
  *
  * @ingroup Meshing
  *
  * @param radius Size of the spherical neighborhood
  */
-ITKMesh::Pointer SmoothNormals(const ITKMesh::Pointer& input, double radius);
+auto SmoothNormals(const Mesh::Pointer& input, double radius) -> Mesh::Pointer;
 }  // namespace volcart::meshing

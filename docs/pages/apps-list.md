@@ -100,6 +100,11 @@ virtually unwrapped result from a segmentation.
 vc_render -v my-project.volpkg -s 20230315130225 -o first-result.obj
 ```
 
+An OBJ output is written with its texture image and a short MTL file that 
+points to it. Vertex positions, normals and UVs are written at full precision. 
+OBJ files are read with their UV seams intact, so a vertex can have different 
+UVs in different faces.
+
 Textures made with the max or min filter can show a moiré-like pattern: 
 contour rings that follow the surface's depth, and fine stripes. It isn't 
 classic moiré from two overlapping patterns. It's aliasing between the 

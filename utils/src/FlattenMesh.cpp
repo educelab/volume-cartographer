@@ -113,8 +113,8 @@ auto main(int argc, char** argv) -> int
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
     auto [mesh, uv, texture] = vc::ReadMesh(inputPath);
     vc::Logger()->info(
-        "Mesh Loaded || Vertices: {} || Faces: {}", mesh->GetNumberOfPoints(),
-        mesh->GetNumberOfCells());
+        "Mesh Loaded || Vertices: {} || Faces: {}", mesh->num_vertices(),
+        mesh->num_faces());
 
     // Run ABF
     vct::AngleBasedFlattening abf;

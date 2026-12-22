@@ -1,12 +1,13 @@
 #include "vc/texturing/OrthographicProjectionFlattening.hpp"
 
 #include <array>
+#include <memory>
 
 #include <vtkOBBTree.h>
 #include <vtkPolyData.h>
 #include <vtkSmartPointer.h>
 
-#include "vc/meshing/ITK2VTK.hpp"
+#include "vc/meshing/MeshToVTK.hpp"
 
 using namespace volcart;
 using namespace texturing;
@@ -18,15 +19,13 @@ auto OrthographicProjectionFlattening::New()
     return std::make_shared<OrthographicProjectionFlattening>();
 }
 
-auto OrthographicProjectionFlattening::compute() -> ITKMesh::Pointer
+auto OrthographicProjectionFlattening::compute() -> Mesh::Pointer
 {
     // Setup output
-    output_ = ITKMesh::New();
-    DeepCopy(mesh_, output_);
+    output_ = std::make_shared<Mesh>(*mesh_);
 
     // convert input mesh to vtkMesh
-    const auto vtkMesh = vtkSmartPointer<vtkPolyData>::New();
-    vcm::ITK2VTK(mesh_, vtkMesh);
+    const auto vtkMesh = vcm::MeshToVTK(mesh_);
     cv::Vec3d origin, xAxis, yAxis, zAxis;
 
     // Computes the OBB and returns the 3 axes
@@ -41,19 +40,16 @@ auto OrthographicProjectionFlattening::compute() -> ITKMesh::Pointer
     auto vLen = cv::norm(yAxis);
     auto uVec = xAxis / uLen;
     auto vVec = yAxis / vLen;
-    ITKPoint oldPt;
-    ITKPoint newPt;
-    for (std::size_t i = 0; i < mesh_->GetNumberOfPoints(); ++i) {
+    for (std::size_t i = 0; i < mesh_->num_vertices(); ++i) {
         // Get the original point
-        mesh_->GetPoint(i, &oldPt);
-        cv::Vec3d pt(oldPt.GetDataPointer());
+        const auto& oldPt = mesh_->vertex(i);
+        const cv::Vec3d pt(oldPt[0], oldPt[1], oldPt[2]);
 
         // Project point onto bb plane and calculate relative position
+        auto& newPt = output_->vertex(i);
         newPt[0] = (pt - origin).dot(uVec);
         newPt[1] = 0;
         newPt[2] = (pt - origin).dot(vVec);
-
-        output_->SetPoint(i, newPt);
     }
 
     return output_;

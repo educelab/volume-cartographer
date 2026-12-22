@@ -14,13 +14,11 @@ namespace vct = volcart::texturing;
 namespace
 {
 // XZ plane at the given y
-auto MakePlane(double y) -> vc::ITKMesh::Pointer
+auto MakePlane(double y) -> vc::Mesh::Pointer
 {
-    auto mesh = vc::shapes::Plane(5, 5).itkMesh();
-    for (std::size_t i = 0; i < mesh->GetNumberOfPoints(); i++) {
-        auto p = mesh->GetPoint(i);
-        p[1] = y;
-        mesh->SetPoint(i, p);
+    auto mesh = vc::shapes::Plane(5, 5).mesh();
+    for (std::size_t i = 0; i < mesh->num_vertices(); i++) {
+        mesh->vertex(i)[1] = y;
     }
     return mesh;
 }

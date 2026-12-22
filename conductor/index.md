@@ -20,8 +20,9 @@ Navigation hub for project context.
 | [Volume Cache Parallel Read-Path](./tracks/vol-cache-parallel_20260320/index.md) | Feature | Pending |
 | [Zarr Volume Backend](./tracks/vol-zarr-backend_20260320/index.md) | Feature | Pending |
 | [Parallel PPM Generation & Texturing](./tracks/texturing-parallel_20260320/index.md) | Feature | Pending |
-| [Manifold-Safe ACVD Resampling](./tracks/acvd-manifold_20261202/index.md) | Bug | Pending |
+| [Manifold-Safe ACVD Resampling](./tracks/acvd-manifold_20261202/index.md) | Bug | Complete |
 | [ABF UV Overlap Detection and Repair](./tracks/abf-overlap-repair_20261215/index.md) | Feature | Complete |
+| [Adopt educelab::Mesh as the Canonical Mesh Type](./tracks/educelab-mesh_20261221/index.md) | Refactor | Pending |
 
 ## Getting Started
 

@@ -2,7 +2,7 @@
 
 /** @file */
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -10,26 +10,12 @@ namespace volcart::meshing
  * @author Seth Parker
  * @date 10/22/15
  *
- * @brief Scale an ITKMesh by a linear scale factor.
+ * @brief Scale a Mesh by a linear scale factor
  *
- * Uniform scaling of an ITKMesh by a linear scale factor (not an area scale
- * factor).
- *
- * @warning Output parameter should point to an empty ITKMesh. This function
- * will not initialize a new ITKMesh::Pointer.
+ * Returns a copy of the mesh with every vertex scaled uniformly about the
+ * origin. The scale is linear, not an area scale.
  *
  * @ingroup Meshing
  */
-void ScaleMesh(
-    const ITKMesh::Pointer& input,
-    const ITKMesh::Pointer& output,
-    double scaleFactor);
-
-/**
- * @brief Scale an ITKMesh by a linear scale factor.
- *
- * Uniform scaling of an ITKMesh by a linear scale factor (not an area scale
- * factor). Initializes a new ITKMesh.
- */
-ITKMesh::Pointer ScaleMesh(const ITKMesh::Pointer& input, double scaleFactor);
+auto ScaleMesh(const Mesh::Pointer& input, double scaleFactor) -> Mesh::Pointer;
 }  // namespace volcart::meshing

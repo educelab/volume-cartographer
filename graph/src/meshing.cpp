@@ -271,8 +271,8 @@ void ManifoldCleanupNode::deserialize_(
 
 UVMapToMeshNode::UVMapToMeshNode()
     : Node{true}
-    , inputMesh{&mesher_, &UVMapToITKMesh::setMesh}
-    , uvMap{&mesher_, &UVMapToITKMesh::setUVMap}
+    , inputMesh{&mesher_, &UVMapToMesh::setMesh}
+    , uvMap{&mesher_, &UVMapToMesh::setUVMap}
     , scaleToUVDimensions{&scaleDims_}
     , outputMesh{&output_}
 {

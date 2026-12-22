@@ -19,7 +19,7 @@ TEST(FlatteningError, MetricsNoDistortion)
 {
     // Construct arch
     Arch arch;
-    auto mesh3D = arch.itkMesh();
+    auto mesh3D = arch.mesh();
     // Flatten
     AngleBasedFlattening abf;
     abf.setMesh(mesh3D);
@@ -42,7 +42,7 @@ TEST(FlatteningError, MetricsScale)
 
     // Construct plane
     Plane plane;
-    auto mesh3D = plane.itkMesh();
+    auto mesh3D = plane.mesh();
 
     // Double distortion: 2D->3D
     auto factor = 0.5;

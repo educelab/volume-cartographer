@@ -8,8 +8,7 @@
 #include <opencv2/imgcodecs.hpp>
 
 #include "vc/core/filesystem.hpp"
-#include "vc/core/io/OBJReader.hpp"
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/types/TexturedMesh.hpp"
 #include "vc/core/util/Logging.hpp"
 #include "vc/texturing/AlignmentMarkerGenerator.hpp"
@@ -85,13 +84,9 @@ auto main(int argc, char* argv[]) -> int
 
     // Get meshes
     std::cout << "Loading meshes..." << std::endl;
-    vc::io::OBJReader reader;
     std::vector<vc::TexturedMesh> meshes;
     for (const auto& p : meshPaths) {
-        reader.setPath(p);
-        auto mesh = reader.read();
-        auto uv = reader.getUVMap();
-        auto img = reader.getTextureMat();
+        auto [mesh, uv, img] = vc::ReadMesh(p);
         if (not uv or uv->empty() or img.empty()) {
             vc::Logger()->warn(
                 "Mesh missing UV map and/or texture image: {}", p);
@@ -144,12 +139,7 @@ auto main(int argc, char* argv[]) -> int
             path.replace_extension("png");
             cv::imwrite(path.string(), imgs[idx]);
         } else {
-            vc::io::OBJWriter writer;
-            writer.setPath(path);
-            writer.setMesh(meshes[idx].mesh);
-            writer.setUVMap(meshes[idx].uv);
-            writer.setTexture(imgs[idx]);
-            writer.write();
+            vc::WriteMesh(path, meshes[idx].mesh, meshes[idx].uv, imgs[idx]);
         }
     }
 

@@ -6,9 +6,10 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 
 #include "vc/core/io/MeshIO.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/util/MeshMath.hpp"
 #include "vc/meshing/ManifoldCleanup.hpp"
 #include "vc/meshing/NonManifold.hpp"
@@ -23,8 +24,7 @@ using volcart::texturing::AngleBasedFlattening;
 namespace
 {
 /** Flatten a mesh that should be rejected, and return the error message */
-auto FlattenError(const ITKMesh::Pointer& mesh, bool useABF = true)
-    -> std::string
+auto FlattenError(const Mesh::Pointer& mesh, bool useABF = true) -> std::string
 {
     AngleBasedFlattening abf(mesh);
     abf.setUseABF(useABF);
@@ -43,40 +43,33 @@ void ExpectContains(const std::string& text, const std::string& part)
 
 /** Reverse a face, or start it from a different corner */
 void RewindFace(
-    const ITKMesh::Pointer& mesh, std::size_t id, int start, bool reverse)
+    const Mesh::Pointer& mesh, std::size_t id, int start, bool reverse)
 {
-    auto* cell = mesh->GetCells()->ElementAt(id);
-    const auto* ids = cell->GetPointIds();
+    auto& ids = mesh->face(id);
     std::array<std::size_t, 3> face{ids[0], ids[1], ids[2]};
     if (reverse) {
         std::reverse(face.begin(), face.end());
     }
     for (int i = 0; i < 3; ++i) {
-        cell->SetPointId(i, face[(start + i) % 3]);
+        ids[i] = face[(start + i) % 3];
     }
 }
 
 /** A strip with a half twist, which is manifold but has only one side */
-auto MoebiusStrip() -> ITKMesh::Pointer
+auto MoebiusStrip() -> Mesh::Pointer
 {
     constexpr std::size_t steps{12};
-    auto mesh = ITKMesh::New();
+    auto mesh = Mesh::New();
     for (std::size_t i = 0; i < steps; ++i) {
         const auto t = 2 * M_PI * static_cast<double>(i) / steps;
         for (const auto w : {-1.0, 1.0}) {
             const auto r = 5 + w * std::cos(t / 2);
-            const double p[]{
-                r * std::cos(t), r * std::sin(t), w * std::sin(t / 2)};
-            mesh->SetPoint(mesh->GetNumberOfPoints(), p);
+            std::ignore = mesh->insert_vertex(
+                r * std::cos(t), r * std::sin(t), w * std::sin(t / 2));
         }
     }
     const auto addFace = [&](std::size_t a, std::size_t b, std::size_t c) {
-        ITKCell::CellAutoPointer cell;
-        cell.TakeOwnership(new ITKTriangle);
-        cell->SetPointId(0, a);
-        cell->SetPointId(1, b);
-        cell->SetPointId(2, c);
-        mesh->SetCell(mesh->GetNumberOfCells(), cell);
+        std::ignore = mesh->insert_face(a, b, c);
     };
     for (std::size_t i = 0; i < steps; ++i) {
         const auto a = 2 * i;
@@ -122,7 +115,7 @@ TEST(ABFManifoldTest, RejectsOneSidedMesh)
 {
     for (const int start : {0, 1, 2}) {
         const auto mesh = MoebiusStrip();
-        for (std::size_t f = 0; f < mesh->GetNumberOfCells(); ++f) {
+        for (std::size_t f = 0; f < mesh->num_faces(); ++f) {
             RewindFace(mesh, f, start, false);
         }
         ASSERT_TRUE(FindNonManifold(mesh).isManifold());
@@ -136,7 +129,7 @@ TEST(ABFManifoldTest, RejectsOneSidedMesh)
 
 TEST(ABFManifoldTest, FlattensInconsistentWinding)
 {
-    const auto numFaces = volcart::testing::CleanDisk()->GetNumberOfCells();
+    const auto numFaces = volcart::testing::CleanDisk()->num_faces();
     for (std::size_t f = 0; f < numFaces; ++f) {
         for (const int start : {0, 1, 2}) {
             const auto mesh = volcart::testing::CleanDisk();
@@ -151,7 +144,7 @@ TEST(ABFManifoldTest, FlattensInconsistentWinding)
 TEST(ABFManifoldTest, RejectsUnusedVertex)
 {
     auto mesh = volcart::testing::CleanDisk();
-    mesh->SetPoint(25, ITKPoint());
+    std::ignore = mesh->insert_vertex(0, 0, 0);
     ASSERT_TRUE(FindNonManifold(mesh).isManifold());
     for (const auto useABF : {true, false}) {
         ExpectContains(
@@ -163,23 +156,18 @@ TEST(ABFManifoldTest, RejectsUnusedVertex)
 // Cleanup removes every face if they all touch a bowtie
 TEST(ABFManifoldTest, RejectsMeshEmptiedByCleanup)
 {
-    auto mesh = ITKMesh::New();
+    auto mesh = Mesh::New();
     for (std::size_t i = 0; i < 5; ++i) {
-        mesh->SetPoint(i, ITKPoint());
+        std::ignore = mesh->insert_vertex(0, 0, 0);
     }
     for (const std::size_t i : {0, 1}) {
-        ITKCell::CellAutoPointer cell;
-        cell.TakeOwnership(new ITKTriangle);
-        cell->SetPointId(0, 0);
-        cell->SetPointId(1, 2 * i + 1);
-        cell->SetPointId(2, 2 * i + 2);
-        mesh->SetCell(i, cell);
+        std::ignore = mesh->insert_face(0, 2 * i + 1, 2 * i + 2);
     }
     ManifoldCleanup cleanup;
     cleanup.setInputMesh(mesh);
     const auto empty = cleanup.compute();
     EXPECT_EQ(cleanup.removedFaces(), 2U);
-    EXPECT_EQ(empty->GetNumberOfCells(), 0U);
+    EXPECT_EQ(empty->num_faces(), 0U);
     ExpectContains(FlattenError(empty), "Input mesh has no faces.");
 }
 
@@ -207,9 +195,9 @@ TEST(ABFManifoldTest, FlattensCleanedACVDMesh)
     AngleBasedFlattening abf(clean);
     const auto flat = abf.compute();
     EXPECT_FALSE(abf.overlapReport().first.hasOverlap());
-    ASSERT_EQ(flat->GetNumberOfPoints(), clean->GetNumberOfPoints());
-    for (std::size_t i = 0; i < flat->GetNumberOfPoints(); ++i) {
-        const auto p = flat->GetPoint(i);
+    ASSERT_EQ(flat->num_vertices(), clean->num_vertices());
+    for (std::size_t i = 0; i < flat->num_vertices(); ++i) {
+        const auto& p = flat->vertex(i);
         EXPECT_TRUE(std::isfinite(p[0]) and std::isfinite(p[2])) << i;
     }
     const auto area = meshmath::SurfaceArea(clean);

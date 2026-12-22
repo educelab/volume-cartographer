@@ -1,17 +1,17 @@
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <tuple>
 
 #include <boost/program_options.hpp>
+#include <educelab/core/io/MeshIO.hpp>
 
 #include "vc/app_support/ProgressIndicator.hpp"
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/FileFilters.hpp"
-#include "vc/core/io/OBJReader.hpp"
-#include "vc/core/io/OBJWriter.hpp"
-#include "vc/core/io/PLYReader.hpp"
-#include "vc/core/io/PLYWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/io/PointSetIO.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
@@ -22,6 +22,13 @@ namespace vc = volcart;
 
 using psio = vc::PointSetIO<cv::Vec3d>;
 using vc::enumerate;
+
+namespace
+{
+// Point cloud with grey vertex colours
+struct ColorCloudTraits : educelab::traits::WithColor {};
+using ColorCloud = educelab::Mesh<double, 3, ColorCloudTraits>;
+}  // namespace
 
 void PointSetToMesh(const fs::path& inputPath, const fs::path& outputPath);
 void MeshToPointSet(const fs::path& inputPath, const fs::path& outputPath);
@@ -109,30 +116,29 @@ void PointSetToMesh(const fs::path& inputPath, const fs::path& outputPath)
         }
     }
 
-    // Convert to ITKMesh
-    vc::ITKPoint tmpPt;
-    auto mesh = vc::ITKMesh::New();
-    for (const auto it : enumerate(inputCloud)) {
-        tmpPt[0] = it.second[0];
-        tmpPt[1] = it.second[1];
-        tmpPt[2] = it.second[2];
-
-        mesh->SetPoint(it.first, tmpPt);
-    }
-
     // Write the file
     if (vc::IsFileType(outputPath, {"ply"})) {
         vc::Logger()->info("Writing to PLY...");
-        vc::io::PLYWriter writer(outputPath, mesh);
-        writer.setVertexColors(intensities);
-        writer.write();
+        ColorCloud cloud;
+        for (const auto it : enumerate(inputCloud)) {
+            const auto& pt = it.second;
+            ColorCloud::Vertex v{pt[0], pt[1], pt[2]};
+            if (not intensities.empty()) {
+                const float val = intensities[it.first];
+                v.color = educelab::Color(
+                    static_cast<std::uint8_t>(val * 255.F / 65535.F));
+            }
+            std::ignore = cloud.insert_vertex(v);
+        }
+        educelab::write_mesh(outputPath, cloud);
         vc::Logger()->info("File written: {}", outputPath.string());
     } else if (vc::IsFileType(outputPath, {"obj"})) {
         vc::Logger()->info("Writing to OBJ...");
-        vc::io::OBJWriter writer;
-        writer.setPath(outputPath);
-        writer.setMesh(mesh);
-        writer.write();
+        auto mesh = vc::Mesh::New();
+        for (const auto& pt : inputCloud) {
+            std::ignore = mesh->insert_vertex(pt[0], pt[1], pt[2]);
+        }
+        vc::WriteMesh(outputPath, mesh);
         vc::Logger()->info("File written: {}", outputPath.string());
     } else {
         vc::Logger()->error("Unknown file format: {}", outputPath.string());
@@ -143,23 +149,15 @@ void PointSetToMesh(const fs::path& inputPath, const fs::path& outputPath)
 void MeshToPointSet(const fs::path& inputPath, const fs::path& outputPath)
 {
     // Load the file
-    vc::ITKMesh::Pointer mesh;
     vc::Logger()->info("Loading file...");
-    if (vc::IsFileType(inputPath, {"ply"})) {
-        vc::io::PLYReader reader(inputPath);
-        mesh = reader.read();
-    } else if (vc::IsFileType(inputPath, {"obj"})) {
-        vc::io::OBJReader reader;
-        reader.setPath(inputPath);
-        mesh = reader.read();
-    }
-    vc::Logger()->info("Loaded mesh with {} points", mesh->GetNumberOfPoints());
+    auto mesh = vc::ReadMesh(inputPath).mesh;
+    vc::Logger()->info("Loaded mesh with {} points", mesh->num_vertices());
 
     // Create pointset
     vc::PointSet<cv::Vec3d> ps;
-    for (auto pt = mesh->GetPoints()->Begin(); pt != mesh->GetPoints()->End();
-         ++pt) {
-        ps.emplace_back(pt->Value()[0], pt->Value()[1], pt->Value()[2]);
+    for (std::size_t i = 0; i < mesh->num_vertices(); ++i) {
+        const auto& v = mesh->vertex(i);
+        ps.emplace_back(v[0], v[1], v[2]);
     }
     vc::Logger()->info("Writing PointSet...");
     psio::WritePointSet(outputPath, ps);

@@ -4,7 +4,7 @@
 
 #include <itkCompositeTransform.h>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 
 namespace volcart::texturing
@@ -63,7 +63,7 @@ public:
 
     /**@{*/
     /** @brief Set the input mesh */
-    void setMesh(const ITKMesh::Pointer& inputMesh);
+    void setMesh(const Mesh::Pointer& inputMesh);
     /**@}*/
 
     /**@{*/
@@ -93,7 +93,7 @@ public:
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer inputMesh_;
+    Mesh::Pointer inputMesh_;
     /** Output PPM */
     PerPixelMap outputPPM_;
 

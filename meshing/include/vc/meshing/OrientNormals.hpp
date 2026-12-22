@@ -4,7 +4,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 
 namespace volcart::meshing
 {
@@ -32,10 +32,10 @@ public:
     OrientNormals() = default;
 
     /** @brief Set the input mesh */
-    void setMesh(const ITKMesh::Pointer& mesh);
+    void setMesh(const Mesh::Pointer& mesh);
 
     /** @brief Get the output mesh with updated normals */
-    [[nodiscard]] auto getMesh() const -> ITKMesh::Pointer;
+    [[nodiscard]] auto getMesh() const -> Mesh::Pointer;
 
     /**
      * @brief Set reference point mode
@@ -60,16 +60,16 @@ public:
     [[nodiscard]] auto referencePoint() const -> cv::Vec3d;
 
     /** @brief Compute vertex normal reorientation */
-    auto compute() -> ITKMesh::Pointer;
+    auto compute() -> Mesh::Pointer;
 
 private:
     /** Input mesh */
-    ITKMesh::Pointer input_;
+    Mesh::Pointer input_;
     /** Reference point mode */
     ReferenceMode mode_{ReferenceMode::Centroid};
     /** User-defined reference point */
     cv::Vec3d refPt_;
     /** Output mesh */
-    ITKMesh::Pointer output_;
+    Mesh::Pointer output_;
 };
 }  // namespace volcart::meshing

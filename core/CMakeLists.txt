@@ -4,10 +4,6 @@ project(libvc_core VERSION ${VC_VERSION} LANGUAGES CXX)
 include(CheckMemMap)
 
 set(io_srcs
-    src/OBJReader.cpp
-    src/OBJWriter.cpp
-    src/PLYReader.cpp
-    src/PLYWriter.cpp
     src/SkyscanMetadataIO.cpp
     src/TIFFIO.cpp
     src/UVMapIO.cpp
@@ -41,7 +37,6 @@ set(landmark_srcs
 set(type_srcs
     src/Annotation.cpp
     src/DiskBasedObjectBaseClass.cpp
-    src/ITKMesh.cpp
     src/Metadata.cpp
     src/PerPixelMap.cpp
     src/Render.cpp
@@ -89,9 +84,6 @@ target_include_directories(vc_core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
-    PRIVATE
-        # libcore usage here is header-only, so just grab its include dir.
-        $<TARGET_PROPERTY:educelab::core,INTERFACE_INCLUDE_DIRECTORIES>
 )
 target_link_libraries(vc_core
     PUBLIC
@@ -100,14 +92,13 @@ target_link_libraries(vc_core
         opencv_core
         opencv_imgproc
         opencv_imgcodecs
-        ITKCommon
-        ITKMesh
         VTK::CommonDataModel
         VTK::CommonCore
         VTK::IOLegacy
         spdlog::spdlog
         nlohmann_json::nlohmann_json
         smgl::smgl
+        educelab::core
     PRIVATE
         TIFF::TIFF
 )
@@ -168,18 +159,16 @@ set(test_srcs
     test/LRUCacheTest.cpp
     test/NeighborhoodOffsetsTest.cpp
     test/NeighborhoodSamplingTest.cpp
-    test/OBJWriterTest.cpp
     test/MetadataTest.cpp
     test/UVMapTest.cpp
-    test/PLYWriterTest.cpp
+    test/UVMapIOTest.cpp
     test/PointSetTest.cpp
     test/PointSetIOTest.cpp
     test/OrderedPointSetTest.cpp
     test/OrderedPointSetIOTest.cpp
-    test/PLYReaderTest.cpp
     test/FloatComparisonTest.cpp
     test/PerPixelMapTest.cpp
-    test/OBJReaderTest.cpp
+    test/MeshIOTest.cpp
     test/NDArrayTest.cpp
     test/VolumeMaskTest.cpp
     test/VolumeInterpolationTest.cpp
@@ -192,6 +181,7 @@ set(test_srcs
     test/VolumePkgTest.cpp
     test/AnnotationTest.cpp
     test/MemMapTest.cpp
+    test/MeshTest.cpp
 )
 
 # Add a test executable for each src
@@ -212,10 +202,6 @@ foreach(src ${test_srcs})
     )
 endforeach()
 
-# AnnotationTest includes educelab headers directly, but vc_core exposes libcore
-# only PRIVATEly, so link it here for the include dir.
-target_link_libraries(vc_core_AnnotationTest educelab::core)
-
 # Set test resource files
 set(COMMON_TEST_RES
     test/res/PlyWriter_Plane.ply
@@ -230,6 +216,8 @@ set(COMMON_TEST_RES
     test/res/vc_core_OBJReader_VariableVertInfo.obj
     test/res/vc_core_OBJReader_VariableVertInfo.mtl
     test/res/vc_core_OBJReader_PointCloud.obj
+    test/res/vc_core_UVMapIO_V1.uvm
+    test/res/vc_core_UVMapIO_V1_Mesh.obj
 )
 
 # Copy each test resource file

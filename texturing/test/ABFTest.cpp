@@ -23,8 +23,8 @@ class CreatePlaneABFUVFixture : public ::testing::Test
 public:
     CreatePlaneABFUVFixture()
     {
-        // Get ITK Mesh
-        _in_Mesh = _Plane.itkMesh();
+        // Get the mesh
+        _in_Mesh = _Plane.mesh();
 
         // Create uvMap from mesh
         volcart::texturing::AngleBasedFlattening abf(_in_Mesh);
@@ -39,8 +39,8 @@ public:
 
     // declare Plane mesh and width and height
     volcart::shapes::Plane _Plane;
-    ITKMesh::Pointer _in_Mesh;
-    ITKMesh::Pointer _out_Mesh;
+    Mesh::Pointer _in_Mesh;
+    Mesh::Pointer _out_Mesh;
 
     std::vector<SimpleMesh::Vertex> _SavedPoints;
     std::vector<SimpleMesh::Cell> _SavedCells;
@@ -51,8 +51,8 @@ class CreatePlaneABFLSCMOnlyUVFixture : public ::testing::Test
 public:
     CreatePlaneABFLSCMOnlyUVFixture()
     {
-        // Get ITK Mesh
-        _in_Mesh = _Plane.itkMesh();
+        // Get the mesh
+        _in_Mesh = _Plane.mesh();
 
         // Create uvMap from mesh
         volcart::texturing::AngleBasedFlattening abf(_in_Mesh);
@@ -68,8 +68,8 @@ public:
 
     // declare Plane mesh and width and height
     volcart::shapes::Plane _Plane;
-    ITKMesh::Pointer _in_Mesh;
-    ITKMesh::Pointer _out_Mesh;
+    Mesh::Pointer _in_Mesh;
+    Mesh::Pointer _out_Mesh;
 
     std::vector<SimpleMesh::Vertex> _SavedPoints;
     std::vector<SimpleMesh::Cell> _SavedCells;
@@ -80,8 +80,8 @@ class CreateArchABFUVFixture : public ::testing::Test
 public:
     CreateArchABFUVFixture()
     {
-        // get ITK Mesh
-        _in_Mesh = _Arch.itkMesh();
+        // Get the mesh
+        _in_Mesh = _Arch.mesh();
 
         // Create uvMap from mesh
         volcart::texturing::AngleBasedFlattening abf(_in_Mesh);
@@ -96,8 +96,8 @@ public:
 
     // declare Arch mesh
     volcart::shapes::Arch _Arch;
-    ITKMesh::Pointer _in_Mesh;
-    ITKMesh::Pointer _out_Mesh;
+    Mesh::Pointer _in_Mesh;
+    Mesh::Pointer _out_Mesh;
 
     std::vector<SimpleMesh::Vertex> _SavedPoints;
     std::vector<SimpleMesh::Cell> _SavedCells;
@@ -108,8 +108,8 @@ class CreateArchABFLSCMOnlyUVFixture : public ::testing::Test
 public:
     CreateArchABFLSCMOnlyUVFixture()
     {
-        // get ITK Mesh
-        _in_Mesh = _Arch.itkMesh();
+        // Get the mesh
+        _in_Mesh = _Arch.mesh();
 
         // Create uvMap from mesh
         volcart::texturing::AngleBasedFlattening abf(_in_Mesh);
@@ -125,8 +125,8 @@ public:
 
     // declare Arch mesh
     volcart::shapes::Arch _Arch;
-    ITKMesh::Pointer _in_Mesh;
-    ITKMesh::Pointer _out_Mesh;
+    Mesh::Pointer _in_Mesh;
+    Mesh::Pointer _out_Mesh;
 
     std::vector<SimpleMesh::Vertex> _SavedPoints;
     std::vector<SimpleMesh::Cell> _SavedCells;
@@ -141,18 +141,18 @@ public:
 TEST_F(CreatePlaneABFUVFixture, PlaneABFUVTest)
 {
     // check size of uvMap and number of points in mesh
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _in_Mesh->GetNumberOfPoints());
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _SavedPoints.size());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _in_Mesh->num_vertices());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _SavedPoints.size());
 
     // check uvmap against original mesh input pointIDs
     for (std::size_t point = 0; point < _SavedPoints.size(); ++point) {
 
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[0], _SavedPoints[point].x);
+            _out_Mesh->vertex(point)[0], _SavedPoints[point].x);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[1], _SavedPoints[point].y);
+            _out_Mesh->vertex(point)[1], _SavedPoints[point].y);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[2], _SavedPoints[point].z);
+            _out_Mesh->vertex(point)[2], _SavedPoints[point].z);
     }
 }
 
@@ -160,18 +160,18 @@ TEST_F(CreatePlaneABFLSCMOnlyUVFixture, PlaneABFLSCMOnlyUVTest)
 {
 
     // check size of uvMap and number of points in mesh
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _in_Mesh->GetNumberOfPoints());
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _SavedPoints.size());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _in_Mesh->num_vertices());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _SavedPoints.size());
 
     // check uvmap against original mesh input pointIDs
     for (std::size_t point = 0; point < _SavedPoints.size(); ++point) {
 
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[0], _SavedPoints[point].x);
+            _out_Mesh->vertex(point)[0], _SavedPoints[point].x);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[1], _SavedPoints[point].y);
+            _out_Mesh->vertex(point)[1], _SavedPoints[point].y);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[2], _SavedPoints[point].z);
+            _out_Mesh->vertex(point)[2], _SavedPoints[point].z);
     }
 }
 
@@ -179,18 +179,18 @@ TEST_F(CreateArchABFUVFixture, ArchABFUVTest)
 {
 
     // check size of uvMap and number of points in mesh
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _in_Mesh->GetNumberOfPoints());
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _SavedPoints.size());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _in_Mesh->num_vertices());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _SavedPoints.size());
 
     // check uvmap against original mesh input pointIDs
     for (std::size_t point = 0; point < _SavedPoints.size(); ++point) {
 
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[0], _SavedPoints[point].x);
+            _out_Mesh->vertex(point)[0], _SavedPoints[point].x);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[1], _SavedPoints[point].y);
+            _out_Mesh->vertex(point)[1], _SavedPoints[point].y);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[2], _SavedPoints[point].z);
+            _out_Mesh->vertex(point)[2], _SavedPoints[point].z);
     }
 }
 
@@ -198,18 +198,18 @@ TEST_F(CreateArchABFLSCMOnlyUVFixture, ArchABFLSCMOnlyUVTest)
 {
 
     // check size of uvMap and number of points in mesh
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _in_Mesh->GetNumberOfPoints());
-    EXPECT_EQ(_out_Mesh->GetNumberOfPoints(), _SavedPoints.size());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _in_Mesh->num_vertices());
+    EXPECT_EQ(_out_Mesh->num_vertices(), _SavedPoints.size());
 
     // check uvmap against original mesh input pointIDs
     for (std::size_t point = 0; point < _SavedPoints.size(); ++point) {
 
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[0], _SavedPoints[point].x);
+            _out_Mesh->vertex(point)[0], _SavedPoints[point].x);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[1], _SavedPoints[point].y);
+            _out_Mesh->vertex(point)[1], _SavedPoints[point].y);
         volcart::testing::SmallOrClose(
-            _out_Mesh->GetPoint(point)[2], _SavedPoints[point].z);
+            _out_Mesh->vertex(point)[2], _SavedPoints[point].z);
     }
 }
 
@@ -225,18 +225,18 @@ TEST_F(CreateArchABFLSCMOnlyUVFixture, ArchABFLSCMOnlyUVTest)
  */
 
 static void CheckHLSCMValidity(
-    const ITKMesh::Pointer& inMesh, const ITKMesh::Pointer& outMesh)
+    const Mesh::Pointer& inMesh, const Mesh::Pointer& outMesh)
 {
-    ASSERT_EQ(outMesh->GetNumberOfPoints(), inMesh->GetNumberOfPoints());
-    ASSERT_EQ(outMesh->GetNumberOfCells(), inMesh->GetNumberOfCells());
+    ASSERT_EQ(outMesh->num_vertices(), inMesh->num_vertices());
+    ASSERT_EQ(outMesh->num_faces(), inMesh->num_faces());
 
     double minX = std::numeric_limits<double>::max();
     double maxX = std::numeric_limits<double>::lowest();
     double minZ = std::numeric_limits<double>::max();
     double maxZ = std::numeric_limits<double>::lowest();
 
-    for (std::size_t i = 0; i < outMesh->GetNumberOfPoints(); ++i) {
-        auto p = outMesh->GetPoint(i);
+    for (std::size_t i = 0; i < outMesh->num_vertices(); ++i) {
+        const auto& p = outMesh->vertex(i);
         EXPECT_TRUE(std::isfinite(p[0])) << "x not finite at point " << i;
         EXPECT_DOUBLE_EQ(p[1], 0.0) << "y != 0 at point " << i;
         EXPECT_TRUE(std::isfinite(p[2])) << "z not finite at point " << i;
@@ -254,7 +254,7 @@ static void CheckHLSCMValidity(
 TEST(HLSCMTest, PlaneABFHLSCM)
 {
     volcart::shapes::Plane plane;
-    auto inMesh = plane.itkMesh();
+    auto inMesh = plane.mesh();
     volcart::texturing::AngleBasedFlattening abf(inMesh);
     abf.setUseHLSCM(true);
     auto outMesh = abf.compute();
@@ -264,7 +264,7 @@ TEST(HLSCMTest, PlaneABFHLSCM)
 TEST(HLSCMTest, PlaneHLSCMOnly)
 {
     volcart::shapes::Plane plane;
-    auto inMesh = plane.itkMesh();
+    auto inMesh = plane.mesh();
     volcart::texturing::AngleBasedFlattening abf(inMesh);
     abf.setUseABF(false);
     abf.setUseHLSCM(true);
@@ -275,7 +275,7 @@ TEST(HLSCMTest, PlaneHLSCMOnly)
 TEST(HLSCMTest, ArchABFHLSCM)
 {
     volcart::shapes::Arch arch;
-    auto inMesh = arch.itkMesh();
+    auto inMesh = arch.mesh();
     volcart::texturing::AngleBasedFlattening abf(inMesh);
     abf.setUseHLSCM(true);
     auto outMesh = abf.compute();
@@ -285,7 +285,7 @@ TEST(HLSCMTest, ArchABFHLSCM)
 TEST(HLSCMTest, ArchHLSCMOnly)
 {
     volcart::shapes::Arch arch;
-    auto inMesh = arch.itkMesh();
+    auto inMesh = arch.mesh();
     volcart::texturing::AngleBasedFlattening abf(inMesh);
     abf.setUseABF(false);
     abf.setUseHLSCM(true);

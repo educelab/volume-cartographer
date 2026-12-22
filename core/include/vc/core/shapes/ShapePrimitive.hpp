@@ -14,7 +14,7 @@
 #include <vtkPolyDataReader.h>
 #include <vtkSmartPointer.h>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/OrderedPointSet.hpp"
 #include "vc/core/types/PointSet.hpp"
 #include "vc/core/types/SimpleMesh.hpp"
@@ -33,7 +33,7 @@ namespace volcart::shapes
  *
  * This class internally keeps a simple list of vertices and triangular faces
  * and provides adaptor functions to convert these lists into higher level
- * data structures (ITK/VTK meshes, PointSets, etc.). A new ShapePrimitive
+ * data structures (Mesh, VTK meshes, PointSets, etc.). A new ShapePrimitive
  * object will have no vertices or faces.
  *
  * @ingroup Shapes
@@ -42,8 +42,8 @@ class ShapePrimitive
 {
 public:
     /**@{*/
-    /** @brief Return the shape as an ITKMesh */
-    ITKMesh::Pointer itkMesh();
+    /** @brief Return the shape as a Mesh */
+    auto mesh() -> Mesh::Pointer;
 
     /** @brief Return the shape as a vtkPolyData*/
     vtkSmartPointer<vtkPolyData> vtkMesh();

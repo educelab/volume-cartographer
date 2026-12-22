@@ -152,7 +152,7 @@ auto main(int argc, char* argv[]) -> int
     // Compute mesh normals
     auto mesh = inputMesh.mesh;
     auto addNormals = parsed.count("disable-normal-generation") == 0;
-    if (addNormals and mesh->GetPointData()->empty()) {
+    if (addNormals and not educelab::has_any_normal(*mesh)) {
         Logger()->info("Computing surface normals...");
         meshing::CalculateNormals normalGen(mesh);
         mesh = normalGen.compute();

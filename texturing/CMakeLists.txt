@@ -23,6 +23,7 @@ set(srcs
 set(public_deps
     VC::core
     educelab::core
+    ITKTransform
 )
 set(private_deps
     opencv_imgproc
@@ -87,6 +88,7 @@ set(test_srcs
     test/AdaptiveNeighborhoodTest.cpp
     test/LayerTextureTest.cpp
     test/UnmixedTextureTest.cpp
+    test/ProjectMeshTest.cpp
 )
 
 # Add a test executable for each src

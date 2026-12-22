@@ -202,14 +202,16 @@ void ABFNode::deserialize_(const smgl::Metadata& meta, const fs::path& cacheDir)
             nlohmann::json(meta["overlapRepair"]).get<OverlapRepairSettings>());
     }
 
-    if (meta.contains("uvMap")) {
-        auto file = meta["uvMap"].get<std::string>();
-        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file));
+    // The mesh is read first: a version 1 UV map needs its faces
+    if (meta.contains("mesh")) {
+        auto file = meta["mesh"].get<std::string>();
+        mesh_ = ReadMesh(cacheDir / file).mesh;
     }
 
-    if (meta.contains("uvMesh")) {
-        auto file = meta["uvMesh"].get<std::string>();
-        mesh_ = ReadMesh(cacheDir / file).mesh;
+    // Written with the mesh, which converts a version 1 map
+    if (meta.contains("uvMap") and mesh_) {
+        auto file = meta["uvMap"].get<std::string>();
+        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file, *mesh_));
     }
 }
 
@@ -247,14 +249,16 @@ auto OrthographicFlatteningNode::serialize_(
 void OrthographicFlatteningNode::deserialize_(
     const smgl::Metadata& meta, const fs::path& cacheDir)
 {
-    if (meta.contains("uvMap")) {
-        auto file = meta["uvMap"].get<std::string>();
-        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file));
+    // The mesh is read first: a version 1 UV map needs its faces
+    if (meta.contains("mesh")) {
+        auto file = meta["mesh"].get<std::string>();
+        mesh_ = ReadMesh(cacheDir / file).mesh;
     }
 
-    if (meta.contains("uvMesh")) {
-        auto file = meta["uvMesh"].get<std::string>();
-        mesh_ = ReadMesh(cacheDir / file).mesh;
+    // Written with the mesh, which converts a version 1 map
+    if (meta.contains("uvMap") and mesh_) {
+        auto file = meta["uvMap"].get<std::string>();
+        uvMap_ = UVMap::New(io::ReadUVMap(cacheDir / file, *mesh_));
     }
 }
 

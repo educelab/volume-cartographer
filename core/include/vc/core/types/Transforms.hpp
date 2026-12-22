@@ -13,7 +13,7 @@
 #include <opencv2/core.hpp>
 
 #include "vc/core/filesystem.hpp"
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 
 namespace volcart
@@ -511,11 +511,16 @@ private:
     void from_meta_(const Metadata& meta) final;
 };
 
-/** @brief Apply a transform to an ITKMesh */
+/**
+ * @brief Apply a transform to a Mesh
+ *
+ * Returns a new mesh. Vertex normals are transformed as vectors and, if
+ * `normalize` is true, rescaled to unit length.
+ */
 auto ApplyTransform(
-    const ITKMesh::Pointer& mesh,
+    const Mesh::Pointer& mesh,
     const Transform3D::Pointer& transform,
-    bool normalize = true) -> ITKMesh::Pointer;
+    bool normalize = true) -> Mesh::Pointer;
 
 /** @brief Apply a transform to a PerPixelMap */
 auto ApplyTransform(

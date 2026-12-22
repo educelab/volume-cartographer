@@ -5,8 +5,7 @@
 #include <opencv2/imgcodecs.hpp>
 
 #include "vc/core/filesystem.hpp"
-#include "vc/core/io/OBJReader.hpp"
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 
 namespace fs = volcart::filesystem;
 namespace po = boost::program_options;
@@ -48,9 +47,7 @@ auto main(int argc, char** argv) -> int
 
     // Load mesh
     fs::path inputPath = parsed["input-mesh"].as<std::string>();
-    vc::io::OBJReader reader;
-    reader.setPath(inputPath);
-    reader.read();
+    auto input = vc::ReadMesh(inputPath);
 
     // Load the image
     fs::path imagePath = parsed["texture"].as<std::string>();
@@ -58,12 +55,7 @@ auto main(int argc, char** argv) -> int
 
     // Write the new mesh
     fs::path outputPath = parsed["output-mesh"].as<std::string>();
-    vc::io::OBJWriter writer;
-    writer.setPath(outputPath);
-    writer.setMesh(reader.getMesh());
-    writer.setUVMap(reader.getUVMap());
-    writer.setTexture(image);
-    writer.write();
+    vc::WriteMesh(outputPath, input.mesh, input.uv, image);
 
     return EXIT_SUCCESS;
 }

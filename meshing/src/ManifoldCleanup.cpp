@@ -6,6 +6,7 @@
 #include <iterator>
 #include <limits>
 #include <numeric>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -184,52 +185,39 @@ auto OrientFaces(std::vector<Face>& faces) -> bool
 }
 
 /** Build a mesh from the faces and the vertices that they use */
-auto BuildMesh(const ITKMesh::Pointer& input, const std::vector<Face>& faces)
-    -> ITKMesh::Pointer
+auto BuildMesh(const Mesh::Pointer& input, const std::vector<Face>& faces)
+    -> Mesh::Pointer
 {
     constexpr auto UNUSED = std::numeric_limits<std::size_t>::max();
-    std::vector<std::size_t> newIds(input->GetNumberOfPoints(), UNUSED);
+    std::vector<std::size_t> newIds(input->num_vertices(), UNUSED);
     for (const auto& f : faces) {
         for (const auto v : f) {
             newIds[v] = 0;
         }
     }
 
-    auto output = ITKMesh::New();
-    std::size_t next{0};
+    auto output = Mesh::New();
     for (std::size_t v = 0; v < newIds.size(); ++v) {
         if (newIds[v] == UNUSED) {
             continue;
         }
-        newIds[v] = next++;
-        output->SetPoint(newIds[v], input->GetPoint(v));
-        ITKPixel normal;
-        if (input->GetPointData(v, &normal)) {
-            output->SetPointData(newIds[v], normal);
-        }
+        newIds[v] = output->insert_vertex(input->vertex(v));
     }
-    for (std::size_t f = 0; f < faces.size(); ++f) {
-        ITKCell::CellAutoPointer cell;
-        cell.TakeOwnership(new ITKTriangle);
-        for (int i = 0; i < 3; ++i) {
-            cell->SetPointId(i, newIds[faces[f][i]]);
-        }
-        output->SetCell(f, cell);
+    for (const auto& f : faces) {
+        std::ignore =
+            output->insert_face(newIds[f[0]], newIds[f[1]], newIds[f[2]]);
     }
     return output;
 }
 }  // namespace
 
-void ManifoldCleanup::setInputMesh(const ITKMesh::Pointer& mesh)
-{
-    input_ = mesh;
-}
+void ManifoldCleanup::setInputMesh(const Mesh::Pointer& mesh) { input_ = mesh; }
 
-auto ManifoldCleanup::compute() -> ITKMesh::Pointer
+auto ManifoldCleanup::compute() -> Mesh::Pointer
 {
     auto faces = detail::GetFaces(input_);
     const auto numInput = faces.size();
-    const auto numVertices = input_->GetNumberOfPoints();
+    const auto numVertices = input_->num_vertices();
 
     RemoveFaces(faces, [numVertices](const Face& f) {
         return detail::IsDegenerate(f, numVertices);
@@ -267,10 +255,7 @@ auto ManifoldCleanup::compute() -> ITKMesh::Pointer
     return output_;
 }
 
-auto ManifoldCleanup::getOutputMesh() const -> ITKMesh::Pointer
-{
-    return output_;
-}
+auto ManifoldCleanup::getOutputMesh() const -> Mesh::Pointer { return output_; }
 
 auto ManifoldCleanup::removedFaces() const -> std::size_t
 {

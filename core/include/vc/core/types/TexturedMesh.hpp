@@ -4,7 +4,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/UVMap.hpp"
 
 namespace volcart
@@ -18,12 +18,12 @@ struct TexturedMesh {
     /** @brief Default constructor */
     TexturedMesh() = default;
     /** @brief Constructor with member components */
-    TexturedMesh(ITKMesh::Pointer m, UVMap::Pointer u, cv::Mat i)
+    TexturedMesh(Mesh::Pointer m, UVMap::Pointer u, cv::Mat i)
         : mesh{std::move(m)}, uv{std::move(u)}, img{std::move(i)}
     {
     }
     /** @brief Mesh geometry */
-    ITKMesh::Pointer mesh;
+    Mesh::Pointer mesh;
     /** @brief UV map */
     UVMap::Pointer uv;
     /** @brief Texture image */

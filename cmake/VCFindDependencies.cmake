@@ -39,8 +39,6 @@ endif()
 ### ITK ###
 set(VC_ITK_COMPONENTS
     ITKCommon
-    ITKMesh
-    ITKQuadEdgeMesh
     ITKTransform
     ITKIOTransformBase
     ITKIOTransformInsightLegacy

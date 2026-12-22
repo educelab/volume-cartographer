@@ -2,7 +2,7 @@
 
 /** @file */
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/UVMap.hpp"
 
 namespace volcart::texturing
@@ -19,17 +19,17 @@ public:
 
     /**@{*/
     /** @brief Set the input Mesh */
-    void setMesh(const ITKMesh::Pointer& m) { mesh_ = m; }
+    void setMesh(const Mesh::Pointer& m) { mesh_ = m; }
     /**@}*/
 
     /**@{*/
     /** @brief Compute the parameterization */
-    virtual ITKMesh::Pointer compute() = 0;
+    virtual Mesh::Pointer compute() = 0;
     /**@}*/
 
     /**@{*/
     /** @brief Get the parameterized mesh */
-    ITKMesh::Pointer getMesh() { return output_; }
+    Mesh::Pointer getMesh() { return output_; }
 
     /** @brief Get the parameterized mesh as a UVMap  */
     UVMap::Pointer getUVMap();
@@ -40,11 +40,11 @@ protected:
     FlatteningAlgorithm() = default;
 
     /** Constructor with input mesh initialization */
-    explicit FlatteningAlgorithm(const ITKMesh::Pointer& m) { mesh_ = m; }
+    explicit FlatteningAlgorithm(const Mesh::Pointer& m) { mesh_ = m; }
 
     /** Input mesh */
-    ITKMesh::Pointer mesh_;
+    Mesh::Pointer mesh_;
     /** Output mesh */
-    ITKMesh::Pointer output_;
+    Mesh::Pointer output_;
 };
 }  // namespace volcart::texturing

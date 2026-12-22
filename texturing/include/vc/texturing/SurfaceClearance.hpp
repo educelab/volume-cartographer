@@ -7,7 +7,7 @@
 
 #include <opencv2/core.hpp>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/Mixins.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
 
@@ -43,7 +43,7 @@ public:
     void setPerPixelMap(PerPixelMap::Pointer ppm);
 
     /** @brief Add a surface to test against */
-    void addMesh(const ITKMesh::Pointer& mesh);
+    void addMesh(const Mesh::Pointer& mesh);
 
     /** @brief Remove all test surfaces */
     void clearMeshes();
@@ -92,7 +92,7 @@ private:
     /** Input PPM */
     PerPixelMap::Pointer ppm_;
     /** Test surfaces */
-    std::vector<ITKMesh::Pointer> meshes_;
+    std::vector<Mesh::Pointer> meshes_;
     /** Max search distance */
     double maxDist_{50.0};
     /** Ray start offset */

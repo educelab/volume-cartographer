@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iomanip>
 #include <stdexcept>
+#include <tuple>
 
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Json.hpp"
@@ -549,44 +550,29 @@ void CompositeTransform::from_meta_(const Metadata& meta)
 //////////////////////////////////////////
 
 auto vc::ApplyTransform(
-    const ITKMesh::Pointer& mesh,
+    const Mesh::Pointer& mesh,
     const Transform3D::Pointer& transform,
-    const bool normalize) -> ITKMesh::Pointer
+    const bool normalize) -> Mesh::Pointer
 {
-    // Generate a new mesh
-    auto out = ITKMesh::New();
+    auto out = Mesh::New();
+    for (std::size_t i = 0; i < mesh->num_vertices(); ++i) {
+        const auto& v = mesh->vertex(i);
+        const auto p = transform->applyPoint({v[0], v[1], v[2]});
+        Mesh::Vertex tv{p[0], p[1], p[2]};
 
-    // Copy and transform the vertices/normals
-    for (auto pt = mesh->GetPoints()->Begin(); pt != mesh->GetPoints()->End();
-         ++pt) {
-
-        // Transform point
-        auto p = pt->Value();
-        auto tPt = transform->applyPoint({p[0], p[1], p[2]});
-        p[0] = tPt[0];
-        p[1] = tPt[1];
-        p[2] = tPt[2];
-        out->SetPoint(pt.Index(), p);
-
-        // Transform vertex normal
-        ITKPixel n;
-        if (mesh->GetPointData(pt.Index(), &n)) {
-            cv::Vec3d tNml;
-            if (normalize) {
-                tNml = transform->applyUnitVector({n[0], n[1], n[2]});
-            } else {
-                tNml = transform->applyVector({n[0], n[1], n[2]});
-            }
-            n[0] = tNml[0];
-            n[1] = tNml[1];
-            n[2] = tNml[2];
-            out->SetPointData(pt.Index(), n);
+        if (v.normal) {
+            const auto& n = *v.normal;
+            const auto tn = normalize
+                                ? transform->applyUnitVector({n[0], n[1], n[2]})
+                                : transform->applyVector({n[0], n[1], n[2]});
+            tv.normal = educelab::Vec<double, 3>{tn[0], tn[1], tn[2]};
         }
+        std::ignore = out->insert_vertex(tv);
     }
 
-    // Copy the faces
-    DeepCopy(mesh, out, false, true);
-
+    for (std::size_t f = 0; f < mesh->num_faces(); ++f) {
+        std::ignore = out->insert_face(mesh->face(f));
+    }
     return out;
 }
 

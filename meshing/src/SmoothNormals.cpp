@@ -1,76 +1,76 @@
-// SmoothNormals.cpp
-// Abigail Coleman June 2015
-
 /** @file SmoothNormals.cpp*/
-#include <fstream>
-#include <iostream>
-#include <vector>
-
-#include <opencv2/core.hpp>
 
 #include "vc/meshing/SmoothNormals.hpp"
+
+#include <cstddef>
+#include <memory>
+
+#include <vtkIdList.h>
+#include <vtkPointLocator.h>
+#include <vtkPoints.h>
+#include <vtkPolyData.h>
+#include <vtkSmartPointer.h>
 
 namespace volcart::meshing
 {
 
-auto SmoothNormals(const ITKMesh::Pointer& input, double radius)
-    -> ITKMesh::Pointer
+namespace
 {
-    // declare pointer to new Mesh object to be returned
-    auto outputMesh = ITKMesh::New();
-    DeepCopy(input, outputMesh);
+using Normal = educelab::Vec<double, 3>;
 
-    // Variables for normal smoothing
-    cv::Vec3d neighborAvg;
-    double neighborCount;
+// Relative tolerance on the squared radius
+constexpr double RADIUS_TOLERANCE{1e-9};
 
-    // Use pointsLocator to find neighborhood within given radius
-    auto pointsLocator = ITKPointsLocator::New();
-    pointsLocator->SetPoints(input->GetPoints());
-    pointsLocator->Initialize();
-    typename ITKPointsLocator::NeighborsIdentifierType neighborhood;
+// A vertex without a normal contributes nothing to its neighbours' averages
+auto NormalOf(const Mesh::Vertex& v) -> Normal
+{
+    return v.normal ? *v.normal : Normal{0., 0., 0.};
+}
+}  // namespace
 
-    // Iterate over all of the cells to lay out the faces in the output texture
-    for (auto point = input->GetPoints()->Begin();
-         point != input->GetPoints()->End(); ++point) {
+auto SmoothNormals(const Mesh::Pointer& input, double radius) -> Mesh::Pointer
+{
+    auto output = std::make_shared<Mesh>(*input);
 
-        // Empty our averaging variables
-        if (!neighborhood.empty()) {
-            neighborhood.clear();
+    const auto numVerts = static_cast<vtkIdType>(input->num_vertices());
+    auto points = vtkSmartPointer<vtkPoints>::New();
+    points->SetDataTypeToDouble();
+    points->SetNumberOfPoints(numVerts);
+    for (vtkIdType i = 0; i < numVerts; ++i) {
+        const auto& v = input->vertex(static_cast<std::size_t>(i));
+        points->SetPoint(i, v[0], v[1], v[2]);
+    }
+    auto data = vtkSmartPointer<vtkPolyData>::New();
+    data->SetPoints(points);
+    auto locator = vtkSmartPointer<vtkPointLocator>::New();
+    locator->SetDataSet(data);
+    locator->BuildLocator();
+
+    // VTK can miss points on the radius, so search a little wider and keep
+    // every point within it, allowing for rounding. The search finds the
+    // vertex itself, so its own normal counts twice.
+    const auto radius2 = radius * radius * (1. + RADIUS_TOLERANCE);
+    const auto searchRadius = radius * (1. + 1e-6) + 1e-12;
+    auto neighbors = vtkSmartPointer<vtkIdList>::New();
+    for (vtkIdType i = 0; i < numVerts; ++i) {
+        const auto& v = input->vertex(static_cast<std::size_t>(i));
+        auto sum = NormalOf(v);
+        double count{1};
+
+        const double pt[3]{v[0], v[1], v[2]};
+        locator->FindPointsWithinRadius(searchRadius, pt, neighbors);
+        for (vtkIdType n = 0; n < neighbors->GetNumberOfIds(); ++n) {
+            const auto id = static_cast<std::size_t>(neighbors->GetId(n));
+            const auto& nb = input->vertex(id);
+            if ((nb - v).magnitude2() > radius2) {
+                continue;
+            }
+            sum += NormalOf(nb);
+            ++count;
         }
-        neighborCount = 0;
-        neighborAvg = cv::Vec3d(0, 0, 0);
-
-        // Get the current normal and add it to the summed normal
-        ITKPixel currentNormal;
-        input->GetPointData(point.Index(), &currentNormal);
-        neighborAvg[0] += currentNormal[0];
-        neighborAvg[1] += currentNormal[1];
-        neighborAvg[2] += currentNormal[2];
-        ++neighborCount;
-
-        // find neighborhood for current point within radius
-        pointsLocator->FindPointsWithinRadius(
-            point->Value(), radius, neighborhood);
-
-        // Sum the normals of the neighbors
-        for (auto nb : neighborhood) {
-            ITKPixel neighborNormal;
-            input->GetPointData(nb, &neighborNormal);
-
-            neighborAvg[0] += neighborNormal[0];
-            neighborAvg[1] += neighborNormal[1];
-            neighborAvg[2] += neighborNormal[2];
-            ++neighborCount;
-        }
-
-        // Average the sum normal
-        currentNormal[0] = neighborAvg[0] / neighborCount;
-        currentNormal[1] = neighborAvg[1] / neighborCount;
-        currentNormal[2] = neighborAvg[2] / neighborCount;
-        outputMesh->SetPointData(point.Index(), currentNormal);
+        output->vertex(static_cast<std::size_t>(i)).normal = sum / count;
     }
 
-    return outputMesh;
+    return output;
 }
 }  // namespace volcart::meshing

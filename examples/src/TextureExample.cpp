@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <vector>
 
 #include "vc/core/io/MeshIO.hpp"
 #include "vc/core/neighborhood/LineGenerator.hpp"
@@ -14,7 +15,7 @@ int main(int /*argc*/, char* argv[])
     vc::VolumePkg vpkg(argv[1]);
     auto seg = vpkg.segmentation(argv[2]);
 
-    // try to convert the ply to an ITK mesh
+    // Mesh the segmentation
     vc::meshing::OrderedPointSetMesher mesher;
     mesher.setPointSet(seg->getPointSet());
     auto inputMesh = mesher.compute();
@@ -22,11 +23,17 @@ int main(int /*argc*/, char* argv[])
     std::size_t width = 608 * 2;
     std::size_t height = 370 * 2;
 
-    auto uvMap = vc::UVMap::New();
-    uvMap->set(0, cv::Vec2d(0, 0));
-    uvMap->set(1, cv::Vec2d(1, 0));
-    uvMap->set(2, cv::Vec2d(0, 1));
-    uvMap->set(3, cv::Vec2d(1, 1));
+    // Spread the ordered point set's grid over texture space
+    auto points = seg->getPointSet();
+    std::vector<cv::Vec2d> uvs;
+    for (std::size_t r = 0; r < points.height(); ++r) {
+        for (std::size_t c = 0; c < points.width(); ++c) {
+            uvs.emplace_back(
+                double(c) / double(points.width() - 1),
+                double(r) / double(points.height() - 1));
+        }
+    }
+    auto uvMap = vc::UVMap::New(vc::UVMap::FromVertexUVs(uvs, *inputMesh));
     uvMap->ratio(width, height);
 
     vc::texturing::PPMGenerator ppmGen(height, width);

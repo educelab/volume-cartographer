@@ -1,6 +1,6 @@
 #include <iostream>
 
-#include "vc/core/io/OBJWriter.hpp"
+#include "vc/core/io/MeshIO.hpp"
 #include "vc/core/types/OrderedPointSet.hpp"
 #include "vc/meshing/OrderedPointSetMesher.hpp"
 
@@ -43,12 +43,9 @@ auto main() -> int
 
     volcart::meshing::OrderedPointSetMesher mesher_plane(Plane);
     mesher_plane.compute();
-    ITKMesh::Pointer output_plane = mesher_plane.getOutputMesh();
+    auto output_plane = mesher_plane.getOutputMesh();
 
-    volcart::io::OBJWriter writer;
-    writer.setPath("OrderedPointSetMesher_Plane.obj");
-    writer.setMesh(output_plane);
-    writer.write();
+    volcart::WriteMesh("OrderedPointSetMesher_Plane.obj", output_plane);
 
     // Arch
     OrderedPointSet<cv::Vec3d> Arch(5);
@@ -85,11 +82,9 @@ auto main() -> int
 
     volcart::meshing::OrderedPointSetMesher mesher_arch(Arch);
     mesher_arch.compute();
-    ITKMesh::Pointer output_arch = mesher_arch.getOutputMesh();
+    auto output_arch = mesher_arch.getOutputMesh();
 
-    writer.setPath("OrderedPointSetMesher_Arch.obj");
-    writer.setMesh(output_arch);
-    writer.write();
+    volcart::WriteMesh("OrderedPointSetMesher_Arch.obj", output_arch);
 
     return EXIT_SUCCESS;
 }

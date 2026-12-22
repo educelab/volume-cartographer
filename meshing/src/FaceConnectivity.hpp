@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <vector>
 
-#include "vc/core/types/ITKMesh.hpp"
+#include "vc/core/types/Mesh.hpp"
 #include "vc/meshing/NonManifold.hpp"
 
 namespace volcart::meshing::detail
@@ -26,7 +26,7 @@ struct EdgeUse {
 };
 
 /** Get all faces, in order of cell ID */
-auto GetFaces(const ITKMesh::Pointer& mesh) -> std::vector<Face>;
+auto GetFaces(const Mesh::Pointer& mesh) -> std::vector<Face>;
 
 /** Whether a face repeats a vertex or uses one that doesn't exist */
 auto IsDegenerate(const Face& f, std::size_t numVertices) -> bool;

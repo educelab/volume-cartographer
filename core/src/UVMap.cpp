@@ -4,96 +4,78 @@
 #include <cmath>
 #include <cstddef>
 #include <numeric>
+#include <optional>
 #include <random>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <utility>
 
 #include <opencv2/imgproc.hpp>
 
 #include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
 
-/** Top-left UV Origin */
-const static cv::Vec2d ORIGIN_TOP_LEFT(0, 0);
-/** Top-right UV Origin */
-const static cv::Vec2d ORIGIN_TOP_RIGHT(1, 0);
-/** Bottom-left UV Origin */
-const static cv::Vec2d ORIGIN_BOTTOM_LEFT(0, 1);
-/** Bottom-right UV Origin */
-const static cv::Vec2d ORIGIN_BOTTOM_RIGHT(1, 1);
-
 /** Minimum size of a UVMap debug image */
 constexpr static int MIN_DEBUG_WIDTH = 50;
 
 using namespace volcart;
 
-inline auto OriginVector(const UVMap::Origin& o) -> cv::Vec2d;
-
-void UVMap::set(std::size_t id, const cv::Vec2d& uv, const Origin& o)
+auto UVMap::FromVertexUVs(const std::vector<cv::Vec2d>& uvs, const Mesh& mesh)
+    -> UVMap
 {
-    // transform to be relative to top-left
-    cv::Vec2d transformed;
-    cv::absdiff(uv, OriginVector(o), transformed);
-    map_[id] = transformed;
-}
-
-void UVMap::set(std::size_t id, const cv::Vec2d& uv) { set(id, uv, origin_); }
-
-auto UVMap::get(std::size_t id, const Origin& o) const -> cv::Vec2d
-{
-    auto it = map_.find(id);
-    if (it != map_.end()) {
-        // transform to be relative to the provided origin
-        cv::Vec2d transformed;
-        cv::absdiff(it->second, OriginVector(o), transformed);
-        return transformed;
-    } else {
-        return NULL_MAPPING;
+    if (uvs.size() != mesh.num_vertices()) {
+        throw std::invalid_argument(
+            "FromVertexUVs: got " + std::to_string(uvs.size()) + " UVs for " +
+            std::to_string(mesh.num_vertices()) + " vertices");
     }
+
+    UVMap map;
+    map.reserve_uvs(uvs.size());
+    map.reserve_faces(mesh.num_faces());
+    for (const auto& uv : uvs) {
+        std::ignore = map.insert(uv[0], uv[1]);
+    }
+    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
+        const auto& face = mesh.face(f);
+        for (std::size_t c = 0; c < face.size(); ++c) {
+            map.map(f, c, face[c]);
+        }
+    }
+    return map;
 }
 
-auto UVMap::get(std::size_t id) const -> cv::Vec2d { return get(id, origin_); }
-
-auto UVMap::contains(std::size_t id) const -> bool
+void UVMap::map(std::size_t face, std::size_t corner, std::size_t uvIdx)
 {
-    return map_.count(id) > 0;
+    Base::map(face, corner, uvIdx);
+    if (face >= faceCorners_.size()) {
+        faceCorners_.resize(face + 1, 0);
+    }
+    faceCorners_[face] = std::max(faceCorners_[face], corner + 1);
 }
 
-UVMap::UVMap(UVMap::Origin o) : origin_{o} {}
+void UVMap::clear() noexcept
+{
+    Base::clear();
+    faceCorners_.clear();
+}
 
-auto UVMap::size() const -> std::size_t { return map_.size(); }
+auto UVMap::num_faces() const noexcept -> std::size_t
+{
+    return faceCorners_.size();
+}
 
-auto UVMap::empty() const -> bool { return map_.empty(); }
-
-void UVMap::setOrigin(const UVMap::Origin& o) { origin_ = o; }
-
-auto UVMap::origin() const -> UVMap::Origin { return origin_; }
+auto UVMap::face_corner_count(std::size_t face) const -> std::size_t
+{
+    return face < faceCorners_.size() ? faceCorners_[face] : 0;
+}
 
 auto UVMap::ratio() const -> UVMap::Ratio { return ratio_; }
-
-void UVMap::ratio(double a) { ratio_.aspect = a; }
 
 void UVMap::ratio(double w, double h)
 {
     ratio_.width = w;
     ratio_.height = h;
-    ratio_.aspect = w / h;
-}
-
-auto UVMap::as_map() const -> std::map<std::size_t, cv::Vec2d> { return map_; }
-
-auto OriginVector(const UVMap::Origin& o) -> cv::Vec2d
-{
-    switch (o) {
-        case UVMap::Origin::TopLeft:
-            return ORIGIN_TOP_LEFT;
-        case UVMap::Origin::TopRight:
-            return ORIGIN_TOP_RIGHT;
-        case UVMap::Origin::BottomLeft:
-            return ORIGIN_BOTTOM_LEFT;
-        case UVMap::Origin::BottomRight:
-            return ORIGIN_BOTTOM_RIGHT;
-        default:
-            throw std::runtime_error("Invalid UVMap::Origin");
-    }
 }
 
 auto UVMap::Plot(const UVMap& uv, const Color& color) -> cv::Mat
@@ -102,11 +84,12 @@ auto UVMap::Plot(const UVMap& uv, const Color& color) -> cv::Mat
     if (w < MIN_DEBUG_WIDTH) {
         w = MIN_DEBUG_WIDTH;
     }
-    auto h = static_cast<int>(std::ceil(w / uv.ratio_.aspect));
+    auto h = static_cast<int>(std::ceil(w / uv.ratio_.aspect()));
     cv::Mat r = cv::Mat::zeros(h, w, CV_8UC3);
 
-    for (auto it : uv.map_) {
-        cv::Point2d p(it.second[0] * w, it.second[1] * h);
+    for (std::size_t i = 0; i < uv.size(); ++i) {
+        const auto& c = uv.at(i);
+        cv::Point2d p(c[0] * w, c[1] * h);
         cv::circle(r, p, 1, color, -1);
     }
 
@@ -115,7 +98,7 @@ auto UVMap::Plot(const UVMap& uv, const Color& color) -> cv::Mat
 
 auto UVMap::Plot(
     const UVMap& uv,
-    const ITKMesh::Pointer& mesh2D,
+    const Mesh& mesh,
     int width,
     int height,
     const Color& color) -> cv::Mat
@@ -126,19 +109,15 @@ auto UVMap::Plot(
     }
 
     if (height < 0) {
-        height = static_cast<int>(std::ceil(width / uv.ratio_.aspect));
+        height = static_cast<int>(std::ceil(width / uv.ratio_.aspect()));
     }
     cv::Mat r = cv::Mat::zeros(height, width, CV_8UC3);
 
-    auto c = mesh2D->GetCells()->Begin();
-    auto end = mesh2D->GetCells()->End();
-    for (; c != end; ++c) {
-        auto vIds = c.Value()->GetPointIdsContainer();
-        for (const auto& [idx, vID] : enumerate(vIds)) {
-            auto a = uv.get(vID);
-            auto b = (idx + 1 == vIds.size()) ? uv.get(vIds[0])
-                                              : uv.get(vIds[idx + 1]);
-
+    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
+        const auto corners = mesh.face(f).size();
+        for (std::size_t c = 0; c < corners; ++c) {
+            const auto& a = uv.get_coordinate(f, c);
+            const auto& b = uv.get_coordinate(f, (c + 1) % corners);
             cv::Point2d A{a[0] * (width - 1), a[1] * (height - 1)};
             cv::Point2d B{b[0] * (width - 1), b[1] * (height - 1)};
             cv::line(r, A, B, color, 1, cv::LINE_AA);
@@ -173,15 +152,34 @@ auto PearsonCorrelation(
 }
 }  // namespace
 
-void UVMap::AlignToAxis(
-    UVMap& uv, const ITKMesh::Pointer& mesh, AlignmentAxis axis)
+void UVMap::AlignToAxis(UVMap& uv, const Mesh& mesh, AlignmentAxis axis)
 {
-    // range of indices to sample from
-    std::vector<std::size_t> range(uv.size());
-    std::iota(range.begin(), range.end(), 0);
+    // 3D position of each UV, from the first corner that uses it
+    std::vector<std::optional<std::size_t>> uvVertex(uv.size());
+    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
+        const auto& face = mesh.face(f);
+        for (std::size_t c = 0; c < face.size(); ++c) {
+            if (not uv.has(f, c)) {
+                continue;
+            }
+            auto& vertex = uvVertex[uv.get(f, c)];
+            if (not vertex) {
+                vertex = face[c];
+            }
+        }
+    }
+
+    // sample from the UVs that some face uses
+    std::vector<std::size_t> range;
+    range.reserve(uv.size());
+    for (std::size_t i = 0; i < uv.size(); ++i) {
+        if (uvVertex[i]) {
+            range.push_back(i);
+        }
+    }
 
     // number of sample points to use for alignment
-    auto numSamples = std::min(uv.size(), std::size_t(500));
+    auto numSamples = std::min(range.size(), std::size_t(500));
 
     // sample numSamples idxs
     std::vector<std::size_t> idxs(numSamples);
@@ -221,12 +219,12 @@ void UVMap::AlignToAxis(
     }
 
     // sample UV points and corresponding mesh coordinates of interest
-    auto sampledUVs = UVMap::New(uv);
-    sampledUVs->map_.clear();
+    UVMap sampledUVs;
+    sampledUVs.ratio_ = uv.ratio_;
     std::vector<double> meshCoords(numSamples);
     for (auto [i, idx] : enumerate(idxs)) {
-        sampledUVs->set(i, uv.get(idx));
-        meshCoords[i] = elemSign * mesh->GetPoint(idx)[elemIdx];
+        std::ignore = sampledUVs.insert(uv.at(idx));
+        meshCoords[i] = elemSign * mesh.vertex(*uvVertex[idx])[elemIdx];
     }
 
     // optimize theta (angle in radians, counter-clockwise to center {0.5, 0.5})
@@ -240,7 +238,7 @@ void UVMap::AlignToAxis(
     for (auto iter : volcart::range(angles)) {
         auto theta = iter * delta;
 
-        currentRotationUVs = UVMap(*sampledUVs);
+        currentRotationUVs = sampledUVs;
         Rotate(currentRotationUVs, theta);
 
         // fill vsNeg which is -uv[1] for each uv
@@ -248,7 +246,7 @@ void UVMap::AlignToAxis(
         // (negative v in UV map)
         std::vector<double> vsNeg;
         for (std::size_t i = 0; i < numSamples; i++) {
-            vsNeg.push_back(-currentRotationUVs.get(i)[1]);
+            vsNeg.push_back(-currentRotationUVs.at(i)[1]);
         }
 
         // compute pearson correlation coefficient
@@ -276,25 +274,27 @@ void UVMap::Rotate(UVMap& uv, Rotation rotation)
 
 void UVMap::Rotate(UVMap& uv, Rotation rotation, cv::Mat& texture)
 {
-    // Update the aspect ratio
+    // Swap the width and height
     if (rotation == Rotation::CW90 or rotation == Rotation::CCW90) {
-        uv.ratio_ = {uv.ratio_.height, uv.ratio_.width, 1. / uv.ratio_.aspect};
+        std::swap(uv.ratio_.width, uv.ratio_.height);
     }
 
     // Update each UV coordinate
-    for (auto& m : uv.map_) {
+    for (std::size_t i = 0; i < uv.size(); ++i) {
+        auto& m = uv.at(i);
         if (rotation == Rotation::CW90) {
-            auto u = 1. - m.second[1];
-            auto v = m.second[0];
-            m.second[0] = u;
-            m.second[1] = v;
+            auto u = 1. - m[1];
+            auto v = m[0];
+            m[0] = u;
+            m[1] = v;
         } else if (rotation == Rotation::CW180) {
-            m.second = cv::Vec2d{1, 1} - m.second;
+            m[0] = 1. - m[0];
+            m[1] = 1. - m[1];
         } else if (rotation == Rotation::CCW90) {
-            auto u = m.second[1];
-            auto v = 1. - m.second[0];
-            m.second[0] = u;
-            m.second[1] = v;
+            auto u = m[1];
+            auto v = 1. - m[0];
+            m[0] = u;
+            m[1] = v;
         }
     }
 
@@ -308,17 +308,12 @@ void UVMap::Rotate(
     UVMap& uv, double theta, cv::Mat& texture, const cv::Vec2d& center)
 {
     // Setup pts matrix
-    cv::Mat pts = cv::Mat::ones(uv.map_.size(), 3, CV_64F);
-    int row = 0;
-    for (const auto& p : uv.map_) {
-        // transform so that operation happens relative to stored origin
-        cv::Vec2d transformed;
-        cv::absdiff(p.second, OriginVector(uv.origin_), transformed);
-
-        // Store in matrix of points
-        pts.at<double>(row, 0) = transformed[0];
-        pts.at<double>(row, 1) = transformed[1];
-        row++;
+    const auto numUVs = static_cast<int>(uv.size());
+    cv::Mat pts = cv::Mat::ones(numUVs, 3, CV_64F);
+    for (int row = 0; row < numUVs; ++row) {
+        const auto& p = uv.at(row);
+        pts.at<double>(row, 0) = p[0];
+        pts.at<double>(row, 1) = p[1];
     }
 
     // Translate to center of rotation in UV space
@@ -362,24 +357,11 @@ void UVMap::Rotate(
     auto aspectHeight = std::abs(vMax - vMin);
     uv.ratio(aspectWidth, aspectHeight);
 
-    // Update UVs within new bounds
-    cv::Vec2d newPos;
-    row = 0;
-    for (auto& p : uv.map_) {
-        // rescale within bounds
-        newPos[0] = (pts.at<double>(row, 0) - uMin) / (uMax - uMin);
-        newPos[1] = (pts.at<double>(row, 1) - vMin) / (vMax - vMin);
-
-        // transform back to storage origin
-        cv::Vec2d transformed;
-        cv::absdiff(newPos, OriginVector(uv.origin_), transformed);
-
-        // store
-        p.second[0] = transformed[0];
-        p.second[1] = transformed[1];
-
-        // Advance the row counter
-        row++;
+    // Rescale UVs within new bounds
+    for (int row = 0; row < numUVs; ++row) {
+        auto& p = uv.at(row);
+        p[0] = (pts.at<double>(row, 0) - uMin) / (uMax - uMin);
+        p[1] = (pts.at<double>(row, 1) - vMin) / (vMax - vMin);
     }
 
     // Update texture
@@ -413,16 +395,18 @@ void UVMap::Rotate(UVMap& uv, double theta, const cv::Vec2d& center)
 
 void UVMap::Flip(UVMap& uv, FlipAxis axis)
 {
-    for (auto& p : uv.map_) {
+    for (std::size_t i = 0; i < uv.size(); ++i) {
+        auto& p = uv.at(i);
         switch (axis) {
             case FlipAxis::Horizontal:
-                p.second[0] = 1 - p.second[0];
+                p[0] = 1 - p[0];
                 continue;
             case FlipAxis::Vertical:
-                p.second[1] = 1 - p.second[1];
+                p[1] = 1 - p[1];
                 continue;
             case FlipAxis::Both:
-                p.second = cv::Vec2d{1, 1} - p.second;
+                p[0] = 1 - p[0];
+                p[1] = 1 - p[1];
                 continue;
         }
     }
