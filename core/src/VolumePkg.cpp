@@ -2,8 +2,10 @@
 
 #include <fstream>
 #include <functional>
-#include <set>
+#include <limits>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include <educelab/core/utils/String.hpp>
 
@@ -287,6 +289,10 @@ const std::vector<UpgradeFn> UPGRADE_FNS{
  * Runs BFS on tfms from src to tgt, returning the shortest paths first. This
  * implementation does not return every possible transform path, but prunes
  * cycles and paths with transforms which are already included in shorter paths.
+ *
+ * Transforms are indexed by the volumes they connect and each volume is only
+ * expanded once, so the search visits each transform a constant number of
+ * times. Transforms are only inverted if they're part of a returned path.
  */
 auto FindShortestPaths(
     const std::map<Transform3D::Identifier, Transform3D::Pointer>& tfms,
@@ -298,104 +304,103 @@ auto FindShortestPaths(
         std::pair<Transform3D::Identifier, Transform3D::Pointer>;
     std::vector<NamedTransform> results;
 
-    // BFS tree node
-    struct Node {
-        using Ptr = std::shared_ptr<Node>;
-        Transform3D::Identifier id;
-        Transform3D::Pointer tfm;
-        std::shared_ptr<Node> parent{nullptr};
+    // Graph edge
+    struct Edge {
+        const Transform3D::Identifier& id;
+        const Transform3D::Pointer& tfm;
+        Volume::Identifier source;
+        Volume::Identifier target;
+        bool visited{false};
     };
 
-    // Initialize the queue and visited list
-    std::set<Transform3D::Identifier> visited;
-    std::list<Node::Ptr> queue;
-    for (const auto& [id, val] : tfms) {
-        // Skip transforms without source and target IDs
-        /* Not currently possible to have empty src/tgt in VolPkg
-        if (val->source().empty() or val->target().empty()) {
-            continue;
-        }
-        */
-
-        // Queue transforms which start at our source
-        if (val->source() == src) {
-            visited.emplace(id);
-            auto p = std::make_shared<Node>();
-            p->id = id;
-            p->tfm = val;
-            queue.push_back(p);
-        }
-
-        // Queue invertible transforms which end at our source
-        if (val->invertible() and val->target() == src) {
-            visited.emplace(id + "*");
-            auto p = std::make_shared<Node>();
-            p->id = id + "*";
-            p->tfm = val->invert();
-            queue.push_back(p);
+    // Index the transforms by the volumes from which they can be followed.
+    // Each list is in ID order, which determines the order of equal length
+    // paths.
+    std::vector<Edge> edges;
+    edges.reserve(tfms.size());
+    std::unordered_map<Volume::Identifier, std::vector<std::size_t>> adjacent;
+    for (const auto& [id, tfm] : tfms) {
+        const auto idx = edges.size();
+        const auto& e =
+            edges.emplace_back(Edge{id, tfm, tfm->source(), tfm->target()});
+        adjacent[e.source].push_back(idx);
+        if (e.target != e.source and tfm->invertible()) {
+            adjacent[e.target].push_back(idx);
         }
     }
 
+    // BFS tree node. Nodes are never removed, so parents are stored by index
+    constexpr auto NO_PARENT = std::numeric_limits<std::size_t>::max();
+    struct Node {
+        std::size_t edge;
+        bool inverse;
+        std::size_t parent;
+    };
+    std::vector<Node> nodes;
+
+    // Queue the unvisited transforms which can be followed from a volume. Each
+    // volume is only expanded once, so later paths to it can't be extended.
+    const auto expand = [&](const Volume::Identifier& vol, std::size_t parent) {
+        const auto it = adjacent.find(vol);
+        if (it == adjacent.end()) {
+            return;
+        }
+        for (const auto idx : it->second) {
+            auto& e = edges[idx];
+            if (e.visited) {
+                continue;
+            }
+            e.visited = true;
+            nodes.push_back({idx, e.source != vol, parent});
+            // A transform from src to itself is queued in both directions
+            if (parent == NO_PARENT and e.source == e.target and
+                e.tfm->invertible()) {
+                nodes.push_back({idx, true, parent});
+            }
+        }
+        adjacent.erase(it);
+    };
+    expand(src, NO_PARENT);
+
+    // Convert a node to its ID and transform
+    const auto resolve = [&edges](const Node& n) -> NamedTransform {
+        const auto& e = edges[n.edge];
+        if (n.inverse) {
+            return {e.id + "*", e.tfm->invert()};
+        }
+        return {e.id, e.tfm};
+    };
+
     // Iterate over the queue
-    while (not queue.empty()) {
-        // Pop next queue item
-        auto n = queue.front();
-        queue.pop_front();
+    for (std::size_t head = 0; head < nodes.size(); head++) {
+        // Copy, since adding nodes invalidates references
+        const auto n = nodes[head];
+        const auto& end =
+            n.inverse ? edges[n.edge].source : edges[n.edge].target;
 
         // If we've reached the target...
-        if (n->tfm->target() == tgt) {
-            // Node has no parent, so return original transform
-            if (not n->parent) {
-                results.emplace_back(n->id, n->tfm);
-            }
-
+        if (end == tgt) {
+            auto [id, tfm] = resolve(n);
             // Node has a parent, so return a composite transform
-            else {
-                Transform3D::Identifier id;
+            if (n.parent != NO_PARENT) {
                 auto c = CompositeTransform::New();
                 c->source(src);
                 c->target(tgt);
+                c->push_front(tfm);
                 // Iterate path from target to source
-                while (n->parent) {
-                    id = "->" + n->id + id;
-                    c->push_front(n->tfm);
-                    n = n->parent;
+                for (auto i = n.parent; i != NO_PARENT; i = nodes[i].parent) {
+                    const auto [stepId, stepTfm] = resolve(nodes[i]);
+                    id = stepId + "->" + id;
+                    c->push_front(stepTfm);
                 }
-                c->push_front(n->tfm);
-                results.emplace_back(n->id + id, c);
+                tfm = c;
             }
-            // done with this node
+            results.emplace_back(id, tfm);
             continue;
         }
 
         // Find the transforms which extend the path
-        // TODO: Linear in # of transforms
-        for (const auto& [id, val] : tfms) {
-            // Skip visited nodes
-            if (visited.count(id) > 0 or visited.count(id + "*") > 0) {
-                continue;
-            }
-
-            // Queue transforms which start at our local source
-            if (val->source() == n->tfm->target()) {
-                visited.emplace(id);
-                auto p = std::make_shared<Node>();
-                p->id = id;
-                p->tfm = val;
-                p->parent = n;
-                queue.push_back(p);
-            }
-
-            // Queue invertible transforms which end at our local source
-            else if (val->invertible() and val->target() == n->tfm->target()) {
-                visited.emplace(id + "*");
-                auto p = std::make_shared<Node>();
-                p->id = id + "*";
-                p->tfm = val->invert();
-                p->parent = n;
-                queue.push_back(p);
-            }
-        }
+        expand(end, head);
     }
 
     return results;

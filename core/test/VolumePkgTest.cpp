@@ -165,3 +165,90 @@ TEST(VolumePkg, TransformByComplexPath)
     EXPECT_EQ(tfms[2].first, id2 + "->" + id3 + "->" + id4);
     EXPECT_EQ(tfms[3].first, id6 + "->" + id7 + "->" + id8);
 }
+
+namespace
+{
+// Add an identity transform between two volumes and return its ID
+auto AddIdentity(
+    const VolumePkg::Pointer& vpkg,
+    const std::string& src,
+    const std::string& tgt)
+{
+    auto tfm = IdentityTransform::New();
+    tfm->source(src);
+    tfm->target(tgt);
+    return vpkg->addTransform(tfm);
+}
+}  // namespace
+
+TEST(VolumePkg, TransformPathCyclesAndUnreachable)
+{
+    fs::path p("TransformPathCyclesAndUnreachable.volpkg");
+    fs::remove_all(p);
+    auto vpkg = VolumePkg::New(p, VOLPKG_VERSION_LATEST);
+
+    // Cycle (a->b) (b->c) (c->a), self loop (b->b), and an island (y->z)
+    auto ab = AddIdentity(vpkg, "a", "b");
+    auto bc = AddIdentity(vpkg, "b", "c");
+    auto ca = AddIdentity(vpkg, "c", "a");
+    AddIdentity(vpkg, "b", "b");
+    AddIdentity(vpkg, "y", "z");
+
+    // Both ways around the cycle
+    auto tfms = vpkg->transform("a", "c");
+    ASSERT_EQ(tfms.size(), 2);
+    EXPECT_EQ(tfms[0].first, ca + "*");
+    EXPECT_EQ(tfms[1].first, ab + "->" + bc);
+
+    // Unreachable and unknown volumes
+    EXPECT_TRUE(vpkg->transform("a", "z").empty());
+    EXPECT_TRUE(vpkg->transform("a", "unknown").empty());
+    EXPECT_TRUE(vpkg->transform("unknown", "a").empty());
+}
+
+TEST(VolumePkg, TransformPathSkipsNonInvertible)
+{
+    fs::path p("TransformPathSkipsNonInvertible.volpkg");
+    fs::remove_all(p);
+    auto vpkg = VolumePkg::New(p, VOLPKG_VERSION_LATEST);
+
+    // (a->b) then (c->b), which can't be inverted
+    auto ab = AddIdentity(vpkg, "a", "b");
+    auto cmp = CompositeTransform::New();
+    cmp->source("c");
+    cmp->target("b");
+    auto cb = vpkg->addTransform(cmp);
+
+    EXPECT_TRUE(vpkg->transform("a", "c").empty());
+
+    auto tfms = vpkg->transform("c", "a");
+    ASSERT_EQ(tfms.size(), 1);
+    EXPECT_EQ(tfms[0].first, cb + "->" + ab + "*");
+}
+
+TEST(VolumePkg, TransformPathAppliesInOrder)
+{
+    fs::path p("TransformPathAppliesInOrder.volpkg");
+    fs::remove_all(p);
+    auto vpkg = VolumePkg::New(p, VOLPKG_VERSION_LATEST);
+
+    // a->b: x + 1
+    auto ab = AffineTransform::New();
+    ab->source("a");
+    ab->target("b");
+    ab->translate(1, 0, 0);
+    vpkg->addTransform(ab);
+
+    // c->b: x / 2, so b->c is x * 2
+    auto cb = AffineTransform::New();
+    cb->source("c");
+    cb->target("b");
+    cb->scale(0.5);
+    vpkg->addTransform(cb);
+
+    auto tfms = vpkg->transform("a", "c");
+    ASSERT_EQ(tfms.size(), 1);
+    EXPECT_EQ(tfms[0].second->source(), "a");
+    EXPECT_EQ(tfms[0].second->target(), "c");
+    EXPECT_DOUBLE_EQ(tfms[0].second->applyPoint({1, 0, 0})[0], 4);
+}
