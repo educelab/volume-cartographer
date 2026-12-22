@@ -248,7 +248,8 @@ auto GetFilteringOpts() -> po::options_description
         ("radius,r", po::value<std::vector<double>>()->multitoken(), "Search "
             "radius. Defaults to value calculated from estimated layer "
             "thickness.")
-        ("interval,i", po::value<double>()->default_value(1.0),
+        ("interval,i",
+            po::value<double>()->default_value(1.0)->notifier(CheckInterval),
             "Sampling interval")
         ("direction,d", po::value<int>()->default_value(0),
             "Sample Direction:\n"
@@ -1097,8 +1098,9 @@ auto main(int argc, char* argv[]) -> int
         neighborGen->jitterSeed = parsed["jitter-seed"].as<std::uint64_t>();
 
         // Calculate neighbordhood radius
+        cv::Vec3d radius;
+        std::size_t numRequested{0};
         if (parsed.count("radius") > 0) {
-            cv::Vec3d radius;
             auto parsedRadius = parsed["radius"].as<std::vector<double>>();
             if (std::any_of(
                     parsedRadius.begin(), parsedRadius.end(),
@@ -1115,13 +1117,26 @@ auto main(int argc, char* argv[]) -> int
                 radius[2] = parsedRadius[2];
             }
             neighborGen->radius = radius;
+            numRequested = parsedRadius.size();
         } else {
             auto radiusCalc =
                 graph->insertNode<CalculateNeighborhoodRadiusNode>();
             radiusCalc->thickness = vpkg->materialThickness();
             radiusCalc->voxelSize = tgtVolProps->voxelSize;
             neighborGen->radius = radiusCalc->radius;
+
+            // The node's result isn't known until the graph runs
+            const auto vol =
+                tgtVolId.empty() ? vpkg->volume() : vpkg->volume(tgtVolId);
+            radius[0] = vpkg->materialThickness() / 2 / vol->voxelSize();
+            radius[1] = radius[2] = std::sqrt(radius[0]);
         }
+        std::vector<double> radii{radius[0]};
+        if (not lineOnly and shape == Shape::Cuboid) {
+            radii = {radius[0], radius[1], radius[2]};
+        }
+        ReportEffectiveRadius(
+            radii, parsed["interval"].as<double>(), numRequested);
 
         results["generator"] = &neighborGen->generator;
     }

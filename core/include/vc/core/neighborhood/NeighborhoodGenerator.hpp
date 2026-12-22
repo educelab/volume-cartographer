@@ -88,6 +88,10 @@ public:
      * @brief Set the sampling interval: how frequently along the radius (in
      * Volume units) the samples are taken
      *
+     * Samples are whole intervals from the center point, so the center is
+     * always sampled and a radius between intervals is rounded down. Must be
+     * positive.
+     *
      * Default = 1.0
      */
     void setSamplingInterval(double i);

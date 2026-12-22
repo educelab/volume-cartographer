@@ -126,6 +126,38 @@ TEST_F(NeighborhoodSampling, CuboidNearestNeighbor)
     }
 }
 
+// Samples are where offsets() says, and centered on every axis
+TEST_F(NeighborhoodSampling, FractionalRadiusSamplesMatchOffsets)
+{
+    const cv::Vec3d pt{15, 15, 15};
+    for (const auto dir :
+         {Direction::Bidirectional, Direction::Positive, Direction::Negative}) {
+        makeVolume(Ramp);
+        LineGenerator line;
+        line.setSamplingRadius(2.6);
+        line.setSamplingDirection(dir);
+        CuboidGenerator cuboid;
+        cuboid.setSamplingRadius(2.6, 1.6, 1.6);
+        cuboid.setSamplingDirection(dir);
+
+        const auto n = line.compute(volume_, pt, {{1, 0, 0}});
+        const auto c = cuboid.compute(volume_, pt, {{1, 0, 0}});
+        const auto offsets = line.offsets();
+        ASSERT_EQ(n.size(), offsets.size());
+        ASSERT_EQ(cuboid.offsets(), offsets);
+        ASSERT_EQ(c.extents(), (Neighborhood::Extent{offsets.size(), 3, 3}));
+        for (std::size_t i = 0; i < offsets.size(); i++) {
+            EXPECT_EQ(n(i), 100 * (pt[0] + offsets[i]));
+            EXPECT_EQ(c(i, 1, 1), n(i));
+        }
+
+        // In-plane axes: y and z order may differ, but the center doesn't
+        makeVolume([](int, int y, int z) { return 1000 * y + z; });
+        const auto plane = cuboid.compute(volume_, pt, {{1, 0, 0}});
+        EXPECT_EQ(plane(0, 1, 1), 15015);
+    }
+}
+
 TEST_F(NeighborhoodSampling, NegativeJitterThrows)
 {
     LineGenerator gen;

@@ -76,7 +76,8 @@ auto main(int argc, char* argv[]) -> int
     filterOptions.add_options()
         ("radius,r", po::value<double>(), "Search radius. Defaults to value "
             "calculated from estimated layer thickness.")
-        ("interval,i", po::value<double>()->default_value(1.0),
+        ("interval,i",
+            po::value<double>()->default_value(1.0)->notifier(CheckInterval),
             "Sampling interval")
         ("direction,d", po::value<int>()->default_value(0),
             "Sample Direction:\n"
@@ -208,6 +209,7 @@ auto main(int argc, char* argv[]) -> int
     }
 
     auto interval = parsed["interval"].as<double>();
+    ReportEffectiveRadius({radius}, interval, parsed.count("radius"));
     auto direction = static_cast<Direction>(parsed["direction"].as<int>());
     auto interpolation =
         static_cast<Interpolation>(parsed["interpolation"].as<int>());

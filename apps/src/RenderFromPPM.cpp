@@ -300,6 +300,17 @@ auto main(int argc, char* argv[]) -> int
     }
 
     ///// Setup Neighborhood /////
+    if (method != Method::Intersection and method != Method::Thickness) {
+        std::vector<double> radii{radius[0]};
+        if (shape == Shape::Cuboid) {
+            radii = {radius[0], radius[1], radius[2]};
+        }
+        const auto numRequested =
+            parsed.count("radius") > 0
+                ? parsed["radius"].as<std::vector<double>>().size()
+                : 0;
+        ReportEffectiveRadius(radii, interval, numRequested);
+    }
     Logger()->debug("Setting up generator...");
     NeighborhoodGenerator::Pointer generator;
     if (shape == Shape::Line) {
