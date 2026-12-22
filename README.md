@@ -101,7 +101,6 @@ platforms.
 * C++17 compiler
 * CMake 3.28+
 * OpenCV 3, 4, or 5
-* Insight Toolkit (itk) 4.10+
 * Visualization Toolkit (vtk) 9
 * [ACVD](https://gitlab.com/educelab/acvd) mesh simplification library
 * [libtiff](https://gitlab.com/libtiff/libtiff) 4.0+

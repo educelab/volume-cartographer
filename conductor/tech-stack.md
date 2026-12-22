@@ -18,7 +18,6 @@
 
 | Library | Role |
 |---------|------|
-| ITK | Transforms (`ProjectMesh`, `vc_project_mesh`, `vc_transform_mesh`) |
 | VTK | Mesh processing, rendering pipeline |
 | OpenCV | Image processing utilities |
 | Boost | General utilities |

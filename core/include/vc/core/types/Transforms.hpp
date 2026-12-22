@@ -460,6 +460,11 @@ public:
     /** @copydoc Transform3D::reset() */
     void reset() final;
 
+    /** @brief Return whether every transform in the stack is invertible */
+    [[nodiscard]] auto invertible() const -> bool final;
+    /** @brief Return a composite of the inverted transforms, in reverse */
+    [[nodiscard]] auto invert() const -> Transform3D::Pointer final;
+
     /** @copydoc Transform3D::applyPoint() */
     [[nodiscard]] auto applyPoint(const cv::Vec3d& point) const
         -> cv::Vec3d final;

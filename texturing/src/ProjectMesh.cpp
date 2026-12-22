@@ -1,7 +1,8 @@
 #include "vc/texturing/ProjectMesh.hpp"
 
+#include <cmath>
 #include <cstdint>
-#include <utility>
+#include <stdexcept>
 
 #include <bvh/bvh.hpp>
 #include <bvh/primitive_intersectors.hpp>
@@ -31,19 +32,32 @@ namespace vc = volcart;
 namespace vcm = vc::meshing;
 namespace vct = vc::texturing;
 
+namespace
+{
+// Transforms are affine, so three corners are enough to check every pixel
+auto KeepsImagePlane(const vc::Transform3D& tfm, double width, double height)
+    -> bool
+{
+    constexpr double tolerance{1e-6};
+    for (const auto& p :
+         {cv::Vec3d{0, 0, 0}, cv::Vec3d{width, 0, 0},
+          cv::Vec3d{0, height, 0}}) {
+        if (not(std::abs(tfm.applyPoint(p)[2]) <= tolerance)) {
+            return false;
+        }
+    }
+    return true;
+}
+}  // namespace
+
 void vct::ProjectMesh::setMesh(const Mesh::Pointer& inputMesh)
 {
     inputMesh_ = inputMesh;
 }
 
-void vct::ProjectMesh::setTransform(CompositeTransform::Pointer transform)
+void vct::ProjectMesh::setTransform(const Transform3D::Pointer& transform)
 {
-    tfm_ = std::move(transform);
-}
-
-void vct::ProjectMesh::setUseInverseTransform(bool useInverse)
-{
-    useInverse_ = useInverse;
+    tfm_ = transform;
 }
 
 void vct::ProjectMesh::setSampleMode(SampleMode mode) { mode_ = mode; }
@@ -76,14 +90,6 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
         throw std::runtime_error("Empty input mesh");
     }
 
-    if (useInverse_) {
-        if (!tfm_->GetInverseTransform()) {
-            throw std::runtime_error(
-                "Unable to invert transform, your composite transform may have "
-                "b-spline transforms");
-        }
-    }
-
     // Convert input mesh to VTK
     auto vtkMesh = vcm::MeshToVTK(inputMesh_);
 
@@ -102,6 +108,11 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
     } else if (mode_ == SampleMode::Dimensions) {
         sampleRateX_ = cv::norm(b0) / ppmWidth_;
         sampleRateY_ = cv::norm(b1) / ppmHeight_;
+    }
+
+    if (tfm_ and not KeepsImagePlane(*tfm_, ppmWidth_, ppmHeight_)) {
+        throw std::invalid_argument(
+            "Transform moves image pixels out of the z = 0 plane");
     }
 
     outputPPM_.setDimensions(ppmHeight_, ppmWidth_);
@@ -139,12 +150,6 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
     Intersector intersector(bvh, triangles.data());
     Traverser traverser(bvh);
 
-    auto tfm = tfm_;
-    if (useInverse_) {
-        tfm = dynamic_cast<CompositeTransform*>(
-            tfm_->GetInverseTransform().GetPointer());
-    }
-
     // Loop over every pixel of the image
     for (const auto uv : vc::range2D(ppmHeight_, ppmWidth_)) {
         const auto& u = uv.second;
@@ -152,11 +157,9 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
 
         cv::Vec3d uOffset;
         cv::Vec3d vOffset;
-        if (tfm) {
-            Point p;
-            p[0] = u;
-            p[1] = v;
-            auto pT = tfm->TransformPoint(p);
+        if (tfm_) {
+            const auto pT = tfm_->applyPoint(
+                {static_cast<double>(u), static_cast<double>(v), 0.});
             uOffset = pT[0] / textureWidth_ * b0;
             vOffset = pT[1] / textureHeight_ * b1;
         } else {
@@ -199,18 +202,17 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
 
         // Intersection point UV coords
         auto inter = hit->intersection;
-        cv::Vec3d bCoord{inter.u, inter.v, 1 - inter.u - inter.v};
+        cv::Vec3d bCoord{1 - inter.u - inter.v, inter.u, inter.v};
 
         // Get the 3D position of the intersection pt
         auto xyz = BarycentricToCartesian(bCoord, A, B, C);
 
         // Interpolate the vertex normal for this point
         cv::Vec3d n0, n1, n2;
-        auto bary = CartesianToBarycentric(xyz, A, B, C);
         vtkMesh->GetPointData()->GetNormals()->GetTuple(v_id0, n0.val);
         vtkMesh->GetPointData()->GetNormals()->GetTuple(v_id1, n1.val);
         vtkMesh->GetPointData()->GetNormals()->GetTuple(v_id2, n2.val);
-        auto xyzNorm = BarycentricNormalInterpolation(bary, n0, n1, n2);
+        auto xyzNorm = BarycentricNormalInterpolation(bCoord, n0, n1, n2);
 
         // Assign the cell index to the cell map
         auto intU = static_cast<int>(u);

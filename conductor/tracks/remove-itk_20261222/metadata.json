@@ -1,0 +1,25 @@
+{
+  "id": "remove-itk_20261222",
+  "title": "Remove ITK",
+  "type": "refactor",
+  "status": "complete",
+  "created": "2026-12-22T00:00:00Z",
+  "updated": "2026-12-22T00:00:00Z",
+  "phases": {
+    "total": 3,
+    "completed": 3
+  },
+  "tasks": {
+    "total": 11,
+    "completed": 11
+  },
+  "github_issue": 172,
+  "current_phase": 3,
+  "pull_request": 191,
+  "current_task": null,
+  "commits": [
+    "7b7fdb12: docs: Add the track for removing ITK (remove-itk_20261222)",
+    "8d8d0a23: fix(texturing): Put ProjectMesh positions where the ray hits (remove-itk_20261222)",
+    "3ff472e0: refactor: Replace ITK transforms with Transform3D and remove ITK (remove-itk_20261222)"
+  ]
+}

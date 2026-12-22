@@ -1,13 +1,14 @@
+#include <cstdlib>
+#include <exception>
 #include <iostream>
+#include <stdexcept>
 
 #include <boost/program_options.hpp>
-#include <itkCompositeTransform.h>
-#include <itkTransformFactory.h>
-#include <itkTransformFileReader.h>
 
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/io/MeshIO.hpp"
+#include "vc/core/types/Transforms.hpp"
 #include "vc/core/util/Logging.hpp"
 #include "vc/texturing/ProjectMesh.hpp"
 
@@ -15,8 +16,6 @@ namespace vc = volcart;
 namespace fs = vc::filesystem;
 namespace vct = vc::texturing;
 namespace po = boost::program_options;
-
-using CompositeTransform = itk::CompositeTransform<double, 2>;
 
 auto main(int argc, char* argv[]) -> int
 {
@@ -33,10 +32,11 @@ auto main(int argc, char* argv[]) -> int
         ("target-image,t", po::value<std::string>(),
             "Input target (fixed) image")
         ("tfm", po::value<std::string>(),
-            "Transform file that maps the texture image onto the target image")
+            "Transform3D .json file that maps target image pixels to texture "
+            "image pixels")
         ("use-first-intersection",
             "Use the ray's first intersection with the mesh rather than the last")
-        ("inverse", "If enabled, try to use the inverse transform");
+        ("inverse", "Invert the transform. Requires --tfm.");
 
     po::options_description all("Usage");
     all.add(general);
@@ -55,6 +55,9 @@ auto main(int argc, char* argv[]) -> int
     // Warn of missing options
     try {
         po::notify(parsed);
+        if (parsed.count("inverse") > 0 and parsed.count("tfm") == 0) {
+            throw po::error("--inverse requires --tfm");
+        }
     } catch (po::error& e) {
         vc::Logger()->error(e.what());
         return EXIT_FAILURE;
@@ -74,6 +77,23 @@ auto main(int argc, char* argv[]) -> int
     auto useFirstIntersection = parsed.count("use-first-intersection") > 0;
     auto useInverse = parsed.count("inverse") > 0;
 
+    // Load tfm
+    vc::Transform3D::Pointer transform;
+    if (!tfmPath.empty()) {
+        try {
+            transform = vc::Transform3D::Load(tfmPath);
+            if (useInverse) {
+                if (not transform->invertible()) {
+                    throw std::runtime_error("Transform can't be inverted");
+                }
+                transform = transform->invert();
+            }
+        } catch (const std::exception& e) {
+            vc::Logger()->error(e.what());
+            return EXIT_FAILURE;
+        }
+    }
+
     /** Load mesh **/
     vc::Logger()->info("Loading mesh...");
     auto meshReaderResult = vc::ReadMesh(meshPath);
@@ -91,21 +111,6 @@ auto main(int argc, char* argv[]) -> int
         ppmHeight = texture.rows;
     }
 
-    // Load tfm
-    CompositeTransform::Pointer transform;
-    if (!tfmPath.empty()) {
-        // Register transforms
-        itk::TransformFactoryBase::RegisterDefaultTransforms();
-
-        // Read transform
-        auto tfmReader = itk::TransformFileReader::New();
-        tfmReader->SetFileName(tfmPath.string());
-        tfmReader->Update();
-
-        transform = dynamic_cast<CompositeTransform*>(
-            tfmReader->GetTransformList()->begin()->GetPointer());
-    }
-
     /** Process mesh **/
     vc::Logger()->info("Projecting mesh...");
     vct::ProjectMesh projector;
@@ -114,9 +119,14 @@ auto main(int argc, char* argv[]) -> int
     projector.setTextureDimensions(texture.cols, texture.rows);
     projector.setPPMDimensions(ppmWidth, ppmHeight);
     projector.setTransform(transform);
-    projector.setUseInverseTransform(useInverse);
     projector.setUseFirstIntersection(useFirstIntersection);
-    auto ppm = projector.compute();
+    vc::PerPixelMap ppm;
+    try {
+        ppm = projector.compute();
+    } catch (const std::exception& e) {
+        vc::Logger()->error(e.what());
+        return EXIT_FAILURE;
+    }
 
     /** Save PPM **/
     vc::Logger()->info("Saving PPM...");

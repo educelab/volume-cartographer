@@ -1,6 +1,8 @@
 #include "vc/core/types/Transforms.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <stdexcept>
@@ -19,7 +21,11 @@ namespace
 void WriteMetadata(const fs::path& path, const nlohmann::ordered_json& m)
 {
     std::ofstream o{path};
-    o << m << "\n";
+    o << m << std::endl;
+    if (not o) {
+        throw std::runtime_error(
+            "Cannot write transform file '" + path.string() + "'");
+    }
 }
 
 auto LoadMetadata(const fs::path& path) -> nlohmann::ordered_json
@@ -49,6 +55,12 @@ auto OptionalString(const nlohmann::ordered_json& meta, const std::string& key)
     -> std::string
 {
     return meta.contains(key) ? RequireString(meta, key) : std::string{};
+}
+
+// Whether a value is an array of N elements
+auto IsArrayOf(const nlohmann::ordered_json& value, const std::size_t n) -> bool
+{
+    return value.is_array() and value.size() == n;
 }
 }  // namespace
 
@@ -214,14 +226,25 @@ void AffineTransform::to_meta_(Metadata& meta) { meta["params"] = params_; }
 
 void AffineTransform::from_meta_(const Metadata& meta)
 {
-    params_ = meta.at("params").get<Parameters>();
+    // Conversion to a matrix doesn't check the bounds
+    const auto& params = meta.at("params");
+    if (not ::IsArrayOf(params, 4) or
+        not std::all_of(params.begin(), params.end(), [](const auto& row) {
+            return ::IsArrayOf(row, 4);
+        })) {
+        throw std::runtime_error("field 'params' must be a 4x4 matrix");
+    }
+    params_ = params.get<Parameters>();
 }
 
 auto AffineTransform::params() const -> Parameters { return params_; }
 
 void AffineTransform::params(const Parameters& params) { params_ = params; }
 
-auto AffineTransform::invertible() const -> bool { return true; }
+auto AffineTransform::invertible() const -> bool
+{
+    return cv::determinant(params_) != 0;
+}
 
 auto AffineTransform::invert() const -> Transform3D::Pointer
 {
@@ -416,6 +439,28 @@ auto CompositeTransform::clone() const -> Transform3D::Pointer
 
 void CompositeTransform::reset() { tfms_.clear(); }
 
+auto CompositeTransform::invertible() const -> bool
+{
+    return std::all_of(tfms_.begin(), tfms_.end(), [](const auto& t) {
+        return t->invertible();
+    });
+}
+
+auto CompositeTransform::invert() const -> Transform3D::Pointer
+{
+    if (not invertible()) {
+        // Throws the standard error
+        return Transform3D::invert();
+    }
+    auto ret = New();
+    ret->source(target());
+    ret->target(source());
+    for (const auto& t : tfms_) {
+        ret->tfms_.push_front(t->invert());
+    }
+    return ret;
+}
+
 auto CompositeTransform::applyPoint(const cv::Vec3d& point) const -> cv::Vec3d
 {
     auto pt = point;
@@ -517,8 +562,10 @@ void CompositeTransform::simplify()
             lhs = rhs;
         }
     }
-    // push the final lhs
-    newTfms.push_back(lhs);
+    // push the final lhs, unless the list was empty
+    if (lhs) {
+        newTfms.push_back(lhs);
+    }
 
     // replace the current list
     tfms_ = newTfms;

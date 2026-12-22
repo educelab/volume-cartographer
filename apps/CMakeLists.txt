@@ -153,10 +153,6 @@ target_link_libraries(vc_project_mesh
     VC::core
     VC::texturing
     Boost::program_options
-    ITKIOTransformBase
-    ITKIOTransformHDF5
-    ITKIOTransformInsightLegacy
-    ITKIOTransformMatlab
 )
 
 ## VolPkg Explorer ##

@@ -48,5 +48,6 @@ pass between the two toolkits without conversion.
   graphs saved in existing volume packages still load.
 - The public library API no longer exposes `ITKMesh`, so code built against
   `VC::core`, `VC::meshing` or `VC::texturing` must be updated.
-- ITK remains only for transforms (`vc_transform_mesh`, `vc_project_mesh` and
-  `ProjectMesh::setTransform`), which a follow-up issue covers.
+- ITK remained only for transforms (`vc_transform_mesh`, `vc_project_mesh` and
+  `ProjectMesh::setTransform`). They now use `Transform3D`, and ITK is gone
+  (#172).

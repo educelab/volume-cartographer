@@ -19,10 +19,6 @@ else()
     find_dependency(Filesystem QUIET REQUIRED)
 endif()
 
-### ITK ###
-find_dependency(ITK @ITK_VERSION_MAJOR@.@ITK_VERSION_MINOR@ QUIET REQUIRED COMPONENTS ITKCommon ITKTransform)
-include(${ITK_USE_FILE})
-
 ### VTK ###
 find_dependency(VTK @VTK_VERSION_MAJOR@.@VTK_VERSION_MINOR@ QUIET REQUIRED)
 

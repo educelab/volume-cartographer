@@ -63,8 +63,6 @@ target_link_libraries(vc_transform_mesh
     VC::core
     ${VC_FS_LIB}
     Boost::program_options
-    ITKIOTransformBase
-    ITKIOTransformInsightLegacy
 )
 list(APPEND utils_install_list vc_transform_mesh)
 
