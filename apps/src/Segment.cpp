@@ -419,7 +419,7 @@ auto main(int argc, char* argv[]) -> int
     }
 
     // The result only meets the existing surface at the starting slice, so
-    // remove every row past the start in the direction of the run
+    // remove every row past the start in the direction of the run (ADR 0003)
     if (backwards) {
         immutableCloud = mutableCloud;
         if (startRow + 1 < masterCloud.height()) {

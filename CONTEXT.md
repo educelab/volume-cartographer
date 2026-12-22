@@ -13,6 +13,27 @@ A triangulated 3D surface with a normal at each vertex. There is one canonical
 mesh representation; other representations exist only at the boundary of an
 algorithm that requires them.
 
+### Segmentation
+
+**Chain segmentation**:
+Segmentation that moves a curve through the volume one step at a time, computing
+each slice from the one before it. Other kinds, such as region growing, don't
+follow the rules for runs below.
+
+**Supervised end**:
+An end of a chain segmentation run whose curve is given as input, so the result
+is guaranteed to meet it. An unsupervised end is wherever the run stops.
+
+**One-ended run**:
+A chain segmentation run from one supervised curve to a target slice, in either
+direction. See ADR 0003 for what happens to existing slices.
+_Avoid_: new segmentation
+
+**Two-ended run**:
+A chain segmentation run between two supervised curves. The optical flow API
+calls this re-segmentation.
+_Avoid_: re-segmentation, outside of that API
+
 ### Texture space
 
 **UV Map**:
