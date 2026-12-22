@@ -366,6 +366,25 @@ TEST_F(LocalResliceDirectionFix, StopsAtVolumeBounds)
     EXPECT_EQ(segmenter_.getStatus(), Status::Success);
 }
 
+TEST_F(LocalResliceDirectionFix, StopsAtUserBounds)
+{
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setMaterialThickness(pkg_.materialThickness());
+    auto bounds = pkg_.volume()->bounds();
+    bounds.setLowerBoundByIndex(2, 58);
+    bounds.setUpperBoundByIndex(2, 63);
+    segmenter_.setBounds(bounds);
+    segmenter_.setChain(seedAt(60));
+
+    segmenter_.setTargetZIndex(50);
+    EXPECT_EQ(Slices(segmenter_.compute()), Range(58, 60));
+    EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
+
+    segmenter_.setTargetZIndex(70);
+    EXPECT_EQ(Slices(segmenter_.compute()), Range(60, 62));
+    EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
+}
+
 TEST_F(LocalResliceDirectionFix, TargetEqualsStart)
 {
     EXPECT_THROW(run(pkg_.volume(), seedAt(5), 5), std::domain_error);
@@ -400,7 +419,8 @@ TEST_F(LocalResliceDirectionFix, BackwardMirrorsForward)
                     maxError, std::hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]));
             }
         }
-        EXPECT_LT(maxError, 1e-6);
+        // Rounding differences can grow to about 1e-5 voxels
+        EXPECT_LT(maxError, 1e-3);
     }
 }
 

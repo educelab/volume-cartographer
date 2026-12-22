@@ -692,6 +692,18 @@ void CWindow::DoSegmentation()
         return;
     }
 
+    // Rows can be more than one slice apart, so the starting path might not be
+    // on the current slice. The result is appended, so it can't run backward.
+    const auto startIndex = Segmenter::StartSlice(fStartingPath);
+    if (fSegParams.targetIndex <= startIndex) {
+        QMessageBox::information(
+            this, tr("Info"),
+            tr("The starting path is on slice %1. Choose a higher ending "
+               "slice.")
+                .arg(startIndex));
+        return;
+    }
+
     // Setup LRPS
     auto segIdx = this->ui.cmbSegMethods->currentIndex();
     Segmenter::Pointer segmenter;

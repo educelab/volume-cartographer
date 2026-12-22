@@ -94,9 +94,11 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
     // Limit the user-defined boundary to the target slice
     auto bounds = bb_;
     if (backwards) {
-        bounds.setLowerBoundByIndex(2, endIndex_);
+        bounds.setLowerBoundByIndex(
+            2, std::max<double>(bounds.getLowerBoundByIndex(2), endIndex_));
     } else {
-        bounds.setUpperBoundByIndex(2, endIndex_ + 1);
+        bounds.setUpperBoundByIndex(
+            2, std::min<double>(bounds.getUpperBoundByIndex(2), endIndex_ + 1));
     }
 
     // Check that incoming points are all within bounds

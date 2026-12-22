@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <string>
 
 #include <boost/program_options.hpp>
@@ -344,12 +345,27 @@ auto main(int argc, char* argv[]) -> int
     if (parsed.count("end-index") > 0) {
         endIndex = parsed["end-index"].as<std::size_t>();
     } else if (parsed.count("stride") > 0) {
-        endIndex = startIndex + parsed["stride"].as<std::size_t>();
+        // Negative values wrap around when parsed
+        const auto stride = parsed["stride"].as<std::size_t>();
+        if (stride > std::size_t(std::numeric_limits<int>::max())) {
+            std::cerr << "[error]: Stride is out of range. To segment "
+                         "backward, use --end-index."
+                      << std::endl;
+            return EXIT_FAILURE;
+        }
+        endIndex = startIndex + stride;
         endIndex = std::min(endIndex, std::size_t(volume->numSlices() - 1));
     } else {
         endIndex = std::size_t(volume->numSlices() - 1);
         std::cout << "No end index given. Defaulting to max Z in volume: "
                   << endIndex << std::endl;
+    }
+
+    // The algorithms use int indices, so a larger value (or a negative one that
+    // wrapped around when parsed) would change the direction of the run
+    if (endIndex > std::size_t(std::numeric_limits<int>::max())) {
+        std::cerr << "[error]: Ending slice is out of range" << std::endl;
+        return EXIT_FAILURE;
     }
 
     // Sanity check for whether we actually need to run the algorithm
@@ -499,8 +515,14 @@ auto main(int argc, char* argv[]) -> int
         return 0;
     }
 
-    if (status == vs::ChainSegmentationAlgorithm::Status::ReturnedEarly and
-        not mutableCloud.empty()) {
+    // Don't remove existing rows if the run only returned the starting chain
+    if (mutableCloud.height() < 2) {
+        std::cerr << "[error]: No new slices were segmented. The segmentation "
+                     "was not changed."
+                  << std::endl;
+        return EXIT_FAILURE;
+    }
+    if (status == vs::ChainSegmentationAlgorithm::Status::ReturnedEarly) {
         const auto lastRow = backwards ? 0 : mutableCloud.height() - 1;
         std::cerr << "[warning]: Segmentation stopped early at slice "
                   << mutableCloud.getRow(lastRow)[0][2] << std::endl;
