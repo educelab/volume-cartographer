@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include <QCloseEvent>
 #include <QComboBox>
@@ -25,7 +26,6 @@
 
 // Volpkg version required by this app
 static constexpr int VOLPKG_MIN_VERSION = 6;
-static constexpr int VOLPKG_SLICE_MIN_INDEX = 0;
 
 namespace ChaoVis
 {
@@ -60,6 +60,7 @@ public:
         int fWindowWidth{5};
         bool fIncludeMiddle;
         int targetIndex;
+        int stepSize{1};
         // Optical Flow Segmentation Parameters
         std::uint8_t ofsSmoothBrightnessThreshold{180};
         std::uint8_t ofsOutsideThreshold{80};
@@ -73,7 +74,8 @@ signals:
     void submitSegmentation(Segmenter::Pointer s);
 
 public slots:
-    void onSegmentationFinished(Segmenter::PointSet ps);
+    void onSegmentationFinished(
+        Segmenter::PointSet ps, Segmenter::Status status);
     void onSegmentationFailed(std::string s);
 
 public:
@@ -101,13 +103,15 @@ private:
     void UpdateView();
     void ChangePathItem(std::string segID);
 
-    void SplitCloud();
+    void SetUpStartingPath();
     void DoSegmentation();
     void CleanupSegmentation();
     bool SetUpSegParams();
 
     void SetUpCurves();
     void SetCurrentCurve(int nCurrentSliceIndex);
+    /** Get the row of the point cloud that's on a slice */
+    auto FindRow(int slice) -> std::optional<std::size_t>;
 
     void OpenSlice();
 
@@ -170,7 +174,6 @@ private:
     volcart::Segmentation::Pointer fSegmentation;
     volcart::Volume::Pointer currentVolume;
 
-    int fMinSegIndex;
     int fPathOnSliceIndex;
     int fEndTargetOffset{5};
 
@@ -187,7 +190,7 @@ private:
     SSegParams fSegParams;
 
     volcart::OrderedPointSet<cv::Vec3d> fMasterCloud;
-    volcart::OrderedPointSet<cv::Vec3d> fUpperPart;
+    std::size_t fStartRow{0};  // row of fMasterCloud that a run starts from
     std::vector<cv::Vec3d> fStartingPath;
 
     // window components
@@ -217,6 +220,7 @@ private:
 
     QLineEdit* fEdtStartIndex;
     QLineEdit* fEdtEndIndex;
+    QSpinBox* fEdtStepSize;
 
     QSlider* fEdtImpactRange;
     QLabel* fLabImpactRange;
@@ -253,7 +257,7 @@ public:
 
 signals:
     void segmentationStarted(std::size_t);
-    void segmentationFinished(Segmenter::PointSet ps);
+    void segmentationFinished(Segmenter::PointSet ps, Segmenter::Status status);
     void segmentationFailed(std::string);
     void progressUpdated(std::size_t);
 
@@ -265,7 +269,7 @@ public slots:
         segmentationStarted(segmenter->progressIterations());
         try {
             auto result = segmenter->compute();
-            segmentationFinished(result);
+            segmentationFinished(result, segmenter->getStatus());
         } catch (const std::exception& e) {
             segmentationFailed(e.what());
         }

@@ -8,6 +8,7 @@
 
 #include <boost/program_options.hpp>
 
+#include "vc/app_support/CombineRun.hpp"
 #include "vc/app_support/GeneralOptions.hpp"
 #include "vc/app_support/GetMemorySize.hpp"
 #include "vc/app_support/ProgressIndicator.hpp"
@@ -392,10 +393,6 @@ auto main(int argc, char* argv[]) -> int
         return EXIT_FAILURE;
     }
 
-    // Prepare our clouds
-    // Get the upper, immutable cloud
-    auto immutableCloud = masterCloud.copyRows(0, startRow);
-
     // Get the starting path pts.
     auto segPath = masterCloud.getRow(startRow);
 
@@ -442,6 +439,13 @@ auto main(int argc, char* argv[]) -> int
         segmenter.setStepSize(step);
         segmenter.setOptimizationIterations(parsed["num-iters"].as<int>());
         segmenter.setResliceSize(parsed["reslice-size"].as<int>());
+        if (step > segmenter.maxStepSize()) {
+            std::cerr << "[error]: 'step-size' is too large for "
+                         "'reslice-size'. Use a step size of "
+                      << segmenter.maxStepSize()
+                      << " or less, or a larger reslice size." << std::endl;
+            return EXIT_FAILURE;
+        }
         segmenter.setAlpha(parsed["alpha"].as<double>());
         segmenter.setK1(parsed["k1"].as<double>());
         segmenter.setK2(parsed["k2"].as<double>());
@@ -538,20 +542,11 @@ auto main(int argc, char* argv[]) -> int
                   << mutableCloud.getRow(lastRow)[0][2] << std::endl;
     }
 
-    // The result only meets the existing surface at the starting slice, so
-    // remove every row past the start in the direction of the run (ADR 0003)
-    if (backwards) {
-        immutableCloud = mutableCloud;
-        if (startRow + 1 < masterCloud.height()) {
-            immutableCloud.append(
-                masterCloud.copyRows(startRow + 1, masterCloud.height()));
-        }
-    } else {
-        immutableCloud.append(mutableCloud);
-    }
+    masterCloud =
+        vc::CombineRun(masterCloud, startRow, mutableCloud, backwards);
 
     // Save point cloud and mesh
-    seg->setPointSet(immutableCloud);
+    seg->setPointSet(masterCloud);
 }
 
 static void WritePointset(const PointSet& pointset)

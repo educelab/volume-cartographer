@@ -103,6 +103,9 @@ public:
     /** @brief Set the reslice window size */
     void setResliceSize(int s);
 
+    /** @brief Get the largest step size that fits in the reslice window */
+    [[nodiscard]] auto maxStepSize() const -> int;
+
     /** @brief Set the distance weight factor for candidate positions */
     void setDistanceWeightFactor(int f);
 

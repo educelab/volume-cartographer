@@ -52,5 +52,5 @@ kinds of segmentation, such as region growing in several directions.
   run. Only `OpticalFlowSegmentation` supports these, through its
   re-segmentation chain, and no app uses that yet.
 - The algorithms return only the slices of their own run. Whatever combines them
-  with an existing segmentation has to apply this rule. `vc_segment` only does
-  one-ended runs.
+  with an existing segmentation has to apply this rule. For one-ended runs,
+  `vc_segment` and `VC` share `CombineRun` in `app_support`.

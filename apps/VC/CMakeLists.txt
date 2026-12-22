@@ -56,6 +56,7 @@ target_include_directories(${target}
         $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
 )
 target_link_libraries(${target}
+    VC::app_support
     VC::core
     VC::meshing
     VC::segmentation

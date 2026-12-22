@@ -316,7 +316,32 @@
               </widget>
              </item>
              <item>
-              <widget class="QLineEdit" name="edtEndingSliceVal"/>
+              <widget class="QLineEdit" name="edtEndingSliceVal">
+               <property name="toolTip">
+                <string>To segment backward, choose a slice below the starting slice</string>
+               </property>
+              </widget>
+             </item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QVBoxLayout" name="verticalLayout_10">
+             <item>
+              <widget class="QLabel" name="label_12">
+               <property name="text">
+                <string>Step Size</string>
+               </property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QSpinBox" name="edtStepSizeVal">
+               <property name="toolTip">
+                <string>Number of slices between each new curve</string>
+               </property>
+               <property name="minimum">
+                <number>1</number>
+               </property>
+              </widget>
              </item>
             </layout>
            </item>

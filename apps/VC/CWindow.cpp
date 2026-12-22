@@ -5,11 +5,13 @@
 #include <QKeySequence>
 #include <QProgressBar>
 #include <QSettings>
+#include <algorithm>
 #include <cmath>
 #include <opencv2/imgproc.hpp>
 
 #include "CVolumeViewerWithCurve.hpp"
 #include "UDataManipulateUtils.hpp"
+#include "vc/app_support/CombineRun.hpp"
 #include "vc/core/types/Color.hpp"
 #include "vc/core/types/Exceptions.hpp"
 #include "vc/core/util/Iteration.hpp"
@@ -80,7 +82,6 @@ CWindow::CWindow()
     : fWindowState(EWindowState::WindowStateIdle)
     , fVpkg(nullptr)
     , fSegmentationId("")
-    , fMinSegIndex(VOLPKG_SLICE_MIN_INDEX)
     , fPathOnSliceIndex(0)
     , fVolumeViewerWidget(nullptr)
     , fPathListWidget(nullptr)
@@ -318,6 +319,7 @@ void CWindow::CreateWidgets()
 
     fEdtStartIndex = this->findChild<QLineEdit*>("edtStartingSliceVal");
     fEdtEndIndex = this->findChild<QLineEdit*>("edtEndingSliceVal");
+    fEdtStepSize = this->findChild<QSpinBox*>("edtStepSizeVal");
     connect(
         fEdtStartIndex, SIGNAL(textEdited(QString)), this,
         SLOT(OnEdtStartingSliceValChange(QString)));
@@ -566,12 +568,9 @@ void CWindow::UpdateView()
     fEdtWindowWidth->setValue(fSegParams.fWindowWidth);
     fEdtStartIndex->setText(QString("%1").arg(fPathOnSliceIndex));
 
-    if (fPathOnSliceIndex + fEndTargetOffset >= currentVolume->numSlices()) {
-        fEdtEndIndex->setText(QString::number(currentVolume->numSlices() - 1));
-    } else {
-        fEdtEndIndex->setText(
-            QString::number(fPathOnSliceIndex + fEndTargetOffset));
-    }
+    const auto target = fPathOnSliceIndex + fEndTargetOffset;
+    fEdtEndIndex->setText(
+        QString::number(std::clamp(target, 0, currentVolume->numSlices() - 1)));
 
     fSegTool->setEnabled(fIntersectionCurve.GetPointsNum() > 0);
     fPenTool->setEnabled(!fSegmentationId.empty() && fMasterCloud.empty());
@@ -638,29 +637,32 @@ void CWindow::ChangePathItem(std::string segID)
 
     SetUpCurves();
 
-    // Move us to the lowest slice index for the cloud
-    fPathOnSliceIndex = fMinSegIndex;
+    // Move to the lowest slice with a curve. Rows of null points aren't on one.
+    const auto first = std::find_if(
+        fIntersections.begin(), fIntersections.end(),
+        [](auto& c) { return c.GetSliceIndex() >= 0; });
+    if (first != fIntersections.end()) {
+        fPathOnSliceIndex = first->GetSliceIndex();
+    }
     OpenSlice();
     SetCurrentCurve(fPathOnSliceIndex);
 
     UpdateView();
 }
 
-// Split fMasterCloud into fUpperCloud and fLowerCloud
-void CWindow::SplitCloud()
+// Get the starting path from the row on the current slice
+void CWindow::SetUpStartingPath()
 {
-    // Convert volume z-index to PointSet index
-    auto pathIndex = fPathOnSliceIndex - fMinSegIndex;
-
-    // Upper, "immutable" part
-    if (fPathOnSliceIndex > fMinSegIndex) {
-        fUpperPart = fMasterCloud.copyRows(0, pathIndex);
-    } else {
-        fUpperPart = vc::OrderedPointSet<cv::Vec3d>(fMasterCloud.width());
+    const auto row = FindRow(fPathOnSliceIndex);
+    if (not row) {
+        QMessageBox::information(
+            this, tr("Error"),
+            tr("The segmentation has no points on this slice."));
+        CleanupSegmentation();
+        return;
     }
-
-    // Lower part, the starting path
-    fStartingPath = fMasterCloud.getRow(pathIndex);
+    fStartRow = *row;
+    fStartingPath = fMasterCloud.getRow(fStartRow);
 
     // Remove silly -1 points if they exist
     fStartingPath.erase(
@@ -692,15 +694,15 @@ void CWindow::DoSegmentation()
         return;
     }
 
-    // Rows can be more than one slice apart, so the starting path might not be
-    // on the current slice. The result is appended, so it can't run backward.
-    const auto startIndex = Segmenter::StartSlice(fStartingPath);
-    if (fSegParams.targetIndex <= startIndex) {
+    // Check this before the run, which would discard any edits to the curve
+    const auto distance = std::abs(fSegParams.targetIndex - fPathOnSliceIndex);
+    if (fSegParams.stepSize > distance) {
         QMessageBox::information(
             this, tr("Info"),
-            tr("The starting path is on slice %1. Choose a higher ending "
-               "slice.")
-                .arg(startIndex));
+            tr("The step size is larger than the distance to the ending slice. "
+               "Use a step size of %1 or less, or an ending slice that's "
+               "farther away.")
+                .arg(distance));
         return;
     }
 
@@ -713,6 +715,17 @@ void CWindow::DoSegmentation()
         lrps->setTargetZIndex(fSegParams.targetIndex);
         lrps->setOptimizationIterations(fSegParams.fNumIters);
         lrps->setResliceSize(fSegParams.fWindowWidth);
+        // Check this before the run too, to keep any edits
+        if (fSegParams.stepSize > lrps->maxStepSize()) {
+            QMessageBox::information(
+                this, tr("Info"),
+                tr("The step size is too large for the maxima window width. "
+                   "Use a step size of %1 or less, or a window width of at "
+                   "least %2.")
+                    .arg(lrps->maxStepSize())
+                    .arg(2 * fSegParams.stepSize + 1));
+            return;
+        }
         lrps->setAlpha(fSegParams.fAlpha);
         lrps->setK1(fSegParams.fK1);
         lrps->setK2(fSegParams.fK2);
@@ -739,6 +752,7 @@ void CWindow::DoSegmentation()
 
     // set common parameters
     segmenter->setChain(fStartingPath);
+    segmenter->setStepSize(fSegParams.stepSize);
     segmenter->setVolume(currentVolume);
 
     // setup
@@ -748,16 +762,36 @@ void CWindow::DoSegmentation()
     worker_progress_updater_.start();
 }
 
-void CWindow::onSegmentationFinished(Segmenter::PointSet ps)
+void CWindow::onSegmentationFinished(
+    Segmenter::PointSet ps, Segmenter::Status status)
 {
     setWidgetsEnabled(true);
     worker_progress_updater_.stop();
     worker_progress_.close();
-    // 3) concatenate the two parts to form the complete point cloud
-    fUpperPart.append(ps);
-    fMasterCloud = fUpperPart;
 
-    statusBar->showMessage(tr("Segmentation complete"));
+    // Keep what we have if the run only returned the starting path
+    if (ps.height() < 2) {
+        QMessageBox::information(
+            this, tr("Info"),
+            tr("No new slices were segmented. Try a target that's farther "
+               "from the starting slice, or a smaller step size."));
+        CleanupSegmentation();
+        UpdateView();
+        return;
+    }
+
+    const auto backwards = fSegParams.targetIndex < fPathOnSliceIndex;
+    fMasterCloud = vc::CombineRun(fMasterCloud, fStartRow, ps, backwards);
+
+    // Runs stop early if the path leaves the volume
+    if (status == Segmenter::Status::ReturnedEarly) {
+        const auto last =
+            Segmenter::StartSlice(ps.getRow(backwards ? 0 : ps.height() - 1));
+        statusBar->showMessage(
+            tr("Segmentation stopped early at slice %1").arg(last));
+    } else {
+        statusBar->showMessage(tr("Segmentation complete"));
+    }
     fVpkgChanged = true;
 
     CleanupSegmentation();
@@ -840,12 +874,14 @@ auto CWindow::SetUpSegParams() -> bool
 
     // ending slice index
     aNewVal = fEdtEndIndex->text().toInt(&aIsOk);
-    if (aIsOk && aNewVal >= fPathOnSliceIndex &&
+    if (aIsOk && aNewVal >= 0 && aNewVal != fPathOnSliceIndex &&
         aNewVal < currentVolume->numSlices()) {
         fSegParams.targetIndex = aNewVal;
     } else {
         return false;
     }
+
+    fSegParams.stepSize = fEdtStepSize->value();
 
     return true;
 }
@@ -859,15 +895,13 @@ void CWindow::SetUpCurves()
         return;
     }
     fIntersections.clear();
-    fMinSegIndex = static_cast<int>(std::lround(fMasterCloud[0][2]));
 
     // assign rows of particles to the curves
     for (std::size_t i = 0; i < fMasterCloud.height(); ++i) {
         CXCurve aCurve;
+        aCurve.SetSliceIndex(Segmenter::StartSlice(fMasterCloud.getRow(i)));
         for (std::size_t j = 0; j < fMasterCloud.width(); ++j) {
             int pointIndex = j + (i * fMasterCloud.width());
-            aCurve.SetSliceIndex(
-                static_cast<int>(std::lround(fMasterCloud[pointIndex][2])));
             aCurve.InsertPoint(Vec2<double>(
                 fMasterCloud[pointIndex][0], fMasterCloud[pointIndex][1]));
         }
@@ -878,15 +912,19 @@ void CWindow::SetUpCurves()
 // Set the current curve
 void CWindow::SetCurrentCurve(int nCurrentSliceIndex)
 {
-    int curveIndex = nCurrentSliceIndex - fMinSegIndex;
-    if (curveIndex >= 0 &&
-        curveIndex < static_cast<int>(fIntersections.size()) &&
-        fIntersections.size() != 0) {
-        fIntersectionCurve = fIntersections[curveIndex];
-    } else {
-        CXCurve emptyCurve;
-        fIntersectionCurve = emptyCurve;
+    const auto row = FindRow(nCurrentSliceIndex);
+    fIntersectionCurve = row ? fIntersections[*row] : CXCurve();
+}
+
+// Rows can be more than one slice apart, so search for the slice
+auto CWindow::FindRow(int slice) -> std::optional<std::size_t>
+{
+    for (auto row = fIntersections.size(); row > 0; --row) {
+        if (fIntersections[row - 1].GetSliceIndex() == slice) {
+            return row - 1;
+        }
     }
+    return std::nullopt;
 }
 
 // Open slice
@@ -953,8 +991,6 @@ void CWindow::SetPathPointCloud()
         points.emplace_back(pt[0], pt[1], fPathOnSliceIndex);
     }
     fMasterCloud.pushRow(points);
-
-    fMinSegIndex = static_cast<int>(std::lround(fMasterCloud[0][2]));
 }
 
 // Open volume package
@@ -973,11 +1009,11 @@ void CWindow::OpenVolume()
         vc::Logger()->info("Open .volpkg canceled");
         return;
     }
+    // Some Qt versions return directories with a trailing slash
+    aVpkgPath = QDir::cleanPath(aVpkgPath);
 
     // Checks the Folder Path for .volpkg extension
-    auto const extension = aVpkgPath.toStdString().substr(
-        aVpkgPath.toStdString().length() - 7, aVpkgPath.toStdString().length());
-    if (extension != ".volpkg") {
+    if (not aVpkgPath.endsWith(".volpkg")) {
         QMessageBox::warning(
             this, tr("ERROR"),
             "The selected file is not of the correct type: \".volpkg\"");
@@ -1045,7 +1081,6 @@ void CWindow::CloseVolume()
 void CWindow::ResetPointCloud()
 {
     fMasterCloud.reset();
-    fUpperPart.reset();
     fStartingPath.clear();
     fIntersections.clear();
     CXCurve emptyCurve;
@@ -1116,9 +1151,6 @@ void CWindow::OnNewPathClicked()
     auto* aNewPath = new QListWidgetItem(QString(newSegmentationId.c_str()));
     fPathListWidget->addItem(aNewPath);
 
-    // Make sure we stay on the current slice
-    fMinSegIndex = fPathOnSliceIndex;
-
     // Activate the new item
     fPathListWidget->setCurrentItem(aNewPath);
     ChangePathItem(newSegmentationId);
@@ -1168,9 +1200,8 @@ void CWindow::ToggleSegmentationTool()
 {
     if (fSegTool->isChecked()) {
         fWindowState = EWindowState::WindowStateSegmentation;
-        fUpperPart.reset();
         fStartingPath.clear();
-        SplitCloud();
+        SetUpStartingPath();
 
         // turn off edit tool
         fPenTool->setChecked(false);
@@ -1319,14 +1350,15 @@ void CWindow::OnEdtEndingSliceValChange()
     // ending slice index
     bool aIsOk = false;
     int aNewVal = fEdtEndIndex->displayText().toInt(&aIsOk);
-    if (aIsOk && aNewVal > fPathOnSliceIndex &&
+    if (aIsOk && aNewVal >= 0 && aNewVal != fPathOnSliceIndex &&
         aNewVal < currentVolume->numSlices()) {
         fEndTargetOffset = aNewVal - fPathOnSliceIndex;
     } else {
         statusBar->showMessage(
-            tr("ERROR: Selected slice is out of range of the volume!"), 10000);
-        fEdtEndIndex->setText(
-            QString::number(fPathOnSliceIndex + fEndTargetOffset));
+            tr("ERROR: The ending slice must be in the volume and different "
+               "from the starting slice"),
+            10000);
+        UpdateView();
     }
 }
 
