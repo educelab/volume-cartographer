@@ -5,9 +5,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
+#include <iterator>
 #include <stdexcept>
 #include <string>
+#include <thread>
+#include <utility>
 #include <vector>
+
+#include <opencv2/core.hpp>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/segmentation/OpticalFlowSegmentation.hpp"
@@ -16,13 +26,6 @@ using namespace volcart::segmentation;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Setter/getter round-trips — no volume required
-
-TEST(OpticalFlowSegmentationTest, SetGetStartZIndex)
-{
-    OpticalFlowSegmentation ofs;
-    ofs.setStartZIndex(42);
-    EXPECT_EQ(ofs.getStartZIndex(), 42);
-}
 
 TEST(OpticalFlowSegmentationTest, SetGetTargetZIndex)
 {
@@ -152,7 +155,6 @@ TEST_F(OpticalFlowSegmentationFix, TargetEqualsStart)
 {
     auto seed = pkg_.segmentation("starting-path")->getPointSet().getRow(0);
     segmenter_.setVolume(pkg_.volume());
-    segmenter_.setStartZIndex(5);
     segmenter_.setTargetZIndex(5);
     for (const auto z : {4.91, 5.0}) {
         for (auto& pt : seed) {
@@ -175,7 +177,6 @@ TEST_F(OpticalFlowSegmentationFix, SmokeTest)
 
     segmenter_.setChain(pathSeed);
     segmenter_.setVolume(pkg_.volume());
-    segmenter_.setStartZIndex(1);
     segmenter_.setTargetZIndex(5);
     segmenter_.setMaterialThickness(pkg_.materialThickness());
     // Disable interpolation against master cloud to avoid needing a full run
@@ -346,3 +347,48 @@ TEST_F(OpticalFlowSegmentationFix, ResegmentationIgnoresDrift)
         }
     }
 }
+
+#ifdef _OPENMP
+// The caller's OpenMP limit is put back, even if the run throws
+TEST_F(OpticalFlowSegmentationFix, RestoresCallersThreadLimit)
+{
+    const auto original = omp_get_max_threads();
+    omp_set_num_threads(5);
+    segmenter_.setMaxThreads(2);
+
+    run(seedAt(1), 3);
+    EXPECT_EQ(omp_get_max_threads(), 5);
+
+    EXPECT_THROW(run(seedAt(1), 1), std::domain_error);
+    EXPECT_EQ(omp_get_max_threads(), 5);
+
+    omp_set_num_threads(original);
+}
+#endif
+
+// Counts threads with /proc, and relies on how GCC's OpenMP keeps its threads
+#if defined(_OPENMP) && defined(__linux__) && !defined(__clang__)
+TEST_F(OpticalFlowSegmentationFix, MaxThreadsLimitsRun)
+{
+    const auto countThreads = [] {
+        const std::filesystem::directory_iterator tasks("/proc/self/task");
+        return std::distance(tasks, {});
+    };
+
+    // Only count OpenMP's threads
+    const auto cvThreads = cv::getNumThreads();
+    cv::setNumThreads(1);
+    for (const auto limit : {1, 3}) {
+        // A new thread starts without any OpenMP threads of its own
+        std::ptrdiff_t started{-1};
+        std::thread([&] {
+            segmenter_.setMaxThreads(limit);
+            const auto before = countThreads();
+            run(seedAt(1), 5);
+            started = countThreads() - before;
+        }).join();
+        EXPECT_EQ(started, limit - 1);
+    }
+    cv::setNumThreads(cvThreads);
+}
+#endif

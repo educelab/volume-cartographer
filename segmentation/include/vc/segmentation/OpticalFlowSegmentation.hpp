@@ -54,17 +54,6 @@ public:
             std::forward<Args>(args)...);
     }
 
-    /**
-     * @brief Set the start z-index
-     *
-     * This doesn't affect the result. Segmentation always starts from the slice
-     * that the input chain is on.
-     */
-    void setStartZIndex(int z);
-
-    /** @brief Get the start z-index */
-    [[nodiscard]] auto getStartZIndex() const -> int;
-
     /** @brief Set the target z-index */
     void setTargetZIndex(int z);
 
@@ -204,8 +193,6 @@ private:
         const filesystem::path& debugDir)
         -> std::tuple<std::vector<std::vector<Voxel>>, Status>;
 
-    /** Start z-index */
-    int startIndex_{0};
     /** Target z-index */
     int endIndex_{0};
     /**

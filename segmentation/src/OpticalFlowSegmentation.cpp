@@ -288,13 +288,6 @@ void MoveToSlice(Chain& chain)
 }
 }  // namespace
 
-void OpticalFlowSegmentation::setStartZIndex(const int z) { startIndex_ = z; }
-
-auto OpticalFlowSegmentation::getStartZIndex() const -> int
-{
-    return startIndex_;
-}
-
 void OpticalFlowSegmentation::setTargetZIndex(const int z) { endIndex_ = z; }
 
 auto OpticalFlowSegmentation::getTargetZIndex() const -> int

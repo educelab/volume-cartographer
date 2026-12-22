@@ -88,6 +88,7 @@ foreach(src ${test_srcs})
         VC::core
         VC::segmentation
         VC::testing
+        $<$<BOOL:${VC_USE_OPENMP}>:OpenMP::OpenMP_CXX>
         gtest_main
         gmock_main
     )
