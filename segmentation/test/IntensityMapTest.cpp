@@ -24,14 +24,6 @@ auto makeLinearIntensityProfile(
     const std::vector<std::pair<std::size_t, std::uint16_t>> maxima)
     -> cv::Mat_<std::uint16_t>;
 
-// Copy a vector into a matrix with a single row. Before OpenCV 5, constructing
-// a matrix from a vector gives a single column instead.
-auto RowFromVector(const std::vector<std::uint16_t>& v)
-    -> cv::Mat_<std::uint16_t>
-{
-    return cv::Mat(v, true).reshape(1, 1);
-}
-
 // Fixture to generate a reslice
 class ResliceFixture : public ::testing::Test
 {
@@ -48,7 +40,7 @@ TEST_F(ResliceFixture, AllMaxima)
     std::vector<std::uint16_t> rowVec{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                                       0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
     row *= 1000;
     row.copyTo(_reslice.row(HEIGHT / 2 + 2));
 
@@ -66,7 +58,7 @@ TEST_F(ResliceFixture, OneMaximaInTheMiddle)
     std::vector<std::uint16_t> rowVec{
         0,  0,  0,  0,  0,  0,  0,  2, 4, 8, 10, 12, 14, 16, 18, 20,
         32, 20, 18, 16, 14, 12, 10, 8, 4, 2, 0,  0,  0,  0,  0,  0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
 
     // Scale it a bit so normalization/histo equalization doesn't flatten
     // values
@@ -87,7 +79,7 @@ TEST_F(ResliceFixture, OneMaximaShifted)
     std::vector<std::uint16_t> rowVec{
         0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  2, 4, 8, 10,
         12, 14, 16, 18, 20, 32, 20, 18, 16, 14, 12, 10, 8, 4, 2, 0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
 
     // Scale it a bit so normalization/histo equalization doesn't flatten values
     row *= 1000;
@@ -109,7 +101,7 @@ TEST_F(ResliceFixture, TwoMaximaEquallySpacedInPeakRadius)
     std::vector<std::uint16_t> rowVec{0,  0,  0,  0,  2,  4, 8,  10, 12, 14, 16,
                                       18, 20, 32, 20, 10, 0, 10, 20, 32, 20, 18,
                                       16, 14, 12, 10, 8,  4, 2,  0,  0,  0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
     row *= 1000;
     row.copyTo(_reslice.row(HEIGHT / 2 + 1));
 
@@ -126,7 +118,7 @@ TEST_F(ResliceFixture, TwoMaximaOneInsidePeakRadius)
     std::vector<std::uint16_t> rowVec{0,  0,  0,  0,  2,  4, 8, 10, 12, 14, 16,
                                       18, 20, 32, 20, 14, 8, 2, 0,  2,  8,  14,
                                       20, 24, 32, 16, 8,  4, 2, 1,  0,  0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
     row *= 1000;
     row.copyTo(_reslice.row(HEIGHT / 2 + 1));
 
@@ -142,7 +134,7 @@ TEST_F(ResliceFixture, TwoMaximaOneCloserToMiddle)
     std::vector<std::uint16_t> rowVec{0,  0,  0,  0,  2,  4, 8,  10, 12, 14, 16,
                                       18, 20, 32, 20, 10, 0, 32, 28, 24, 20, 18,
                                       16, 14, 12, 10, 8,  4, 2,  0,  0,  0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
     row *= 1000;
     row.copyTo(_reslice.row(HEIGHT / 2 + 1));
 
@@ -159,7 +151,7 @@ TEST_F(ResliceFixture, TwoMaximaOneCloserToMiddleButShorter)
     std::vector<std::uint16_t> rowVec{0,  0,  0,  0,  2,  4, 8, 10, 12, 14, 16,
                                       18, 20, 32, 20, 10, 0, 5, 14, 12, 10, 8,
                                       4,  2,  0,  0,  0,  0, 0, 0,  0,  0};
-    cv::Mat_<std::uint16_t> row = RowFromVector(rowVec);
+    cv::Mat_<std::uint16_t> row(1, rowVec.size(), rowVec.data());
     row *= 1000;
     row.copyTo(_reslice.row(HEIGHT / 2 + 1));
 
