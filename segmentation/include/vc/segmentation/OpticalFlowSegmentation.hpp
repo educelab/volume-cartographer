@@ -19,10 +19,15 @@ namespace volcart::segmentation
  * @author    Julian Schilliger
  * @date      May 2023
  *
- * This algorithm propagates a chain of points forward through a volume from a
- * starting z-index to an ending z-index (inclusive). It uses optical flow to
- * track the shape of the layer. Each seed point is assumed to be placed within
- * the layer rather than on its surface boundary.
+ * This algorithm propagates a chain of points through a volume from a starting
+ * z-index to an ending z-index (inclusive), which can be above or below the
+ * start. It uses optical flow to track the shape of the layer. Each seed point
+ * is assumed to be placed within the layer rather than on its surface boundary.
+ *
+ * The output rows are in ascending z and include the starting chain. They are
+ * one step apart, so a target that isn't a whole number of steps away isn't
+ * reached. When interpolating, the output instead has every slice from the
+ * starting chain to the re-segmentation chain, including both.
  *
  * @warning This algorithm is non-deterministic and yields slightly different
  * results each run.
@@ -49,7 +54,12 @@ public:
             std::forward<Args>(args)...);
     }
 
-    /** @brief Set the start z-index */
+    /**
+     * @brief Set the start z-index
+     *
+     * This doesn't affect the result. Segmentation always starts from the slice
+     * that the input chain is on.
+     */
     void setStartZIndex(int z);
 
     /** @brief Get the start z-index */
@@ -156,23 +166,20 @@ public:
 
 private:
     /**
-     * @brief Compute the curve for z + 1 given a curve on z using the optical
-     * flow between the two slices
+     * @brief Compute the curve on nextZIndex given a curve on zIndex using the
+     * optical flow between the two slices
      */
     [[nodiscard]] auto compute_curve_(
-        const FittedCurve& currentCurve, int zIndex) const
+        const FittedCurve& currentCurve, int zIndex, int nextZIndex) const
         -> std::vector<Voxel>;
 
     /**
      * @brief Blend the re-segmentation run into the forward run over an
      * interpolation window
-     * @param interpStart First z-slice of the interpolation window
-     * @param interpEnd Last z-slice of the interpolation window
      * @param startChain Z-index of the primary starting chain
      * @param startResegChain Z-index of the re-segmentation starting chain
      */
-    auto interpolate_(
-        int interpStart, int interpEnd, int startChain, int startResegChain)
+    auto interpolate_(int startChain, int startResegChain)
         -> std::vector<std::vector<Voxel>>;
 
     /**

@@ -12,6 +12,10 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/video/tracking.hpp>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "vc/core/filesystem.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/math/StructureTensor.hpp"
@@ -29,6 +33,7 @@ namespace color = volcart::color;
 
 using PointSet = OpticalFlowSegmentation::PointSet;
 using RawPointSet = std::vector<std::vector<Voxel>>;
+using SliceRows = std::map<int, std::vector<Voxel>>;
 using Chain = OpticalFlowSegmentation::Chain;
 using Status = OpticalFlowSegmentation::Status;
 
@@ -139,65 +144,6 @@ auto DrawParticleOnSlice(
     return pkgSlice;
 }
 
-auto InterpolateWithMasterCloud(
-    RawPointSet points,
-    const PointSet& masterCloud,
-    const int windowSize,
-    const bool backwards) -> RawPointSet
-{
-    if (points.empty()) {
-        return points;
-    }
-
-    const auto& startZ = points[0][0][2];
-    std::size_t masterStart{0};
-    bool found{false};
-    for (const auto rowIdx : range(masterCloud.height())) {
-        if (startZ == masterCloud.getRow(rowIdx)[0][2]) {
-            masterStart = rowIdx;
-            found = true;
-            break;
-        }
-    }
-
-    if (!found) {
-        return points;
-    }
-    if (!backwards && startZ < masterCloud.getRow(0)[0][2]) {
-        return points;
-    }
-
-    const auto blendRows =
-        std::min<std::size_t>(2 * windowSize + 1, points.size());
-    for (const auto u : range(blendRows)) {
-        const auto masterRowIdx = masterStart + u;
-        if (masterRowIdx >= masterCloud.height()) {
-            break;
-        }
-
-        const auto w =
-            static_cast<float>(u + 1) / static_cast<float>(2 * windowSize + 2);
-        const float wPts = backwards ? 1.f - w : w;
-        const float wMaster = backwards ? w : 1.f - w;
-
-        const auto& masterRow = masterCloud.getRow(masterRowIdx);
-        for (const auto j : range(masterCloud.width())) {
-            if (j >= points[u].size()) {
-                break;
-            }
-            points[u][j] = Voxel(
-                wPts * points[u][j][0] + wMaster * masterRow[j][0],
-                wPts * points[u][j][1] + wMaster * masterRow[j][1],
-                points[u][j][2]);
-        }
-
-        FittedCurve blended(
-            points[u], static_cast<int>(std::round(points[u][0][2])));
-        points[u] = blended.evenlySpacePoints();
-    }
-    return points;
-}
-
 auto InterpolateGaps(RawPointSet points, const std::size_t width) -> RawPointSet
 {
     if (points.empty()) {
@@ -251,6 +197,94 @@ auto InterpolateGaps(RawPointSet points, const std::size_t width) -> RawPointSet
         }
     }
     return result;
+}
+
+// Slice of a row whose points are all on the same slice
+auto RowSlice(const std::vector<Voxel>& row) -> int
+{
+    return static_cast<int>(std::lround(row[0][2]));
+}
+
+// Index a run's rows by slice, starting with its first chain. Slices skipped by
+// the step size are interpolated. If the run stopped before the last slice, the
+// rest are interpolated from the chain at the other end.
+auto FillRun(
+    RawPointSet points, const Chain& from, const Chain& to, const int last)
+    -> SliceRows
+{
+    const auto byZ = [](const auto& a, const auto& b) {
+        return a[0][2] < b[0][2];
+    };
+    points.push_back(from);
+    std::sort(points.begin(), points.end(), byZ);
+
+    const auto forward = RowSlice(from) < RowSlice(to);
+    if (forward ? RowSlice(points.back()) < last
+                : RowSlice(points.front()) > last) {
+        points.push_back(to);
+        std::sort(points.begin(), points.end(), byZ);
+    }
+
+    SliceRows rows;
+    for (auto& row : InterpolateGaps(std::move(points), from.size())) {
+        const auto z = RowSlice(row);
+        rows[z] = std::move(row);
+    }
+    return rows;
+}
+
+// Blend two rows on the same slice. The weight is for the second row.
+auto BlendRows(
+    const std::vector<Voxel>& a, const std::vector<Voxel>& b, const double w)
+    -> std::vector<Voxel>
+{
+    std::vector<Voxel> blended;
+    blended.reserve(a.size());
+    for (const auto i : range(a.size())) {
+        blended.emplace_back(
+            (1 - w) * a[i][0] + w * b[i][0], (1 - w) * a[i][1] + w * b[i][1],
+            a[i][2]);
+    }
+    return FittedCurve(blended, RowSlice(a)).evenlySpacePoints();
+}
+
+// Limits the OpenMP threads used by the calling thread, including in nested
+// calls such as curve fitting. Restores the old limit when destroyed.
+class ScopedMaxThreads
+{
+public:
+    explicit ScopedMaxThreads(
+        [[maybe_unused]] const std::optional<std::uint32_t>& limit)
+    {
+#ifdef _OPENMP
+        previous_ = omp_get_max_threads();
+        if (limit) {
+            omp_set_num_threads(std::max(1, static_cast<int>(*limit)));
+        }
+#endif
+    }
+    ~ScopedMaxThreads()
+    {
+#ifdef _OPENMP
+        omp_set_num_threads(previous_);
+#endif
+    }
+    ScopedMaxThreads(const ScopedMaxThreads&) = delete;
+    ScopedMaxThreads(ScopedMaxThreads&&) = delete;
+    auto operator=(const ScopedMaxThreads&) -> ScopedMaxThreads& = delete;
+    auto operator=(ScopedMaxThreads&&) -> ScopedMaxThreads& = delete;
+
+private:
+    [[maybe_unused]] int previous_{1};
+};
+
+// Move a chain onto its nearest slice
+void MoveToSlice(Chain& chain)
+{
+    const auto z = OpticalFlowSegmentation::StartSlice(chain);
+    for (auto& pt : chain) {
+        pt[2] = z;
+    }
 }
 }  // namespace
 
@@ -365,16 +399,18 @@ void OpticalFlowSegmentation::setDumpVis(const bool b) { dumpVis_ = b; }
 auto OpticalFlowSegmentation::progressIterations() const -> std::size_t
 {
     const auto startIndex = StartSlice(startingChain_);
-    return static_cast<std::size_t>((endIndex_ - startIndex) / stepSize_);
+    return static_cast<std::size_t>(
+        std::abs(endIndex_ - startIndex) / stepSize_);
 }
 
 // Multithreaded computation of split curve segment
 auto OpticalFlowSegmentation::compute_curve_(
-    const FittedCurve& currentCurve, int zIndex) const -> std::vector<Voxel>
+    const FittedCurve& currentCurve, int zIndex, int nextZIndex) const
+    -> std::vector<Voxel>
 {
-    // Extract 2D image slices at zIndex and zIndex+1
+    // Extract the 2D image slices
     const auto slice1 = vol_->getSliceDataCopy(zIndex);
-    const auto slice2 = vol_->getSliceDataCopy(zIndex + 1);
+    const auto slice2 = vol_->getSliceDataCopy(nextZIndex);
 
     // Calculate the bounding box of the curve to define the region of interest
     int xMin = std::numeric_limits<int>::max();
@@ -458,7 +494,7 @@ auto OpticalFlowSegmentation::compute_curve_(
         const auto updatedPt = pt + cv::Point2f(flowVec);
 
         // Add the updated point to the updated curve
-        nextVs.emplace_back(updatedPt.x, updatedPt.y, zIndex + 1);
+        nextVs.emplace_back(updatedPt.x, updatedPt.y, nextZIndex);
     }
 
     // Smooth points that fall outside the expected intensity range back toward
@@ -497,7 +533,7 @@ auto OpticalFlowSegmentation::compute_curve_(
                 prev[0] + projLen * direction[0],
                 prev[1] + projLen * direction[1]);
 
-            nextVs[i] = Voxel(proj[0], proj[1], zIndex + 1);
+            nextVs[i] = Voxel(proj[0], proj[1], nextZIndex);
         }
     }
 
@@ -512,44 +548,26 @@ auto OpticalFlowSegmentation::compute() -> PointSet
         throw std::domain_error("End index out of the volume");
     }
 
-    // Reset progress
+    const ScopedMaxThreads threadLimit(maxThreads_);
+
+    // Reset progress and status
     progressStarted();
+    status_ = Status::Success;
 
     // Calculate the starting index
     auto startIndexChain = StartSlice(startingChain_);
     if (startIndexChain == endIndex_) {
         throw std::domain_error("End index == start index");
     }
+    MoveToSlice(startingChain_);
     int startIndexResegChain{-1};
     if (not resegStartingChain_.empty()) {
         startIndexResegChain = StartSlice(resegStartingChain_);
+        MoveToSlice(resegStartingChain_);
     }
 
     // Determine propagation direction
     const bool backwards = startIndexChain > endIndex_;
-
-    // Compute the interpolation window boundaries relative to startIndex_.
-    // For forward propagation (left is start, right is end):
-    //   | Start (100) | InterpStart (125) | InterpEnd (135) | End (200) |
-    // For backward propagation (mirrored):
-    //   | End (50) | InterpEnd (70) | InterpStart (80) | Start (100) |
-    const auto dist = static_cast<std::int32_t>(interpDist_);
-    const auto win = static_cast<std::int32_t>(interpWindow_);
-    int interpStart{startIndex_};
-    int interpEnd{startIndex_};
-    if (backwards) {
-        interpStart -= dist + win;
-        interpEnd -= dist - win;
-    } else {
-        interpStart += dist - win;
-        interpEnd += dist + win;
-    }
-    interpStart = std::clamp(interpStart, 0, vol_->numSlices() - 1);
-    interpEnd = std::clamp(interpEnd, 0, vol_->numSlices() - 1);
-    if (interpStart == interpEnd) {
-        Logger()->warn(
-            "[OFS] Interpolation window collapsed to a single slice");
-    }
 
     // Update the user-defined boundary
     const auto haveResegForBounds =
@@ -606,12 +624,15 @@ auto OpticalFlowSegmentation::compute() -> PointSet
         throw std::runtime_error(
             "Requested interpolation but did not provide master cloud");
     }
+    if (doInterp and startingChain_.size() != resegStartingChain_.size()) {
+        throw std::runtime_error(
+            "Starting and resegmentation chains have different sizes");
+    }
 
     // Run segmentation
     RawPointSet points;
     if (doInterp) {
-        points = interpolate_(
-            interpStart, interpEnd, startIndexChain, startIndexResegChain);
+        points = interpolate_(startIndexChain, startIndexResegChain);
     } else {
         // Simple OFS without interpolation
         std::size_t iteration{0};
@@ -627,23 +648,40 @@ auto OpticalFlowSegmentation::compute() -> PointSet
         std::tie(points, std::ignore) = run_ofs_(
             startingChain_, startIndexChain, anchorEnd, endIndex_, 0, iteration,
             backwards, outputDir);
+
+        // The output includes the starting chain
+        points.insert(
+            backwards ? points.end() : points.begin(), startingChain_);
     }
 
     progressComplete();
     return result_ = CreateFinalPointSet(points);
 }
 
-// Re-segment from the end index till start of interpolation window (overwrite
-// existing points)
-auto OpticalFlowSegmentation::interpolate_(
-    int interpStart, int interpEnd, int startChain, int startResegChain)
+// Segment from both chains toward each other, then blend them in the
+// interpolation window
+auto OpticalFlowSegmentation::interpolate_(int startChain, int startResegChain)
     -> RawPointSet
 {
     // Basic setup
     std::size_t iteration{0};
-    const bool backwards = startChain > endIndex_;
+    const bool backwards = startChain > startResegChain;
     const int stepSizeI = static_cast<int>(stepSize_);
     const auto direction = backwards ? -1 : 1;
+
+    // The window is centered interpDist_ slices from the start, and can't go
+    // past either chain:
+    //   Forward:  | Start | interpStart | center | interpEnd | Reseg |
+    //   Backward: | Reseg | interpEnd | center | interpStart | Start |
+    const auto win = static_cast<int>(interpWindow_);
+    const auto center = startChain + direction * static_cast<int>(interpDist_);
+    const auto [low, high] = std::minmax(startChain, startResegChain);
+    const auto interpStart = std::clamp(center - direction * win, low, high);
+    const auto interpEnd = std::clamp(center + direction * win, low, high);
+    if (interpStart == interpEnd) {
+        Logger()->warn(
+            "[OFS] Interpolation window collapsed to a single slice");
+    }
 
     // Create debug directories
     const fs::path outputDir("debugvis");
@@ -672,7 +710,7 @@ auto OpticalFlowSegmentation::interpolate_(
             // nearest usable one. If however, our current interpolation start
             // equals already the start slice (so around 100% interpolation)
             // then of course we cannot adjust, as there is no room to grow.
-            if (interpStart != startIndex_) {
+            if (interpStart != startChain) {
                 const auto dm =
                     std::abs(startResegChain - interpStart) % stepSizeI;
                 interpBorder = interpStart - direction * (dm + initStepAdjust);
@@ -693,91 +731,33 @@ auto OpticalFlowSegmentation::interpolate_(
         return {resegPoints};
     }
 
-    // If step size > 1, we need to interpolate missing slices
-    if (stepSize_ > 1) {
-        // Add the reseg chain to the start/end for an interp anchor
-        if (backwards) {
-            resegPoints.insert(resegPoints.begin(), resegStartingChain_);
-        } else {
-            resegPoints.push_back(resegStartingChain_);
+    const auto resegRows =
+        FillRun(resegPoints, resegStartingChain_, startingChain_, interpStart);
+
+    // Rows to blend with. Uses the master cloud where nothing was re-segmented
+    SliceRows existing;
+    for (const auto rowIdx : range(masterCloud_.height())) {
+        auto row = masterCloud_.getRow(rowIdx);
+        const auto hasNull = std::any_of(
+            row.begin(), row.end(), [](const auto& pt) { return pt[2] < 0; });
+        if (row.size() == startingChain_.size() and not hasNull) {
+            existing[StartSlice(row)] = std::move(row);
         }
-
-        // if interp to chain dist is < step size, add the start chain too
-        if (std::abs(interpStart - startChain) < stepSizeI) {
-            if (backwards) {
-                resegPoints.push_back(startingChain_);
-            } else {
-                resegPoints.insert(resegPoints.begin(), startingChain_);
-            }
-        }
-
-        // Interpolate the gaps between points
-        resegPoints = InterpolateGaps(resegPoints, masterCloud_.width());
-
-        // Remove the end anchor and everything before the interp start
-        // May have end anchor from gap interp, but it should be removed here
-        auto outOrAnchor = [backwards, interpStart,
-                            startResegChain](const auto& row) -> bool {
-            const auto& z = row[0][2];
-            const auto isOut = backwards ? z > interpStart : z < interpStart;
-            const auto isAnchor = z == startResegChain;
-            return isOut or isAnchor;
-        };
-        const auto removeIt =
-            std::remove_if(resegPoints.begin(), resegPoints.end(), outOrAnchor);
-        resegPoints.erase(removeIt, resegPoints.end());
     }
-
-    // Copy and overwrite points in local master cloud for later interp
-    auto masterCloud = masterCloud_;
-    if (not resegPoints.empty()) {
-        // Find the interp window starting row in the master cloud. The master
-        // cloud is always stored in ascending z order; rows are located by
-        // z-coordinate regardless of propagation direction, so this lookup
-        // works identically for both forward and backward runs.
-        const auto target = backwards ? endIndex_ : interpStart;
-        std::size_t ptIdx{0};
-        bool foundOverlap{false};
-        for (const auto rowIdx : range(masterCloud.height())) {
-            // z-coordinates are always integer-valued doubles, so exact
-            // equality with an int target is safe here.
-            if (target == static_cast<int>(masterCloud(rowIdx, 0)[2])) {
-                ptIdx = rowIdx * masterCloud.width();
-                foundOverlap = true;
-                break;
-            }
-        }
-        if (not foundOverlap) {
-            throw std::runtime_error(
-                "resegmented points do not overlap provided master cloud");
-        }
-
-        // Overwrite the corresponding rows in the local master cloud copy with
-        // the re-segmented points so that interpolation blends against the
-        // updated surface rather than the original.
-        for (const auto& row : resegPoints) {
-            for (const auto& pt : row) {
-                masterCloud[ptIdx++] = pt;
-            }
-        }
-
-        // Remove all reseg points inside the interp window
-        auto isIn = [backwards, interpStart, interpEnd](const auto& row) {
-            const auto& z = row[0][2];
-            if (backwards) {
-                return z <= interpStart and z >= interpEnd;
-            }
-            return z >= interpStart and z <= interpEnd;
-        };
-        const auto it =
-            std::remove_if(resegPoints.begin(), resegPoints.end(), isIn);
-        resegPoints.erase(it, std::end(resegPoints));
+    if (std::none_of(
+            resegRows.begin(), resegRows.end(), [&existing](const auto& row) {
+                return existing.count(row.first) > 0;
+            })) {
+        throw std::runtime_error(
+            "resegmented points do not overlap provided master cloud");
+    }
+    for (const auto& [z, row] : resegRows) {
+        existing[z] = row;
     }
 
     // Segment from start index to end of interpolation window
-    // Interpolate with existing points
     interpBorder = interpEnd;
-    if (stepSize_ > 1 and interpEnd != endIndex_) {
+    if (stepSize_ > 1 and interpEnd != startResegChain) {
         // Same as earlier, we might need to overshoot a bit to have enough
         // curves for the interpolation window
         const auto diffMod = std::abs(interpEnd - startChain) % stepSizeI;
@@ -791,6 +771,8 @@ auto OpticalFlowSegmentation::interpolate_(
         startingChain_, startChain, startResegChain, interpBorder, 0, iteration,
         backwards, outputDir);
     if (status == Status::ReturnedEarly) {
+        points.insert(
+            backwards ? points.end() : points.begin(), startingChain_);
         return points;
     }
     if (status == Status::Failure) {
@@ -799,64 +781,34 @@ auto OpticalFlowSegmentation::interpolate_(
         return points;
     }
 
-    // For step sizes greater than 1 we have to interpolate the results
-    if (stepSize_ > 1) {
-        // Add the starting chain to start/end for an interp anchor
-        if (backwards) {
-            points.push_back(startingChain_);
-        } else {
-            points.insert(points.begin(), startingChain_);
+    // Keep this run up to the end of the window, blending inside of it
+    SliceRows merged;
+    for (const auto& [z, row] :
+         FillRun(points, startingChain_, resegStartingChain_, interpEnd)) {
+        if (direction * (z - interpEnd) > 0) {
+            continue;
         }
-
-        // if interp to chain dist < step size, add the reseg chain too
-        if (std::abs(interpEnd - startResegChain) < stepSizeI) {
-            if (backwards) {
-                points.insert(points.begin(), resegStartingChain_);
-            } else {
-                points.push_back(resegStartingChain_);
-            }
-        }
-
-        // Interpolate the gaps between points
-        points = InterpolateGaps(points, masterCloud_.width());
-
-        // Remove the start anchor and everything after the interp end.
-        // The gap interpolation may have re-introduced the anchor slice;
-        // strip it along with any out-of-window rows.
-        auto outOrAnchor = [backwards, interpEnd, startChain](const auto& row) {
-            const auto& z = row[0][2];
-            const auto isOut = backwards ? z < interpEnd : z > interpEnd;
-            const auto isAnchor = z == startChain;
-            return isOut or isAnchor;
-        };
-        const auto removeIt =
-            std::remove_if(points.begin(), points.end(), outOrAnchor);
-        points.erase(removeIt, std::end(points));
+        const auto w = static_cast<double>(direction * (z - center) + win + 1) /
+                       (2 * win + 2);
+        const auto it = existing.find(z);
+        const auto blend = z != startChain and w > 0 and it != existing.end();
+        merged[z] = blend ? BlendRows(row, it->second, std::min(w, 1.)) : row;
     }
 
-    // Split the points into the overwrite and interpolation portions
-    const int beginOffset = interpStart - startIndex_;
-    const int endOffset = interpStart - interpEnd + 1;
-    const auto b =
-        backwards ? points.begin() : std::next(points.begin(), beginOffset);
-    const auto e =
-        backwards ? std::next(points.begin(), endOffset) : points.end();
-    auto interpPts = RawPointSet(b, e);
-    points.erase(b, e);
+    // Use the re-segmented rows after the window
+    for (const auto& [z, row] : resegRows) {
+        if (direction * (z - interpEnd) > 0) {
+            merged[z] = row;
+        }
+    }
+    merged[startResegChain] = resegStartingChain_;
 
-    // Interpolate against the master cloud
-    interpPts = InterpolateWithMasterCloud(
-        interpPts, masterCloud, interpWindow_, !backwards);
-
-    // Merge the interpolated points with the starting curve points
-    auto insertPos = backwards ? points.begin() : points.end();
-    points.insert(insertPos, interpPts.begin(), interpPts.end());
-
-    // Merge the resegmentation points from the rest of the cloud
-    insertPos = backwards ? points.begin() : points.end();
-    points.insert(insertPos, resegPoints.begin(), resegPoints.end());
-
-    return points;
+    RawPointSet result;
+    result.reserve(merged.size());
+    for (auto& [_, row] : merged) {
+        result.push_back(std::move(row));
+    }
+    return result;
 }
 
 auto OpticalFlowSegmentation::run_ofs_(
@@ -900,6 +852,12 @@ auto OpticalFlowSegmentation::run_ofs_(
                 std::reverse(points.begin(), points.end());
             }
             return {points, status_};
+        }
+
+        // Stop at the edge of the volume
+        if (nextZIndex < 0 or nextZIndex >= vol_->numSlices()) {
+            status_ = Status::ReturnedEarly;
+            break;
         }
 
         // Update progress
@@ -952,7 +910,7 @@ auto OpticalFlowSegmentation::run_ofs_(
 #pragma omp parallel for schedule(static)
         for (int i = 0; i < static_cast<int>(numSegments); ++i) {
             const FittedCurve curve(subsegmentVectors[i], zIndex);
-            subsegmentPoints[i] = compute_curve_(curve, zIndex);
+            subsegmentPoints[i] = compute_curve_(curve, zIndex, nextZIndex);
         }
 
         // Stitch curve segments together, discarding overlapping points
@@ -970,12 +928,8 @@ auto OpticalFlowSegmentation::run_ofs_(
             stitched.insert(stitched.end(), startIt, endIt);
         }
 
-        // Generate nextVs by evenly spacing points in the stitched curve.
-        // compute_curve_ always does a one-step optical flow (zIndex →
-        // zIndex+1), so the stitched points are always at zIndex+1 regardless
-        // of stepSize_. When stepSize_ > 1, the gap between zIndex+1 and
-        // nextZIndex is filled later by InterpolateGaps.
-        FittedCurve stitchedFittedCurve(stitched, zIndex + 1);
+        // Generate nextVs by evenly spacing points in the stitched curve
+        FittedCurve stitchedFittedCurve(stitched, nextZIndex);
         auto nextVs = stitchedFittedCurve.evenlySpacePoints();
 
         // Check if any points in nextVs are outside volume boundaries. If so,
@@ -984,7 +938,7 @@ auto OpticalFlowSegmentation::run_ofs_(
                 return !bb_.isInBounds(v) || !vol_->isInBounds(v);
             })) {
             status_ = Status::ReturnedEarly;
-            return {points, status_};
+            break;
         }
 
         // Visualize if specified by user
