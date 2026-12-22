@@ -75,6 +75,36 @@ public:
         return static_cast<int>(std::lround((*mid)[2]));
     }
 
+    /**
+     * @brief Combine the result of a one-ended run with existing rows
+     *
+     * Replaces the starting row and every row past it in the direction of the
+     * run, because the result only lines up with the existing surface at its
+     * start. Rows on the other side of the start are kept. See ADR 0003.
+     *
+     * @param existing Rows in ascending z
+     * @param startRow Row of `existing` that the run started from
+     * @param run Result of the run, including the starting chain
+     * @param backwards True if the run went toward lower z
+     */
+    static auto CombineRun(
+        const PointSet& existing,
+        std::size_t startRow,
+        const PointSet& run,
+        bool backwards) -> PointSet
+    {
+        if (not backwards) {
+            auto result = existing.copyRows(0, startRow);
+            result.append(run);
+            return result;
+        }
+        auto result = run;
+        if (startRow + 1 < existing.height()) {
+            result.append(existing.copyRows(startRow + 1, existing.height()));
+        }
+        return result;
+    }
+
     /**@{*/
     /** @brief Set the number of propagation steps
      *

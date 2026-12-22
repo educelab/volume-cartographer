@@ -6,6 +6,12 @@ Cartographer. Most programs can be run with `--help` for more usage details.
 ## VC
 The primary GUI interface for performing segmentation with Volume Cartographer.
 
+To extend a segmentation, go to a slice that has a curve, click `Segmentation 
+Tool`, and set the ending slice. If it's below the starting slice, the run goes 
+backward. As with [`vc_segment`](#vc_segment), every existing slice past the 
+start in the direction of the run is removed. Nothing is written to the volume 
+package until you save.
+
 **Installation note:**
 On macOS, this program is compiled into `VC.app` and can be run by 
 double-clicking the app bundle. When installing with Homebrew, `VC.app` is 

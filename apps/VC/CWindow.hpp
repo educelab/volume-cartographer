@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include <QCloseEvent>
 #include <QComboBox>
@@ -60,6 +61,7 @@ public:
         int fWindowWidth{5};
         bool fIncludeMiddle;
         int targetIndex;
+        int stepSize{1};
         // Optical Flow Segmentation Parameters
         std::uint8_t ofsSmoothBrightnessThreshold{180};
         std::uint8_t ofsOutsideThreshold{80};
@@ -101,13 +103,15 @@ private:
     void UpdateView();
     void ChangePathItem(std::string segID);
 
-    void SplitCloud();
+    void SetUpStartingPath();
     void DoSegmentation();
     void CleanupSegmentation();
     bool SetUpSegParams();
 
     void SetUpCurves();
     void SetCurrentCurve(int nCurrentSliceIndex);
+    /** Get the row of the point cloud that's on a slice */
+    auto FindRow(int slice) -> std::optional<std::size_t>;
 
     void OpenSlice();
 
@@ -187,7 +191,7 @@ private:
     SSegParams fSegParams;
 
     volcart::OrderedPointSet<cv::Vec3d> fMasterCloud;
-    volcart::OrderedPointSet<cv::Vec3d> fUpperPart;
+    std::size_t fStartRow{0};  // row of fMasterCloud that a run starts from
     std::vector<cv::Vec3d> fStartingPath;
 
     // window components
@@ -217,6 +221,7 @@ private:
 
     QLineEdit* fEdtStartIndex;
     QLineEdit* fEdtEndIndex;
+    QSpinBox* fEdtStepSize;
 
     QSlider* fEdtImpactRange;
     QLabel* fLabImpactRange;
