@@ -64,6 +64,12 @@ void LocalResliceSegmentation::setMaterialThickness(double m)
 
 void LocalResliceSegmentation::setResliceSize(int s) { resliceSize_ = s; }
 
+auto LocalResliceSegmentation::maxStepSize() const -> int
+{
+    // The next position is in the half of the reslice below its center
+    return (resliceSize_ - 1) / 2;
+}
+
 void LocalResliceSegmentation::setDistanceWeightFactor(int f)
 {
     peakDistanceWeight_ = f;
@@ -77,6 +83,9 @@ void LocalResliceSegmentation::setConsiderPrevious(bool b)
 auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
 {
     check_step_size_();
+    if (static_cast<int>(stepSize_) > maxStepSize()) {
+        throw std::domain_error("Step size is too large for the reslice size");
+    }
 
     // Reset progress and status
     progressStarted();

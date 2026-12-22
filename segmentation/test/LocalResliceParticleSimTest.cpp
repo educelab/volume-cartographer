@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "vc/core/types/VolumePkg.hpp"
@@ -395,6 +396,22 @@ TEST_F(LocalResliceDirectionFix, RejectsStepsBelowOne)
             SCOPED_TRACE(step);
             segmenter_.setStepSize(step);
             EXPECT_THROW(segmenter_.compute(), std::domain_error);
+        }
+    }
+}
+
+TEST_F(LocalResliceDirectionFix, LimitsStepToResliceSize)
+{
+    for (const auto& [size, maxStep] : {std::pair{5, 2}, {6, 2}, {7, 3}}) {
+        SCOPED_TRACE(size);
+        segmenter_.setResliceSize(size);
+        EXPECT_EQ(segmenter_.maxStepSize(), maxStep);
+        for (const auto target : {54, 66}) {
+            const auto seed = seedAt(60);
+            EXPECT_NO_THROW(run(pkg_.volume(), seed, target, maxStep));
+            EXPECT_THROW(
+                run(pkg_.volume(), seed, target, maxStep + 1),
+                std::domain_error);
         }
     }
 }

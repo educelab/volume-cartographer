@@ -81,7 +81,6 @@ CWindow::CWindow()
     : fWindowState(EWindowState::WindowStateIdle)
     , fVpkg(nullptr)
     , fSegmentationId("")
-    , fMinSegIndex(VOLPKG_SLICE_MIN_INDEX)
     , fPathOnSliceIndex(0)
     , fVolumeViewerWidget(nullptr)
     , fPathListWidget(nullptr)
@@ -637,8 +636,13 @@ void CWindow::ChangePathItem(std::string segID)
 
     SetUpCurves();
 
-    // Move us to the lowest slice index for the cloud
-    fPathOnSliceIndex = fMinSegIndex;
+    // Move to the lowest slice with a curve. Rows of null points aren't on one.
+    const auto first = std::find_if(
+        fIntersections.begin(), fIntersections.end(),
+        [](auto& c) { return c.GetSliceIndex() >= 0; });
+    if (first != fIntersections.end()) {
+        fPathOnSliceIndex = first->GetSliceIndex();
+    }
     OpenSlice();
     SetCurrentCurve(fPathOnSliceIndex);
 
@@ -705,23 +709,22 @@ void CWindow::DoSegmentation()
     auto segIdx = this->ui.cmbSegMethods->currentIndex();
     Segmenter::Pointer segmenter;
     if (segIdx == 0) {
-        // LRPS looks for the next curve in the lower half of the window
-        const auto maxStep = (fSegParams.fWindowWidth - 1) / 2;
-        if (fSegParams.stepSize > maxStep) {
-            QMessageBox::information(
-                this, tr("Info"),
-                tr("The step size is too large for the maxima window width. "
-                   "Use a step size of %1 or less, or a window width of at "
-                   "least %2.")
-                    .arg(maxStep)
-                    .arg(2 * fSegParams.stepSize + 1));
-            return;
-        }
         auto lrps = vcs::LocalResliceSegmentation::New();
         lrps->setMaterialThickness(fVpkg->materialThickness());
         lrps->setTargetZIndex(fSegParams.targetIndex);
         lrps->setOptimizationIterations(fSegParams.fNumIters);
         lrps->setResliceSize(fSegParams.fWindowWidth);
+        // Check this before the run too, to keep any edits
+        if (fSegParams.stepSize > lrps->maxStepSize()) {
+            QMessageBox::information(
+                this, tr("Info"),
+                tr("The step size is too large for the maxima window width. "
+                   "Use a step size of %1 or less, or a window width of at "
+                   "least %2.")
+                    .arg(lrps->maxStepSize())
+                    .arg(2 * fSegParams.stepSize + 1));
+            return;
+        }
         lrps->setAlpha(fSegParams.fAlpha);
         lrps->setK1(fSegParams.fK1);
         lrps->setK2(fSegParams.fK2);
@@ -758,7 +761,8 @@ void CWindow::DoSegmentation()
     worker_progress_updater_.start();
 }
 
-void CWindow::onSegmentationFinished(Segmenter::PointSet ps)
+void CWindow::onSegmentationFinished(
+    Segmenter::PointSet ps, Segmenter::Status status)
 {
     setWidgetsEnabled(true);
     worker_progress_updater_.stop();
@@ -775,15 +779,14 @@ void CWindow::onSegmentationFinished(Segmenter::PointSet ps)
         return;
     }
 
-    const auto target = fSegParams.targetIndex;
-    const auto backwards = target < fPathOnSliceIndex;
+    const auto backwards = fSegParams.targetIndex < fPathOnSliceIndex;
     fMasterCloud =
         Segmenter::CombineRun(fMasterCloud, fStartRow, ps, backwards);
 
     // Runs stop early if the path leaves the volume
-    const auto last =
-        Segmenter::StartSlice(ps.getRow(backwards ? 0 : ps.height() - 1));
-    if (std::abs(target - last) >= fSegParams.stepSize) {
+    if (status == Segmenter::Status::ReturnedEarly) {
+        const auto last =
+            Segmenter::StartSlice(ps.getRow(backwards ? 0 : ps.height() - 1));
         statusBar->showMessage(
             tr("Segmentation stopped early at slice %1").arg(last));
     } else {
@@ -904,12 +907,6 @@ void CWindow::SetUpCurves()
         }
         fIntersections.push_back(aCurve);
     }
-
-    // Rows of null points aren't on a slice
-    const auto first = std::find_if(
-        fIntersections.begin(), fIntersections.end(),
-        [](auto& c) { return c.GetSliceIndex() >= 0; });
-    fMinSegIndex = first != fIntersections.end() ? first->GetSliceIndex() : 0;
 }
 
 // Set the current curve
@@ -994,8 +991,6 @@ void CWindow::SetPathPointCloud()
         points.emplace_back(pt[0], pt[1], fPathOnSliceIndex);
     }
     fMasterCloud.pushRow(points);
-
-    fMinSegIndex = static_cast<int>(std::lround(fMasterCloud[0][2]));
 }
 
 // Open volume package
@@ -1155,9 +1150,6 @@ void CWindow::OnNewPathClicked()
     // add new path to path list
     auto* aNewPath = new QListWidgetItem(QString(newSegmentationId.c_str()));
     fPathListWidget->addItem(aNewPath);
-
-    // Make sure we stay on the current slice
-    fMinSegIndex = fPathOnSliceIndex;
 
     // Activate the new item
     fPathListWidget->setCurrentItem(aNewPath);

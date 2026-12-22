@@ -26,7 +26,6 @@
 
 // Volpkg version required by this app
 static constexpr int VOLPKG_MIN_VERSION = 6;
-static constexpr int VOLPKG_SLICE_MIN_INDEX = 0;
 
 namespace ChaoVis
 {
@@ -75,7 +74,8 @@ signals:
     void submitSegmentation(Segmenter::Pointer s);
 
 public slots:
-    void onSegmentationFinished(Segmenter::PointSet ps);
+    void onSegmentationFinished(
+        Segmenter::PointSet ps, Segmenter::Status status);
     void onSegmentationFailed(std::string s);
 
 public:
@@ -174,7 +174,6 @@ private:
     volcart::Segmentation::Pointer fSegmentation;
     volcart::Volume::Pointer currentVolume;
 
-    int fMinSegIndex;
     int fPathOnSliceIndex;
     int fEndTargetOffset{5};
 
@@ -258,7 +257,7 @@ public:
 
 signals:
     void segmentationStarted(std::size_t);
-    void segmentationFinished(Segmenter::PointSet ps);
+    void segmentationFinished(Segmenter::PointSet ps, Segmenter::Status status);
     void segmentationFailed(std::string);
     void progressUpdated(std::size_t);
 
@@ -270,7 +269,7 @@ public slots:
         segmentationStarted(segmenter->progressIterations());
         try {
             auto result = segmenter->compute();
-            segmentationFinished(result);
+            segmentationFinished(result, segmenter->getStatus());
         } catch (const std::exception& e) {
             segmentationFailed(e.what());
         }

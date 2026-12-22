@@ -438,6 +438,13 @@ auto main(int argc, char* argv[]) -> int
         segmenter.setStepSize(step);
         segmenter.setOptimizationIterations(parsed["num-iters"].as<int>());
         segmenter.setResliceSize(parsed["reslice-size"].as<int>());
+        if (step > segmenter.maxStepSize()) {
+            std::cerr << "[error]: 'step-size' is too large for "
+                         "'reslice-size'. Use a step size of "
+                      << segmenter.maxStepSize()
+                      << " or less, or a larger reslice size." << std::endl;
+            return EXIT_FAILURE;
+        }
         segmenter.setAlpha(parsed["alpha"].as<double>());
         segmenter.setK1(parsed["k1"].as<double>());
         segmenter.setK2(parsed["k2"].as<double>());
