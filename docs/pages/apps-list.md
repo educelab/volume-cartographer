@@ -166,6 +166,33 @@ vc_render -v my-project.volpkg -s 20230315130225 -o params-1.tif --output-ppm se
 vc_render_from_ppm -v my-project.volpkg -p seg-map.ppm -o params-2.tif --filter 3
 ```
 
+### Layer positions
+Samples are taken on the surface and at every `--interval` from it, up to 
+`--radius`. If the radius isn't a multiple of the interval, sampling stops at the 
+last interval inside it: a radius of 1.5 with an interval of 1 samples at -1, 0, 
+and 1.
+
+To find the volume position of a pixel in a layer image, you need the PPM and the 
+interval:
+
+```python
+# Index of the layer on the surface
+surface_idx = num_layers // 2    # --direction 0 (default)
+# surface_idx = 0                # --direction 1
+# surface_idx = num_layers - 1   # --direction -1
+
+pt = ppm[y, x, :3]
+n = ppm[y, x, 3:6]
+pos = pt + (layer_idx - surface_idx) * interval * n
+```
+
+With `--jitter`, each sample is moved from this position by up to the jitter 
+distance along each volume axis.
+
+Volume Cartographer 2.28 and earlier started at `-radius` instead, so layers made 
+with a radius that isn't a multiple of the interval have different positions: 
+`pos = pt + (layer_idx * interval - radius) * n`, for `--direction` 0 and -1.
+
 ## vc_segment
 A command line tool for running segmentation algorithms. To get started, start 
 a new segmentation in the main `VC` GUI, then use this tool to propagate the 

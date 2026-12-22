@@ -4,6 +4,8 @@
 
 #include <boost/program_options.hpp>
 
+#include "vc/apps/render/SamplingOptions.hpp"
+
 namespace po = boost::program_options;
 
 auto GetFilteringOpts() -> po::options_description
@@ -25,7 +27,8 @@ auto GetFilteringOpts() -> po::options_description
         ("radius,r", po::value<std::vector<double>>()->multitoken(), "Search "
             "radius. Defaults to value calculated from estimated layer "
             "thickness.")
-        ("interval,i", po::value<double>()->default_value(1.0),
+        ("interval,i",
+            po::value<double>()->default_value(1.0)->notifier(CheckInterval),
             "Sampling interval")
         ("direction,d", po::value<int>()->default_value(0),
             "Sample Direction:\n"

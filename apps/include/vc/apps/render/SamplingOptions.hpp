@@ -14,5 +14,9 @@
  */
 auto GetSamplingOpts() -> boost::program_options::options_description;
 
+/** Notifier for --interval. Throws if the interval isn't finite and positive.
+ */
+void CheckInterval(double i);
+
 /** Get the display name of an interpolation method */
 auto InterpolationName(volcart::Interpolation i) -> std::string;

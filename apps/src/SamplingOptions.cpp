@@ -60,6 +60,13 @@ auto GetSamplingOpts() -> po::options_description
     return opts;
 }
 
+void CheckInterval(const double i)
+{
+    if (not(i > 0) or std::isinf(i)) {
+        throw po::error("--interval must be a finite number > 0");
+    }
+}
+
 auto InterpolationName(const Interpolation i) -> std::string
 {
     return NAMES.at(static_cast<std::size_t>(i));
