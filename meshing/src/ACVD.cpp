@@ -17,10 +17,33 @@
 #include <vtkPolyData.h>
 #include <vtkPolyDataNormals.h>
 
+#include "vc/meshing/CalculateNormals.hpp"
 #include "vc/meshing/MeshToVTK.hpp"
 
 using namespace volcart;
 using namespace volcart::meshing;
+
+namespace
+{
+/** Convert ACVD's output, with consistent winding and new normals */
+auto ToMesh(vtkPolyData* surface) -> Mesh::Pointer
+{
+    // Only fixes the winding. Splitting would duplicate vertices at creases.
+    vtkNew<vtkPolyDataNormals> orient;
+    orient->SetInputData(surface);
+    orient->ConsistencyOn();
+    orient->SplittingOff();
+    orient->ComputePointNormalsOff();
+    orient->ComputeCellNormalsOn();
+
+    // Remove duplicate vertices
+    vtkNew<vtkCleanPolyData> cleaner;
+    cleaner->SetInputConnection(orient->GetOutputPort());
+    cleaner->Update();
+
+    return CalculateNormals(VTKToMesh(cleaner->GetOutput())).compute();
+}
+}  // namespace
 
 void ACVD::setInputMesh(Mesh::Pointer input) { inputMesh_ = std::move(input); }
 
@@ -137,21 +160,7 @@ void ACVD::compute_isotropic_()
         mesh->GetPoints()->Modified();
     }
 
-    // Convert the vtkSurface back to vtkPolydata, regenerating normals as we go
-    vtkNew<vtkPolyData> vtkOut;
-    auto normalGenerator = vtkSmartPointer<vtkPolyDataNormals>::New();
-    normalGenerator->SetInputData(remesh->GetOutput());
-    normalGenerator->SetOutput(vtkOut);
-    normalGenerator->ComputePointNormalsOn();
-    normalGenerator->ComputeCellNormalsOn();
-    normalGenerator->Update();
-
-    // Remove duplicate vertices
-    vtkNew<vtkCleanPolyData> cleaner;
-    cleaner->SetInputData(vtkOut);
-    cleaner->Update();
-
-    outputMesh_ = VTKToMesh(cleaner->GetOutput());
+    outputMesh_ = ToMesh(remesh->GetOutput());
 }
 
 void ACVD::compute_anisotropic_()
@@ -179,21 +188,7 @@ void ACVD::compute_anisotropic_()
     remesh->GetMetric()->SetGradation(gradation_);
     remesh->Remesh();
 
-    // Convert the vtkSurface back to vtkPolydata, regenerating normals as we go
-    vtkNew<vtkPolyData> vtkOut;
-    auto normalGenerator = vtkSmartPointer<vtkPolyDataNormals>::New();
-    normalGenerator->SetInputData(remesh->GetOutput());
-    normalGenerator->SetOutput(vtkOut);
-    normalGenerator->ComputePointNormalsOn();
-    normalGenerator->ComputeCellNormalsOn();
-    normalGenerator->Update();
-
-    // Remove duplicate vertices
-    vtkNew<vtkCleanPolyData> cleaner;
-    cleaner->SetInputData(vtkOut);
-    cleaner->Update();
-
-    outputMesh_ = VTKToMesh(cleaner->GetOutput());
+    outputMesh_ = ToMesh(remesh->GetOutput());
 }
 
 auto ACVD::mode() const -> ACVD::Mode { return mode_; }

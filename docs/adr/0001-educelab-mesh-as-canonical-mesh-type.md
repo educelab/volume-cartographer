@@ -38,8 +38,10 @@ pass between the two toolkits without conversion.
 - Vertex normals stayed **area-weighted** during the migration, so that textures
   didn't change with it. A later comparison on real meshes (#174) found
   **angle-weighted** normals more accurate, so `CalculateNormals` now uses them,
-  as registration-toolkit does. It keeps its own implementation because
-  libcore's `vertex_normal()` returns NaN at a vertex of a face with no area.
+  as registration-toolkit does, and `ACVD` uses it in place of VTK's normals.
+  `CalculateNormals` keeps its own implementation because libcore's
+  `vertex_normal()` returns NaN at a vertex of a face with no area
+  (educelab/libcore#31).
 - `vc_render` output on `Testing.volpkg` stayed identical to that of the ITK
   version, which is how the migration was checked end to end.
 - smgl node class names, port names and serialized keys don't change, so render
