@@ -52,12 +52,14 @@ endif()
 
 ### Testing ###
 if(VC_BUILD_TESTS)
-    set(test_srcs "")
+    set(test_srcs
+        test/FlatteningNodesTest.cpp
+    )
 
     # Add a test executable for each src
     foreach(src ${test_srcs})
         get_filename_component(filename ${src} NAME_WE)
-        set(testname vc_core_${filename})
+        set(testname vc_graph_${filename})
         add_executable(${testname} ${src})
         target_link_libraries(${testname}
             VC::graph
