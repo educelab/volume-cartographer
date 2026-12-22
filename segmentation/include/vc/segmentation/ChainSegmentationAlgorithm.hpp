@@ -2,6 +2,8 @@
 
 /** @file */
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 
 #include "vc/core/types/BoundingBox.hpp"
@@ -99,6 +101,16 @@ public:
 protected:
     /** Default constructor */
     ChainSegmentationAlgorithm() = default;
+
+    /** @brief Get the slice nearest to a chain's lowest point */
+    static auto StartSlice(const Chain& chain) -> int
+    {
+        const auto it = std::min_element(
+            chain.begin(), chain.end(),
+            [](const auto& a, const auto& b) { return a[2] < b[2]; });
+        return static_cast<int>(std::lround((*it)[2]));
+    }
+
     /** Volume */
     Volume::Pointer vol_;
     /** Seed chain */

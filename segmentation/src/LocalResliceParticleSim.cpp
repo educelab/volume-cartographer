@@ -28,10 +28,7 @@ using std::end;
 
 auto LocalResliceSegmentation::progressIterations() const -> std::size_t
 {
-    auto minZPoint = std::min_element(
-        startingChain_.begin(), startingChain_.end(),
-        [](auto a, auto b) { return a[2] < b[2]; });
-    auto startIndex = static_cast<int>(std::lround((*minZPoint)[2]));
+    const auto startIndex = StartSlice(startingChain_);
     return static_cast<std::size_t>((endIndex_ - startIndex) / stepSize_);
 }
 
@@ -103,10 +100,7 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
     }
 
     // Calculate the starting index
-    auto minZPoint = std::min_element(
-        begin(currentVs), end(currentVs),
-        [](auto a, auto b) { return a[2] < b[2]; });
-    auto startIndex = static_cast<int>(std::lround((*minZPoint)[2]));
+    const auto startIndex = StartSlice(currentVs);
 
     if (endIndex_ <= startIndex) {
         throw std::domain_error("End index <= start index");
