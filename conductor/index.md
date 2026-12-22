@@ -23,6 +23,7 @@ Navigation hub for project context.
 | [Manifold-Safe ACVD Resampling](./tracks/acvd-manifold_20261202/index.md) | Bug | Complete |
 | [ABF UV Overlap Detection and Repair](./tracks/abf-overlap-repair_20261215/index.md) | Feature | Complete |
 | [Adopt educelab::Mesh as the Canonical Mesh Type](./tracks/educelab-mesh_20261221/index.md) | Refactor | Pending |
+| [Remove ITK](./tracks/remove-itk_20261222/index.md) | Refactor | Pending |
 
 ## Getting Started
 

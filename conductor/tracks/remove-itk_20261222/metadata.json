@@ -1,0 +1,20 @@
+{
+  "id": "remove-itk_20261222",
+  "title": "Remove ITK",
+  "type": "refactor",
+  "status": "pending",
+  "created": "2026-12-22T00:00:00Z",
+  "updated": "2026-12-22T00:00:00Z",
+  "phases": {
+    "total": 3,
+    "completed": 0
+  },
+  "tasks": {
+    "total": 11,
+    "completed": 0
+  },
+  "github_issue": 172,
+  "current_phase": null,
+  "current_task": null,
+  "commits": []
+}
