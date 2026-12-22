@@ -320,6 +320,10 @@ auto FindShortestPaths(
     edges.reserve(tfms.size());
     std::unordered_map<Volume::Identifier, std::vector<std::size_t>> adjacent;
     for (const auto& [id, tfm] : tfms) {
+        // Skip transforms without source and target IDs
+        if (tfm->source().empty() or tfm->target().empty()) {
+            continue;
+        }
         const auto idx = edges.size();
         const auto& e =
             edges.emplace_back(Edge{id, tfm, tfm->source(), tfm->target()});
