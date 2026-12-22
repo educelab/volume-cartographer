@@ -338,21 +338,29 @@ auto FindShortestPaths(
     };
     std::vector<Node> nodes;
 
-    // Queue the transforms which start at our source
-    if (const auto it = adjacent.find(src); it != adjacent.end()) {
+    // Queue the unvisited transforms which can be followed from a volume. Each
+    // volume is only expanded once, so later paths to it can't be extended.
+    const auto expand = [&](const Volume::Identifier& vol, std::size_t parent) {
+        const auto it = adjacent.find(vol);
+        if (it == adjacent.end()) {
+            return;
+        }
         for (const auto idx : it->second) {
             auto& e = edges[idx];
-            e.visited = true;
-            if (e.source == src) {
-                nodes.push_back({idx, false, NO_PARENT});
+            if (e.visited) {
+                continue;
             }
+            e.visited = true;
+            nodes.push_back({idx, e.source != vol, parent});
             // A transform from src to itself is queued in both directions
-            if (e.target == src and e.tfm->invertible()) {
-                nodes.push_back({idx, true, NO_PARENT});
+            if (parent == NO_PARENT and e.source == e.target and
+                e.tfm->invertible()) {
+                nodes.push_back({idx, true, parent});
             }
         }
         adjacent.erase(it);
-    }
+    };
+    expand(src, NO_PARENT);
 
     // Convert a node to its ID and transform
     const auto resolve = [&edges](const Node& n) -> NamedTransform {
@@ -372,48 +380,27 @@ auto FindShortestPaths(
 
         // If we've reached the target...
         if (end == tgt) {
-            // Node has no parent, so return original transform
-            if (n.parent == NO_PARENT) {
-                results.push_back(resolve(n));
-                continue;
-            }
-
+            auto [id, tfm] = resolve(n);
             // Node has a parent, so return a composite transform
-            std::vector<std::size_t> path;
-            for (auto i = head; i != NO_PARENT; i = nodes[i].parent) {
-                path.push_back(i);
-            }
-            Transform3D::Identifier id;
-            auto c = CompositeTransform::New();
-            c->source(src);
-            c->target(tgt);
-            for (auto it = path.rbegin(); it != path.rend(); ++it) {
-                const auto [stepId, stepTfm] = resolve(nodes[*it]);
-                if (not id.empty()) {
-                    id += "->";
+            if (n.parent != NO_PARENT) {
+                auto c = CompositeTransform::New();
+                c->source(src);
+                c->target(tgt);
+                c->push_front(tfm);
+                // Iterate path from target to source
+                for (auto i = n.parent; i != NO_PARENT; i = nodes[i].parent) {
+                    const auto [stepId, stepTfm] = resolve(nodes[i]);
+                    id = stepId + "->" + id;
+                    c->push_front(stepTfm);
                 }
-                id += stepId;
-                c->push_back(stepTfm);
+                tfm = c;
             }
-            results.emplace_back(std::move(id), c);
+            results.emplace_back(id, tfm);
             continue;
         }
 
-        // Find the transforms which extend the path. Expanding a volume visits
-        // everything adjacent to it, so later paths to it can't be extended.
-        const auto it = adjacent.find(end);
-        if (it == adjacent.end()) {
-            continue;
-        }
-        for (const auto idx : it->second) {
-            auto& e = edges[idx];
-            if (e.visited) {
-                continue;
-            }
-            e.visited = true;
-            nodes.push_back({idx, e.source != end, head});
-        }
-        adjacent.erase(it);
+        // Find the transforms which extend the path
+        expand(end, head);
     }
 
     return results;

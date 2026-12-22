@@ -165,6 +165,7 @@ TEST(VolumePkg, TransformByComplexPath)
     EXPECT_EQ(tfms[2].first, id2 + "->" + id3 + "->" + id4);
     EXPECT_EQ(tfms[3].first, id6 + "->" + id7 + "->" + id8);
 }
+
 namespace
 {
 // Add an identity transform between two volumes and return its ID
