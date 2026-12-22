@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdint>
 #include <deque>
 #include <iomanip>
@@ -27,10 +28,7 @@ using std::end;
 
 auto LocalResliceSegmentation::progressIterations() const -> std::size_t
 {
-    auto minZPoint = std::min_element(
-        startingChain_.begin(), startingChain_.end(),
-        [](auto a, auto b) { return a[2] < b[2]; });
-    auto startIndex = static_cast<int>(std::floor((*minZPoint)[2]));
+    const auto startIndex = StartSlice(startingChain_);
     return static_cast<std::size_t>((endIndex_ - startIndex) / stepSize_);
 }
 
@@ -102,13 +100,15 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
     }
 
     // Calculate the starting index
-    auto minZPoint = std::min_element(
-        begin(currentVs), end(currentVs),
-        [](auto a, auto b) { return a[2] < b[2]; });
-    auto startIndex = static_cast<int>(std::floor((*minZPoint)[2]));
+    const auto startIndex = StartSlice(currentVs);
 
     if (endIndex_ <= startIndex) {
         throw std::domain_error("End index <= start index");
+    }
+
+    // Move any points that are off the starting slice onto it
+    for (auto& v : currentVs) {
+        v[2] = startIndex;
     }
 
     // Collection to hold all positions
@@ -389,7 +389,15 @@ auto LocalResliceSegmentation::estimate_normal_at_index_(
     double exp0 = std::log10(eigenPairs[0].first);
     double exp1 = std::log10(eigenPairs[1].first);
     if (std::abs(exp0 - exp1) > 2.0) {
-        return eigenPairs[0].second;
+        // The eigenvector is 3D. Drop its z component because the reslice's
+        // x-axis has to stay in the slice plane. Otherwise, positions sampled
+        // along it end up on a different z.
+        auto normal = eigenPairs[0].second;
+        normal[2] = 0;
+        // Use the curve's normal if the eigenvector is mostly along z
+        if (cv::norm(normal) > MIN_IN_PLANE_NORMAL) {
+            return normal;
+        }
     }
     auto tan3d = D1At(currentCurve.points(), index, 3);
     return tan3d.cross(cv::Vec3d{0, 0, 1});

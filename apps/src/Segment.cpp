@@ -1,7 +1,8 @@
-#include <cmath>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <string>
 
 #include <boost/program_options.hpp>
 
@@ -242,23 +243,41 @@ auto main(int argc, char* argv[]) -> int
     // Load the segmentation
     auto masterCloud = seg->getPointSet();
 
-    // Get some info about the cloud, including chain length and z-index's
-    // represented by seg.
     auto chainLength = masterCloud.width();
-    auto minIndex = static_cast<std::size_t>(floor(masterCloud.front()[2]));
-    auto maxIndex = static_cast<std::size_t>(floor(masterCloud.max()[2]));
 
-    // Cache arguments
-    // If no start index is given, our starting path is all of the points
-    // already on the largest slice index
+    // Find the last row on the starting slice. Rows can be more than one slice
+    // apart. If no start index is given, use the last row that isn't null.
+    const auto haveStart = parsed.count("start-index") > 0;
     std::size_t startIndex{0};
-    if (parsed.count("start-index") == 0) {
-        startIndex = maxIndex;
+    if (haveStart) {
+        startIndex = parsed["start-index"].as<std::size_t>();
+    }
+    bool foundStart{false};
+    auto startRow = masterCloud.height();
+    while (startRow > 0) {
+        const auto slice = vs::ChainSegmentationAlgorithm::StartSlice(
+            masterCloud.getRow(--startRow));
+        if (slice < 0) {
+            continue;
+        }
+        const auto z = static_cast<std::size_t>(slice);
+        if (not haveStart or z == startIndex) {
+            startIndex = z;
+            foundStart = true;
+            break;
+        }
+    }
+    if (not foundStart) {
+        std::cerr << "[error]: Segmentation has no points on "
+                  << (haveStart ? "slice " + std::to_string(startIndex)
+                                : "any slice")
+                  << std::endl;
+        return EXIT_FAILURE;
+    }
+    if (not haveStart) {
         std::cout
             << "No starting index given. Defaulting to max Z in point set: "
             << startIndex << std::endl;
-    } else {
-        startIndex = parsed["start-index"].as<std::size_t>();
     }
 
     // Step size
@@ -289,16 +308,10 @@ auto main(int argc, char* argv[]) -> int
 
     // Prepare our clouds
     // Get the upper, immutable cloud
-    vc::OrderedPointSet<cv::Vec3d> immutableCloud;
-    std::size_t pathInCloudIndex = startIndex - minIndex;
-    if (startIndex > minIndex) {
-        immutableCloud = masterCloud.copyRows(0, pathInCloudIndex);
-    } else {
-        immutableCloud.setWidth(masterCloud.width());
-    }
+    auto immutableCloud = masterCloud.copyRows(0, startRow);
 
     // Get the starting path pts.
-    auto segPath = masterCloud.getRow(pathInCloudIndex);
+    auto segPath = masterCloud.getRow(startRow);
 
     // Filter -1 points
     segPath.erase(

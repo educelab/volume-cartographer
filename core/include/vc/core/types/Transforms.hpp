@@ -171,7 +171,15 @@ public:
 
     /** @brief Save a transform to a JSON file */
     static void Save(const filesystem::path& path, const Pointer& transform);
-    /** @brief Load a transform from a JSON file */
+    /**
+     * @brief Load a transform from a JSON file
+     *
+     * The `source` and `target` fields are optional and default to empty
+     * strings.
+     *
+     * @throws std::runtime_error If the file can't be read or isn't a valid
+     * transform. The message includes the file path.
+     */
     static auto Load(const filesystem::path& path) -> Pointer;
 
 protected:

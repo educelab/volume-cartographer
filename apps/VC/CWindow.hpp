@@ -171,7 +171,6 @@ private:
     volcart::Volume::Pointer currentVolume;
 
     int fMinSegIndex;
-    int fMaxSegIndex;
     int fPathOnSliceIndex;
     int fEndTargetOffset{5};
 

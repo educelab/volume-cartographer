@@ -29,6 +29,27 @@ auto LoadMetadata(const fs::path& path) -> nlohmann::ordered_json
     i >> m;
     return m;
 }
+
+// Get a required string field, naming the field in the error if it's missing or
+// isn't a string
+auto RequireString(const nlohmann::ordered_json& meta, const std::string& key)
+    -> std::string
+{
+    if (not meta.contains(key)) {
+        throw std::runtime_error("missing required field '" + key + "'");
+    }
+    if (not meta[key].is_string()) {
+        throw std::runtime_error("field '" + key + "' must be a string");
+    }
+    return meta[key].get<std::string>();
+}
+
+// Get an optional string field. Returns an empty string if it's missing.
+auto OptionalString(const nlohmann::ordered_json& meta, const std::string& key)
+    -> std::string
+{
+    return meta.contains(key) ? RequireString(meta, key) : std::string{};
+}
 }  // namespace
 
 ///////////////////////////////////////
@@ -94,15 +115,11 @@ auto Transform3D::Serialize(const Pointer& transform) -> Metadata
 
 auto Transform3D::Deserialize(const Metadata& meta) -> Pointer
 {
-    if (meta["type"].get<std::string>() != "Transform3D") {
+    if (::RequireString(meta, "type") != "Transform3D") {
         throw std::runtime_error("File not of type: Transform3D");
     }
 
-    if (not meta.contains("transform-type")) {
-        throw std::runtime_error("Unspecified transform type");
-    }
-
-    const auto tfmType = meta["transform-type"].get<std::string>();
+    const auto tfmType = ::RequireString(meta, "transform-type");
     Pointer result;
     if (tfmType == AffineTransform::TYPE) {
         result = AffineTransform::New();
@@ -113,8 +130,9 @@ auto Transform3D::Deserialize(const Metadata& meta) -> Pointer
     } else {
         throw std::runtime_error("Unknown transform type: " + tfmType);
     }
-    result->src_ = meta["source"].get<std::string>();
-    result->tgt_ = meta["target"].get<std::string>();
+    // Only needed to look up a transform by its volumes, not to apply it
+    result->src_ = ::OptionalString(meta, "source");
+    result->tgt_ = ::OptionalString(meta, "target");
     result->from_meta_(meta);
 
     return result;
@@ -127,8 +145,12 @@ void Transform3D::Save(const filesystem::path& path, const Pointer& transform)
 
 auto Transform3D::Load(const filesystem::path& path) -> Pointer
 {
-    const auto meta = ::LoadMetadata(path);
-    return Deserialize(meta);
+    try {
+        return Deserialize(::LoadMetadata(path));
+    } catch (const std::exception& e) {
+        throw std::runtime_error(
+            "Cannot load transform file '" + path.string() + "': " + e.what());
+    }
 }
 
 auto Transform3D::invertible() const -> bool { return false; }
@@ -192,7 +214,7 @@ void AffineTransform::to_meta_(Metadata& meta) { meta["params"] = params_; }
 
 void AffineTransform::from_meta_(const Metadata& meta)
 {
-    params_ = meta["params"].get<Parameters>();
+    params_ = meta.at("params").get<Parameters>();
 }
 
 auto AffineTransform::params() const -> Parameters { return params_; }
@@ -409,7 +431,7 @@ auto CompositeTransform::applyVector(const cv::Vec3d& vector) const -> cv::Vec3d
     for (const auto& t : tfms_) {
         vec = t->applyVector(vec);
     }
-    return vector;
+    return vec;
 }
 
 void CompositeTransform::push_front(const Transform3D::Pointer& t)
@@ -518,7 +540,7 @@ void CompositeTransform::to_meta_(Metadata& meta)
 void CompositeTransform::from_meta_(const Metadata& meta)
 {
     tfms_.clear();
-    for (const auto& m : meta["transform-stack"]) {
+    for (const auto& m : meta.at("transform-stack")) {
         push_back(Deserialize(m));
     }
 }

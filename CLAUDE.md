@@ -23,7 +23,7 @@ git clang-format develop
 ```
 
 - `-DVC_BUILD_GUI=OFF` drops the Qt6 requirement along with the GUI apps and `vc_volume_server`/`vc_volume_client`. Other options are at the top of `CMakeLists.txt`.
-- On macOS, `brew bundle` installs the dependencies. `opencv@4` is keg-only, so also pass `-DCMAKE_PREFIX_PATH="$(brew --prefix opencv@4)"`.
+- On macOS, `brew bundle` installs the dependencies.
 - ITK, VTK 9, OpenCV, smgl and libcore must already be installed. If they aren't, build in the CI image, `ghcr.io/educelab/ci-docker:static.13.0`. It lacks smgl and libcore, so first run the "Install smgl and libcore" step from `.github/workflows/unit_tests.yml`.
 - OpenABF, ACVD, bvh, indicators and googletest are fetched at configure time. All but googletest are pinned in `cmake/Build*.cmake`.
 

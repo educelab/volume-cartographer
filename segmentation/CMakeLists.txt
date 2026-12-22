@@ -76,6 +76,7 @@ set(test_srcs
     test/IntensityMapTest.cpp
     test/LocalResliceParticleSimTest.cpp
     test/OpticalFlowSegmentationTest.cpp
+    test/ThinnedFloodFillSegmentationTest.cpp
 )
 
 # Add a test executable for each src

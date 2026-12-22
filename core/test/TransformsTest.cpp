@@ -1,7 +1,13 @@
+#include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
+#include <fstream>
 #include <limits>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "vc/core/types/Mesh.hpp"
 #include "vc/core/types/PerPixelMap.hpp"
@@ -603,6 +609,29 @@ TEST(Transforms, CompositeApply)
     SmallOrClose(result, {-5., 10., 0.});
 }
 
+TEST(Transforms, CompositeApplyVector)
+{
+    // Scale, rotate, then translate (which shouldn't affect vectors)
+    auto tfm = CompositeTransform::New();
+    auto affine = AffineTransform::New();
+    affine->scale(5);
+    tfm->push_back(affine);
+    affine->reset();
+    affine->rotate(90, 0, 0, 1);
+    tfm->push_back(affine);
+    affine->reset();
+    affine->translate(0, 10, 0);
+    tfm->push_back(affine);
+
+    SmallOrClose(tfm->applyVector({0, 1, 0}), {-5., 0., 0.});
+    SmallOrClose(tfm->applyUnitVector({0, 1, 0}), {-1., 0., 0.});
+
+    // Should match the equivalent single transform
+    tfm->simplify();
+    ASSERT_EQ(tfm->size(), 1);
+    SmallOrClose(tfm->applyVector({0, 1, 0}), {-5., 0., 0.});
+}
+
 TEST(Transforms, CompositeExplicitInvert)
 {
     auto tfm = CompositeTransform::New();
@@ -730,4 +759,80 @@ TEST(Transforms, PerPixelMapClearanceIsRemeasured)
     const auto same = ApplyTransform(ppm, inPlane).clearanceMap();
     EXPECT_FLOAT_EQ(same.at<cv::Vec2f>(0, 0)[0], 2.F);
     EXPECT_FLOAT_EQ(same.at<cv::Vec2f>(0, 0)[1], 3.F);
+}
+
+//////////////////////////////////////////////
+///////////// Loading JSON files /////////////
+//////////////////////////////////////////////
+
+namespace
+{
+// Write a transform JSON file for a test to load
+auto WriteTransformFile(const std::string& name, const std::string& json)
+    -> fs::path
+{
+    const fs::path path{"vc_core_Transforms_" + name + ".json"};
+    std::ofstream file{path.string()};
+    file << json;
+    return path;
+}
+
+// Load a file which should fail and return the error message
+auto LoadError(const fs::path& path) -> std::string
+{
+    try {
+        Transform3D::Load(path);
+    } catch (const std::runtime_error& e) {
+        return e.what();
+    }
+    ADD_FAILURE() << "Expected an error when loading " << path;
+    return {};
+}
+}  // namespace
+
+TEST(Transforms, LoadWithoutSourceAndTarget)
+{
+    const auto path = WriteTransformFile("NoSourceTarget", R"({
+        "type": "Transform3D",
+        "transform-type": "AffineTransform",
+        "params": [[2.0, 0.0, 0.0, 0.0],
+                   [0.0, 2.0, 0.0, 0.0],
+                   [0.0, 0.0, 2.0, 0.0],
+                   [0.0, 0.0, 0.0, 1.0]]
+    })");
+
+    const auto tfm = Transform3D::Load(path);
+    EXPECT_EQ(tfm->source(), "");
+    EXPECT_EQ(tfm->target(), "");
+    EXPECT_EQ(tfm->applyPoint({1, 2, 3}), cv::Vec3d(2, 4, 6));
+}
+
+TEST(Transforms, LoadErrorsNameFileAndField)
+{
+    using ::testing::AllOf;
+    using ::testing::HasSubstr;
+
+    // Name, file contents, and the field the error should mention
+    const std::vector<std::array<std::string, 3>> cases{
+        {"NoType", R"({"transform-type": "IdentityTransform"})", "'type'"},
+        {"NoTransformType", R"({"type": "Transform3D"})", "'transform-type'"},
+        {"NoParams",
+         R"({"type": "Transform3D", "transform-type": "AffineTransform"})",
+         "'params'"},
+        // Optional field with the wrong type
+        {"BadSource", R"({
+            "type": "Transform3D",
+            "transform-type": "IdentityTransform",
+            "source": 1
+        })",
+         "'source'"}};
+    for (const auto& [name, json, field] : cases) {
+        const auto path = WriteTransformFile(name, json);
+        EXPECT_THAT(
+            LoadError(path), AllOf(HasSubstr(path.string()), HasSubstr(field)));
+    }
+
+    // Unreadable file
+    const fs::path path{"vc_core_Transforms_DoesNotExist.json"};
+    EXPECT_THAT(LoadError(path), HasSubstr(path.string()));
 }

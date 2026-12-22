@@ -1,9 +1,11 @@
 #include "vc/segmentation/OpticalFlowSegmentation.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <iomanip>
 #include <limits>
 #include <map>
+#include <stdexcept>
 #include <tuple>
 #include <opencv2/core.hpp>
 #include <opencv2/highgui.hpp>
@@ -33,15 +35,6 @@ using Status = OpticalFlowSegmentation::Status;
 // estimating the 2D normal to the curve in the z plane
 namespace
 {
-template <class Iterable, typename RetType = int>
-auto minimum_elem(const Iterable& iterable, std::size_t elem = 2) -> RetType
-{
-    auto it = std::min_element(
-        std::begin(iterable), std::end(iterable),
-        [elem](const auto& a, const auto& b) { return a[elem] < b[elem]; });
-    return static_cast<RetType>((*it)[elem]);
-}
-
 auto Estimate2DNormalAtIndex(const FittedCurve& curve, const std::size_t index)
     -> cv::Vec2f
 {
@@ -371,10 +364,7 @@ void OpticalFlowSegmentation::setDumpVis(const bool b) { dumpVis_ = b; }
 
 auto OpticalFlowSegmentation::progressIterations() const -> std::size_t
 {
-    const auto minZPoint = std::min_element(
-        startingChain_.begin(), startingChain_.end(),
-        [](const auto& a, const auto& b) { return a[2] < b[2]; });
-    const auto startIndex = static_cast<int>(std::floor((*minZPoint)[2]));
+    const auto startIndex = StartSlice(startingChain_);
     return static_cast<std::size_t>((endIndex_ - startIndex) / stepSize_);
 }
 
@@ -526,10 +516,13 @@ auto OpticalFlowSegmentation::compute() -> PointSet
     progressStarted();
 
     // Calculate the starting index
-    auto startIndexChain = minimum_elem(startingChain_);
+    auto startIndexChain = StartSlice(startingChain_);
+    if (startIndexChain == endIndex_) {
+        throw std::domain_error("End index == start index");
+    }
     int startIndexResegChain{-1};
     if (not resegStartingChain_.empty()) {
-        startIndexResegChain = minimum_elem(resegStartingChain_);
+        startIndexResegChain = StartSlice(resegStartingChain_);
     }
 
     // Determine propagation direction
