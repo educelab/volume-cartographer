@@ -3,6 +3,7 @@
 **ID:** remove-itk_20261222
 **Status:** Complete
 **GitHub Issue:** [#172](https://github.com/educelab/volume-cartographer/issues/172)
+**Pull Request:** [#191](https://github.com/educelab/volume-cartographer/pull/191)
 
 ## Documents
 
