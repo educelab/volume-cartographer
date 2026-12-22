@@ -819,6 +819,25 @@ TEST(Transforms, LoadErrorsNameFileAndField)
         {"NoParams",
          R"({"type": "Transform3D", "transform-type": "AffineTransform"})",
          "'params'"},
+        // Not a 4x4 matrix
+        {"EmptyParams", R"({
+            "type": "Transform3D",
+            "transform-type": "AffineTransform",
+            "params": []
+        })",
+         "'params'"},
+        {"ThreeRowParams", R"({
+            "type": "Transform3D",
+            "transform-type": "AffineTransform",
+            "params": [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]]
+        })",
+         "'params'"},
+        {"ThreeColumnParams", R"({
+            "type": "Transform3D",
+            "transform-type": "AffineTransform",
+            "params": [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]]
+        })",
+         "'params'"},
         // Optional field with the wrong type
         {"BadSource", R"({
             "type": "Transform3D",

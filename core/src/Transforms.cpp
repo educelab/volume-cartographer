@@ -1,6 +1,8 @@
 #include "vc/core/types/Transforms.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <fstream>
 #include <iomanip>
 #include <stdexcept>
@@ -53,6 +55,12 @@ auto OptionalString(const nlohmann::ordered_json& meta, const std::string& key)
     -> std::string
 {
     return meta.contains(key) ? RequireString(meta, key) : std::string{};
+}
+
+// Whether a value is an array of N elements
+auto IsArrayOf(const nlohmann::ordered_json& value, const std::size_t n) -> bool
+{
+    return value.is_array() and value.size() == n;
 }
 }  // namespace
 
@@ -218,7 +226,15 @@ void AffineTransform::to_meta_(Metadata& meta) { meta["params"] = params_; }
 
 void AffineTransform::from_meta_(const Metadata& meta)
 {
-    params_ = meta.at("params").get<Parameters>();
+    // Conversion to a matrix doesn't check the bounds
+    const auto& params = meta.at("params");
+    if (not ::IsArrayOf(params, 4) or
+        not std::all_of(params.begin(), params.end(), [](const auto& row) {
+            return ::IsArrayOf(row, 4);
+        })) {
+        throw std::runtime_error("field 'params' must be a 4x4 matrix");
+    }
+    params_ = params.get<Parameters>();
 }
 
 auto AffineTransform::params() const -> Parameters { return params_; }
