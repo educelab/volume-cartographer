@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <iomanip>
 #include <limits>
@@ -29,7 +31,8 @@ using std::end;
 auto LocalResliceSegmentation::progressIterations() const -> std::size_t
 {
     const auto startIndex = StartSlice(startingChain_);
-    return static_cast<std::size_t>((endIndex_ - startIndex) / stepSize_);
+    return static_cast<std::size_t>(
+        std::abs(endIndex_ - startIndex) / stepSize_);
 }
 
 void LocalResliceSegmentation::setTargetZIndex(int z) { endIndex_ = z; }
@@ -73,18 +76,36 @@ void LocalResliceSegmentation::setConsiderPrevious(bool b)
 
 auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
 {
-    // reset progress
+    check_step_size_();
+
+    // Reset progress and status
     progressStarted();
+    status_ = Status::Success;
 
     // Duplicate the starting chain
     auto currentVs = startingChain_;
 
-    // Update the user-defined boundary
-    bb_.setUpperBoundByIndex(2, endIndex_ + 1);
+    // Calculate the starting index and direction
+    const auto startIndex = StartSlice(currentVs);
+    if (endIndex_ == startIndex) {
+        throw std::domain_error("End index == start index");
+    }
+    const auto backwards = endIndex_ < startIndex;
+    const auto direction = backwards ? -1 : 1;
+
+    // Limit the user-defined boundary to the target slice
+    auto bounds = bb_;
+    if (backwards) {
+        bounds.setLowerBoundByIndex(
+            2, std::max<double>(bounds.getLowerBoundByIndex(2), endIndex_));
+    } else {
+        bounds.setUpperBoundByIndex(
+            2, std::min<double>(bounds.getUpperBoundByIndex(2), endIndex_ + 1));
+    }
 
     // Check that incoming points are all within bounds
-    if (std::any_of(begin(currentVs), end(currentVs), [this](auto v) {
-            return !bb_.isInBounds(v) || !vol_->isInBounds(v);
+    if (std::any_of(begin(currentVs), end(currentVs), [&](auto v) {
+            return !bounds.isInBounds(v) || !vol_->isInBounds(v);
         })) {
         status_ = Status::ReturnedEarly;
         progressComplete();
@@ -99,13 +120,6 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
         fs::create_directory(wholeChainDir);
     }
 
-    // Calculate the starting index
-    const auto startIndex = StartSlice(currentVs);
-
-    if (endIndex_ <= startIndex) {
-        throw std::domain_error("End index <= start index");
-    }
-
     // Move any points that are off the starting slice onto it
     for (auto& v : currentVs) {
         v[2] = startIndex;
@@ -113,14 +127,16 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
 
     // Collection to hold all positions
     std::vector<std::vector<Voxel>> points;
-    points.reserve(
-        (endIndex_ - startIndex + 1) / static_cast<std::uint64_t>(stepSize_));
+    points.reserve(progressIterations() + 1);
     points.push_back(currentVs);
 
     // Iterate over z-slices
-    auto stepSize = static_cast<int>(stepSize_);
+    const auto stepSize = static_cast<int>(stepSize_);
     std::size_t iteration{0};
-    for (int zIndex = startIndex; zIndex < endIndex_; zIndex += stepSize) {
+    for (int zIndex = startIndex; std::abs(endIndex_ - zIndex) >= stepSize;
+         zIndex += direction * stepSize) {
+        const auto nextZIndex = zIndex + direction * stepSize;
+
         // Update progress
         progressUpdated(iteration++);
 
@@ -157,10 +173,12 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
         reslices.reserve(currentCurve.size());
         // XXX DEBUG
         for (int i = 0; i < int(currentCurve.size()); ++i) {
-            // Estimate normal and reslice along it
+            // Estimate normal and reslice along it. The reslice's y-axis points
+            // toward the next slice, so the next position is always below.
             const auto normal = estimate_normal_at_index_(currentCurve, i);
             const auto reslice = vol_->reslice(
-                currentCurve(i), normal, {0, 0, 1}, resliceSize_, resliceSize_);
+                currentCurve(i), normal, {0, 0, static_cast<double>(direction)},
+                resliceSize_, resliceSize_);
             reslices.push_back(reslice);
             auto resliceIntensities = reslice.sliceData();
 
@@ -202,7 +220,7 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
             nextVs.push_back(nextPositions[i].front());
             maps[i].setChosenMaximaIndex(0);
         }
-        FittedCurve nextCurve(nextVs, zIndex + 1);
+        FittedCurve nextCurve(nextVs, nextZIndex);
 
         // Calculate energy of the current curve
         double minEnergy = std::numeric_limits<double>::max();
@@ -257,7 +275,7 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
                     std::vector<Voxel> combVs(begin(nextVs), end(nextVs));
                     combVs[maxDiffIdx] = nextPositions[maxDiffIdx].front();
                     nextPositions[maxDiffIdx].pop_front();
-                    FittedCurve combCurve(combVs, zIndex + 1);
+                    FittedCurve combCurve(combVs, nextZIndex);
 
                     // Found a new optimum?
                     double newE = EnergyMetrics::TotalEnergy(
@@ -317,11 +335,11 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
 
         // Check if any points in nextVs are outside volume boundaries. If so,
         // stop iterating and dump the resulting pointcloud.
-        if (std::any_of(begin(nextVs), end(nextVs), [this](auto v) {
-                return !bb_.isInBounds(v) || !vol_->isInBounds(v);
+        if (std::any_of(begin(nextVs), end(nextVs), [&](auto v) {
+                return !bounds.isInBounds(v) || !vol_->isInBounds(v);
             })) {
             status_ = Status::ReturnedEarly;
-            return create_final_pointset_(points);
+            break;
         }
 
         /////////////////////////////////////////////////////////
@@ -329,8 +347,8 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
         if (visualize_) {
             // Since points can change due to 2nd deriv optimization after main
             // optimization, refit a curve and draw that
-            FittedCurve newChain(nextVs, zIndex + 1);
-            auto chain = draw_particle_on_slice_(newChain, zIndex + 1);
+            FittedCurve newChain(nextVs, nextZIndex);
+            auto chain = draw_particle_on_slice_(newChain, nextZIndex);
             cv::namedWindow("Next curve", cv::WINDOW_NORMAL);
             cv::imshow("Next curve", chain);
             cv::waitKey(0);
@@ -371,7 +389,10 @@ auto LocalResliceSegmentation::compute() -> LocalResliceSegmentation::PointSet
     // Update progress
     progressComplete();
 
-    // 6. Output final mesh
+    // 6. Output final mesh, with rows in ascending z
+    if (backwards) {
+        std::reverse(points.begin(), points.end());
+    }
     return create_final_pointset_(points);
 }
 
@@ -410,8 +431,7 @@ auto LocalResliceSegmentation::create_final_pointset_(
     auto rows = points.size();
     auto cols = points[0].size();
     std::vector<cv::Vec3d> tempRow;
-    result_.clear();
-    result_.setWidth(cols);
+    result_ = PointSet(cols);
 
     for (std::size_t i = 0; i < rows; ++i) {
         for (std::size_t j = 0; j < cols; ++j) {

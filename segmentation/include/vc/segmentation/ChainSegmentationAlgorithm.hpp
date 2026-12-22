@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
+#include <stdexcept>
 
 #include "vc/core/types/BoundingBox.hpp"
 #include "vc/core/types/Mixins.hpp"
@@ -84,7 +86,7 @@ public:
     /** @brief Set the propagation step size
      *
      * Typically the expected unit distance between each output iteration in
-     * voxel units.
+     * voxel units. Must be at least 1. Fractions are dropped.
      */
     void setStepSize(double s) { stepSize_ = s; }
     /**@}*/
@@ -115,6 +117,15 @@ public:
     }
 
 protected:
+    /** @brief Throw if the step is below 1 or too large for a slice index */
+    void check_step_size_() const
+    {
+        if (not(stepSize_ >= 1 and
+                stepSize_ <= std::numeric_limits<int>::max())) {
+            throw std::domain_error("Step size out of range");
+        }
+    }
+
     /** Default constructor */
     ChainSegmentationAlgorithm() = default;
     /** Volume */

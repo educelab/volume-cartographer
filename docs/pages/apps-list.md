@@ -166,6 +166,25 @@ a new segmentation in the main `VC` GUI, then use this tool to propagate the
 result to new slices. Includes the Thinned Flood Fill algorithm, which is not 
 yet available in the GUI.
 
+Choose the algorithm with `--method`:
+- `LRPS`: Local Reslice Particle Simulation
+- `OFS`: Optical Flow Segmentation
+- `TFF`: Thinned Flood Fill. Only segments forward, and writes its result to 
+  `pointset.vcps` in the current directory instead of the segmentation.
+
+```shell
+# Forward from the last segmented slice to slice 200
+vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --end-index 200
+
+# Backward from slice 100 to slice 50. Backward runs need a start index.
+vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --start-index 100 --end-index 50
+```
+
+An LRPS or OFS run only lines up with the existing segmentation at the start index. 
+Every existing slice past the start, in the direction of the run, is removed, 
+including slices beyond the end index. In the backward example above, slices 
+below 50 are removed and slices above 100 are kept.
+
 ## vc_convert_pointset
 Convert a Volume Cartographer point cloud file (`.vcps`) to a mesh file 
 (PLY/OBJ). Does not perform triangulation.

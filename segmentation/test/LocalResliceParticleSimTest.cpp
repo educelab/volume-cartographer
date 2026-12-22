@@ -1,10 +1,16 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 #include "vc/core/types/VolumePkg.hpp"
 #include "vc/segmentation/LocalResliceParticleSim.hpp"
+#include "vc/testing/TestingUtils.hpp"
 
 using namespace volcart::segmentation;
 
@@ -248,6 +254,187 @@ TEST_F(LocalResliceSegmentationFix, OffSliceSeedPoints)
         for (const auto& pt : result.getRow(row)) {
             ASSERT_EQ(pt[2], startIndex + static_cast<int>(row));
         }
+    }
+}
+
+// Runs in both directions, without the ground truth
+class LocalResliceDirectionFix : public LocalResliceSegmentationFix
+{
+public:
+    using Chain = LocalResliceSegmentation::Chain;
+    using PointSet = LocalResliceSegmentation::PointSet;
+    using Status = LocalResliceSegmentation::Status;
+
+    // The test seed, moved to a slice
+    auto seedAt(double z) -> Chain
+    {
+        auto seed = pkg_.segmentation("starting-path")->getPointSet().getRow(0);
+        for (auto& pt : seed) {
+            pt[2] = z;
+        }
+        return seed;
+    }
+
+    auto run(
+        const volcart::Volume::Pointer& volume,
+        const Chain& seed,
+        int target,
+        int step = 1) -> PointSet
+    {
+        segmenter_.setVolume(volume);
+        segmenter_.setMaterialThickness(pkg_.materialThickness());
+        segmenter_.setChain(seed);
+        segmenter_.setTargetZIndex(target);
+        segmenter_.setStepSize(step);
+        return segmenter_.compute();
+    }
+
+    // The z of each row. Fails if a row's points aren't on the same slice.
+    static auto Slices(const PointSet& ps) -> std::vector<double>
+    {
+        std::vector<double> slices;
+        for (std::size_t r = 0; r < ps.height(); ++r) {
+            const auto row = ps.getRow(r);
+            for (const auto& pt : row) {
+                EXPECT_EQ(pt[2], row[0][2]);
+            }
+            slices.push_back(row[0][2]);
+        }
+        return slices;
+    }
+
+    static auto Range(int first, int last, int step = 1) -> std::vector<double>
+    {
+        std::vector<double> slices;
+        for (int z = first; z <= last; z += step) {
+            slices.push_back(z);
+        }
+        return slices;
+    }
+};
+
+// Rows are in ascending z, one step apart, and include the starting chain.
+// One segmenter is used for every run, so no run can affect the next.
+TEST_F(LocalResliceDirectionFix, ReturnsEverySliceInRun)
+{
+    struct Case {
+        int start, target, step;
+        std::vector<double> expected;
+    };
+    const std::vector<Case> cases{
+        {60, 70, 1, Range(60, 70)},
+        {70, 60, 1, Range(60, 70)},
+        {60, 70, 2, Range(60, 70, 2)},
+        {70, 60, 2, Range(60, 70, 2)},
+        // The last step stops short of a target that isn't on a step
+        {60, 70, 3, Range(60, 69, 3)},
+        {70, 60, 3, Range(61, 70, 3)},
+        {60, 58, 5, {60}},
+        // Up to the edges of the volume
+        {4, 0, 1, Range(0, 4)},
+        {178, 182, 1, Range(178, 182)},
+    };
+    for (const auto& c : cases) {
+        SCOPED_TRACE(
+            std::to_string(c.start) + " to " + std::to_string(c.target) +
+            ", step " + std::to_string(c.step));
+        const auto seed = seedAt(c.start);
+        const auto result = run(pkg_.volume(), seed, c.target, c.step);
+        EXPECT_EQ(Slices(result), c.expected);
+        EXPECT_EQ(segmenter_.getStatus(), Status::Success);
+        EXPECT_EQ(
+            segmenter_.progressIterations(),
+            std::abs(c.target - c.start) / c.step);
+
+        const auto startRow = c.start < c.target ? 0 : result.height() - 1;
+        EXPECT_EQ(result.getRow(startRow), seed);
+    }
+}
+
+TEST_F(LocalResliceDirectionFix, StopsAtVolumeBounds)
+{
+    const auto last = pkg_.volume()->numSlices() - 1;
+    EXPECT_EQ(
+        Slices(run(pkg_.volume(), seedAt(last - 2), last + 5)),
+        Range(last - 2, last));
+    EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
+    EXPECT_EQ(Slices(run(pkg_.volume(), seedAt(2), -5)), Range(0, 2));
+    EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
+
+    // The status is for the latest run
+    run(pkg_.volume(), seedAt(5), 4);
+    EXPECT_EQ(segmenter_.getStatus(), Status::Success);
+}
+
+TEST_F(LocalResliceDirectionFix, StopsAtUserBounds)
+{
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setMaterialThickness(pkg_.materialThickness());
+    auto bounds = pkg_.volume()->bounds();
+    bounds.setLowerBoundByIndex(2, 58);
+    bounds.setUpperBoundByIndex(2, 63);
+    segmenter_.setBounds(bounds);
+    segmenter_.setChain(seedAt(60));
+
+    segmenter_.setTargetZIndex(50);
+    EXPECT_EQ(Slices(segmenter_.compute()), Range(58, 60));
+    EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
+
+    segmenter_.setTargetZIndex(70);
+    EXPECT_EQ(Slices(segmenter_.compute()), Range(60, 62));
+    EXPECT_EQ(segmenter_.getStatus(), Status::ReturnedEarly);
+}
+
+TEST_F(LocalResliceDirectionFix, RejectsStepsBelowOne)
+{
+    segmenter_.setVolume(pkg_.volume());
+    segmenter_.setChain(seedAt(60));
+    for (const auto target : {50, 70}) {
+        segmenter_.setTargetZIndex(target);
+        for (const auto step : {0.5, 0., -1.}) {
+            SCOPED_TRACE(step);
+            segmenter_.setStepSize(step);
+            EXPECT_THROW(segmenter_.compute(), std::domain_error);
+        }
+    }
+}
+
+TEST_F(LocalResliceDirectionFix, TargetEqualsStart)
+{
+    EXPECT_THROW(run(pkg_.volume(), seedAt(5), 5), std::domain_error);
+}
+
+// Running backward through a flipped volume follows the same path as running
+// forward through the original
+TEST_F(LocalResliceDirectionFix, BackwardMirrorsForward)
+{
+    const auto volume = pkg_.volume();
+    const auto last = volume->numSlices() - 1;
+    const auto flipped = volcart::testing::MakeVolume(
+        "LRPSTest_FlippedVolume", volume->sliceWidth(), volume->sliceHeight(),
+        volume->numSlices(), [&](int x, int y, int z) {
+            return volume->intensityAt(x, y, last - z);
+        });
+    flipped->setVoxelSize(volume->voxelSize());
+
+    for (const auto step : {1, 2}) {
+        SCOPED_TRACE("step " + std::to_string(step));
+        const auto forward = run(volume, seedAt(20), 100, step);
+        const auto backward = run(flipped, seedAt(last - 20), last - 100, step);
+        ASSERT_EQ(Slices(forward), Range(20, 100, step));
+        ASSERT_EQ(Slices(backward), Range(last - 100, last - 20, step));
+
+        double maxError{0};
+        for (std::size_t r = 0; r < forward.height(); ++r) {
+            const auto a = forward.getRow(r);
+            const auto b = backward.getRow(backward.height() - 1 - r);
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                maxError = std::max(
+                    maxError, std::hypot(a[i][0] - b[i][0], a[i][1] - b[i][1]));
+            }
+        }
+        // Rounding differences can grow to about 1e-5 voxels
+        EXPECT_LT(maxError, 1e-3);
     }
 }
 

@@ -550,6 +550,7 @@ auto OpticalFlowSegmentation::compute() -> PointSet
     if (endIndex_ < 0) {
         throw std::domain_error("End index out of the volume");
     }
+    check_step_size_();
 
     const ScopedMaxThreads threadLimit(maxThreads_);
 
@@ -829,7 +830,8 @@ auto OpticalFlowSegmentation::run_ofs_(
     RawPointSet points;
 
     // Padding for reporting/debugvis
-    const int padding = vol_->numSlices();
+    const auto padding =
+        static_cast<int>(std::to_string(vol_->numSlices() - 1).size());
 
     // Calculate the direction-aware step size (+forward, -backward)
     const auto dir = backwards ? -1 : 1;
