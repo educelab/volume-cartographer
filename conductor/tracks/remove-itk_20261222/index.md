@@ -1,7 +1,7 @@
 # Track: Remove ITK
 
 **ID:** remove-itk_20261222
-**Status:** Pending
+**Status:** Complete
 **GitHub Issue:** [#172](https://github.com/educelab/volume-cartographer/issues/172)
 
 ## Documents
@@ -11,8 +11,8 @@
 
 ## Progress
 
-- Phases: 0/3 complete
-- Tasks: 0/11 complete
+- Phases: 3/3 complete
+- Tasks: 11/11 complete
 
 ## Quick Links
 

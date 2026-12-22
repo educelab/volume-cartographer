@@ -9,7 +9,7 @@
 | [x] | acvd-manifold_20261202 | Manifold-Safe ACVD Resampling | 2026-12-02 | 2026-12-17 |
 | [x] | abf-overlap-repair_20261215 | ABF UV Overlap Detection and Repair | 2026-12-15 | 2026-12-15 |
 | [x] | educelab-mesh_20261221 | Adopt educelab::Mesh as the Canonical Mesh Type | 2026-12-21 | 2026-12-21 |
-| [ ] | remove-itk_20261222 | Remove ITK | 2026-12-22 | 2026-12-22 |
+| [x] | remove-itk_20261222 | Remove ITK | 2026-12-22 | 2026-12-22 |
 
 ## Dependency Order
 

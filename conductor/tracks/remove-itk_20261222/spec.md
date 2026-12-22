@@ -3,7 +3,7 @@
 **Track ID:** remove-itk_20261222
 **Type:** Refactor
 **Created:** 2026-12-22
-**Status:** Draft
+**Status:** Complete
 **GitHub Issue:** #172
 
 ## Summary
@@ -27,24 +27,24 @@ matter, we'll add our own format for them later.
 
 ## Acceptance Criteria
 
-- [ ] `ProjectMesh::setTransform()` takes a `Transform3D::Pointer`. It maps the
+- [x] `ProjectMesh::setTransform()` takes a `Transform3D::Pointer`. It maps the
       target pixel `(x, y, 0)` to a texture pixel. The direction is the same as
       before. A transform that moves pixels out of z = 0 is an error.
-- [ ] `ProjectMesh::setUseInverseTransform()` and the ITK type aliases are
+- [x] `ProjectMesh::setUseInverseTransform()` and the ITK type aliases are
       removed. Callers invert the transform themselves.
-- [ ] `vc_project_mesh --tfm` reads a `Transform3D` JSON file. `--inverse` works
+- [x] `vc_project_mesh --tfm` reads a `Transform3D` JSON file. `--inverse` works
       for all three transform types.
-- [ ] `vc_transform_mesh --input-tfm` and `--output-tfm` read and write
+- [x] `vc_transform_mesh --input-tfm` and `--output-tfm` read and write
       `Transform3D` JSON. The translate and scale options give the same vertices
       as before, with and without `--scale-precompose`.
-- [ ] `vc_transform_mesh` transforms normals along with the vertices.
-- [ ] A file that isn't a `Transform3D` JSON file, such as a `.tfm`, stops both
+- [x] `vc_transform_mesh` transforms normals along with the vertices.
+- [x] A file that isn't a `Transform3D` JSON file, such as a `.tfm`, stops both
       tools with an error that names the file. `--inverse` without `--tfm` is an
       error.
-- [ ] No source, build file, installed package config, Brewfile entry or
+- [x] No source, build file, installed package config, Brewfile entry or
       dependency list mentions ITK. ADRs, finished tracks and notes on where test
       data came from can.
-- [ ] volume-cartographer builds, passes its tests and installs on a machine
+- [x] volume-cartographer builds, passes its tests and installs on a machine
       without ITK, and a small project can use the installed package.
 
 ## Dependencies
