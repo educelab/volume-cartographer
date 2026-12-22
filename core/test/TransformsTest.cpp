@@ -881,3 +881,44 @@ TEST(Transforms, SimplifyEmptyComposite)
     tfm->simplify();
     EXPECT_EQ(tfm->size(), 0U);
 }
+
+TEST(Transforms, CompositeInvert)
+{
+    const auto tfm = CompositeTransform::New();
+    tfm->source("a");
+    tfm->target("b");
+    const auto affine = AffineTransform::New();
+    affine->translate(1, 2, 3);
+    tfm->push_back(affine);
+    tfm->push_back(IdentityTransform::New());
+    affine->reset();
+    affine->scale(2, 3, 4);
+    affine->rotate(30, 0, 0, 1);
+    tfm->push_back(affine);
+
+    ASSERT_TRUE(tfm->invertible());
+    const auto inv = tfm->invert();
+    EXPECT_EQ(inv->type(), CompositeTransform::TYPE);
+    EXPECT_EQ(inv->source(), "b");
+    EXPECT_EQ(inv->target(), "a");
+
+    // Undoes the transform in both directions
+    const cv::Vec3d pt{5, -6, 7};
+    EXPECT_LT(cv::norm(inv->applyPoint(tfm->applyPoint(pt)) - pt), 1e-9);
+    EXPECT_LT(cv::norm(tfm->applyPoint(inv->applyPoint(pt)) - pt), 1e-9);
+    EXPECT_LT(cv::norm(inv->applyVector(tfm->applyVector(pt)) - pt), 1e-9);
+
+    // One flat transform is enough to block it
+    affine->reset();
+    affine->scale(1, 0, 1);
+    tfm->push_back(affine);
+    EXPECT_FALSE(tfm->invertible());
+    EXPECT_THROW(auto t = tfm->invert(), std::runtime_error);
+}
+
+TEST(Transforms, EmptyCompositeInvert)
+{
+    const auto tfm = CompositeTransform::New();
+    ASSERT_TRUE(tfm->invertible());
+    EXPECT_EQ(tfm->invert()->applyPoint({1, 2, 3}), cv::Vec3d(1, 2, 3));
+}

@@ -17,7 +17,7 @@ build and docs. One PR.
 - [x] Task 1.1: Save baselines from `develop`: `vc_project_mesh` PPMs with no transform, with an affine and with its inverse, and `vc_transform_mesh` meshes for translate, scale and `--scale-precompose`
 - [x] Task 1.2: Write failing `ProjectMeshTest` cases: an identity matches no transform when the PPM and texture are the same size, a translation shifts the mapping by whole pixels in the right direction, and transforms that leave z = 0 are refused
 - [x] Task 1.3: Change `ProjectMesh` to `Transform3D`, remove `setUseInverseTransform()` and initialize `useFirstIntersection_`
-- [x] Task 1.4: Change `vc_project_mesh` to load JSON, invert through `simplify()`, and report errors cleanly
+- [x] Task 1.4: Change `vc_project_mesh` to load JSON, support `--inverse` for every type, and report errors cleanly
 
 ### Verification
 

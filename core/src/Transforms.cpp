@@ -439,6 +439,28 @@ auto CompositeTransform::clone() const -> Transform3D::Pointer
 
 void CompositeTransform::reset() { tfms_.clear(); }
 
+auto CompositeTransform::invertible() const -> bool
+{
+    return std::all_of(tfms_.begin(), tfms_.end(), [](const auto& t) {
+        return t->invertible();
+    });
+}
+
+auto CompositeTransform::invert() const -> Transform3D::Pointer
+{
+    if (not invertible()) {
+        // Throws the standard error
+        return Transform3D::invert();
+    }
+    auto ret = New();
+    ret->source(target());
+    ret->target(source());
+    for (const auto& t : tfms_) {
+        ret->tfms_.push_front(t->invert());
+    }
+    return ret;
+}
+
 auto CompositeTransform::applyPoint(const cv::Vec3d& point) const -> cv::Vec3d
 {
     auto pt = point;

@@ -17,26 +17,6 @@ namespace fs = vc::filesystem;
 namespace vct = vc::texturing;
 namespace po = boost::program_options;
 
-namespace
-{
-auto Invert(const vc::Transform3D::Pointer& tfm) -> vc::Transform3D::Pointer
-{
-    // A composite can't be inverted, but it can be reduced to one transform
-    // that can be
-    auto stack = vc::CompositeTransform::New();
-    stack->push_back(tfm);
-    stack->simplify();
-    // An empty composite is its own inverse
-    if (stack->size() == 0) {
-        return tfm;
-    }
-    if (stack->size() != 1 or not stack->transforms().front()->invertible()) {
-        throw std::runtime_error("Transform can't be inverted");
-    }
-    return stack->transforms().front()->invert();
-}
-}  // namespace
-
 auto main(int argc, char* argv[]) -> int
 {
     ///// Parse the command line options /////
@@ -103,7 +83,10 @@ auto main(int argc, char* argv[]) -> int
         try {
             transform = vc::Transform3D::Load(tfmPath);
             if (useInverse) {
-                transform = Invert(transform);
+                if (not transform->invertible()) {
+                    throw std::runtime_error("Transform can't be inverted");
+                }
+                transform = transform->invert();
             }
         } catch (const std::exception& e) {
             vc::Logger()->error(e.what());

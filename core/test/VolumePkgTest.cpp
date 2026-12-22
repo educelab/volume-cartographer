@@ -242,16 +242,42 @@ TEST(VolumePkg, TransformPathSkipsNonInvertible)
 
     // (a->b) then (c->b), which can't be inverted
     auto ab = AddIdentity(vpkg, "a", "b");
-    auto cmp = CompositeTransform::New();
-    cmp->source("c");
-    cmp->target("b");
-    auto cb = vpkg->addTransform(cmp);
+    auto flat = AffineTransform::New();
+    flat->scale(1, 1, 0);
+    flat->source("c");
+    flat->target("b");
+    auto cb = vpkg->addTransform(flat);
 
     EXPECT_TRUE(vpkg->transform("a", "c").empty());
 
     auto tfms = vpkg->transform("c", "a");
     ASSERT_EQ(tfms.size(), 1);
     EXPECT_EQ(tfms[0].first, cb + "->" + ab + "*");
+}
+
+TEST(VolumePkg, TransformPathInvertsComposite)
+{
+    fs::path p("TransformPathInvertsComposite.volpkg");
+    fs::remove_all(p);
+    auto vpkg = VolumePkg::New(p, VOLPKG_VERSION_LATEST);
+
+    // Translate, then scale, so the order matters
+    auto cmp = CompositeTransform::New();
+    auto affine = AffineTransform::New();
+    affine->translate(1, 2, 3);
+    cmp->push_back(affine);
+    affine->reset();
+    affine->scale(2);
+    cmp->push_back(affine);
+    cmp->source("a");
+    cmp->target("b");
+    auto id = vpkg->addTransform(cmp);
+
+    const auto tfms = vpkg->transform("b", "a");
+    ASSERT_EQ(tfms.size(), 1);
+    EXPECT_EQ(tfms[0].first, id + "*");
+    const auto pt = tfms[0].second->applyPoint({4, 8, 12});
+    EXPECT_LT(cv::norm(pt - cv::Vec3d(1, 2, 3)), 1e-9);
 }
 
 TEST(VolumePkg, TransformPathAppliesInOrder)

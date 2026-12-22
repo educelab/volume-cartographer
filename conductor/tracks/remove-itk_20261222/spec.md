@@ -63,9 +63,9 @@ conflict fixed.
 
 ## Technical Notes
 
-- **Inverting composites:** `CompositeTransform` isn't invertible, but every type
-  it can hold is composable. `vc_project_mesh` can call `simplify()` and invert
-  the single transform that's left, so `Transforms.hpp` doesn't change.
+- **Inverting composites:** `CompositeTransform` wasn't invertible. It now is
+  when everything in it is, which `--inverse` and the other tools'
+  `--invert-transform` both use.
 - **Order of operations:** `AffineTransform` applies each call after the ones
   before it. `vc_transform_mesh` currently translates, then scales, and
   `--scale-precompose` reverses that.
