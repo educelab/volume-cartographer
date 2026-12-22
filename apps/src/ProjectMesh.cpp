@@ -25,10 +25,11 @@ auto Invert(const vc::Transform3D::Pointer& tfm) -> vc::Transform3D::Pointer
     // that can be
     auto stack = vc::CompositeTransform::New();
     stack->push_back(tfm);
+    stack->simplify();
+    // An empty composite is its own inverse
     if (stack->size() == 0) {
         return tfm;
     }
-    stack->simplify();
     if (stack->size() != 1 or not stack->transforms().front()->invertible()) {
         throw std::runtime_error("Transform can't be inverted");
     }
@@ -96,6 +97,20 @@ auto main(int argc, char* argv[]) -> int
     auto useFirstIntersection = parsed.count("use-first-intersection") > 0;
     auto useInverse = parsed.count("inverse") > 0;
 
+    // Load tfm
+    vc::Transform3D::Pointer transform;
+    if (!tfmPath.empty()) {
+        try {
+            transform = vc::Transform3D::Load(tfmPath);
+            if (useInverse) {
+                transform = Invert(transform);
+            }
+        } catch (const std::exception& e) {
+            vc::Logger()->error(e.what());
+            return EXIT_FAILURE;
+        }
+    }
+
     /** Load mesh **/
     vc::Logger()->info("Loading mesh...");
     auto meshReaderResult = vc::ReadMesh(meshPath);
@@ -111,20 +126,6 @@ auto main(int argc, char* argv[]) -> int
     } else {
         ppmWidth = texture.cols;
         ppmHeight = texture.rows;
-    }
-
-    // Load tfm
-    vc::Transform3D::Pointer transform;
-    if (!tfmPath.empty()) {
-        try {
-            transform = vc::Transform3D::Load(tfmPath);
-            if (useInverse) {
-                transform = Invert(transform);
-            }
-        } catch (const std::exception& e) {
-            vc::Logger()->error(e.what());
-            return EXIT_FAILURE;
-        }
     }
 
     /** Process mesh **/

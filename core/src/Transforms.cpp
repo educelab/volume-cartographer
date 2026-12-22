@@ -540,8 +540,10 @@ void CompositeTransform::simplify()
             lhs = rhs;
         }
     }
-    // push the final lhs
-    newTfms.push_back(lhs);
+    // push the final lhs, unless the list was empty
+    if (lhs) {
+        newTfms.push_back(lhs);
+    }
 
     // replace the current list
     tfms_ = newTfms;

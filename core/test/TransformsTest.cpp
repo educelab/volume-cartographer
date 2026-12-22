@@ -874,3 +874,10 @@ TEST(Transforms, SaveErrorNamesFile)
         EXPECT_THAT(e.what(), ::testing::HasSubstr(path.string()));
     }
 }
+
+TEST(Transforms, SimplifyEmptyComposite)
+{
+    const auto tfm = CompositeTransform::New();
+    tfm->simplify();
+    EXPECT_EQ(tfm->size(), 0U);
+}

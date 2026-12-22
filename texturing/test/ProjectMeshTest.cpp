@@ -100,11 +100,9 @@ TEST(ProjectMeshTest, PositionsAreEvenlySpaced)
     const cv::Vec3d dy = (pos(SIZE - 2, 1) - origin) / (SIZE - 3);
     EXPECT_NEAR(cv::norm(dx), 9. / SIZE, 1e-9);
     EXPECT_NEAR(cv::norm(dy), 9. / SIZE, 1e-9);
-    for (int y = 1; y < SIZE - 1; ++y) {
-        for (int x = 1; x < SIZE - 1; ++x) {
-            const cv::Vec3d expected = origin + dx * (x - 1) + dy * (y - 1);
-            EXPECT_LT(cv::norm(pos(y, x) - expected), 1e-9) << y << ", " << x;
-        }
+    for (const auto [y, x] : vc::range2D(1, SIZE - 1, 1, SIZE - 1)) {
+        const cv::Vec3d expected = origin + dx * (x - 1) + dy * (y - 1);
+        EXPECT_LT(cv::norm(pos(y, x) - expected), 1e-9) << y << ", " << x;
     }
 }
 

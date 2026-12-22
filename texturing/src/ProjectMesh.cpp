@@ -209,11 +209,10 @@ auto vct::ProjectMesh::compute() -> vc::PerPixelMap
 
         // Interpolate the vertex normal for this point
         cv::Vec3d n0, n1, n2;
-        auto bary = CartesianToBarycentric(xyz, A, B, C);
         vtkMesh->GetPointData()->GetNormals()->GetTuple(v_id0, n0.val);
         vtkMesh->GetPointData()->GetNormals()->GetTuple(v_id1, n1.val);
         vtkMesh->GetPointData()->GetNormals()->GetTuple(v_id2, n2.val);
-        auto xyzNorm = BarycentricNormalInterpolation(bary, n0, n1, n2);
+        auto xyzNorm = BarycentricNormalInterpolation(bCoord, n0, n1, n2);
 
         // Assign the cell index to the cell map
         auto intU = static_cast<int>(u);
