@@ -76,7 +76,8 @@ auto main(int argc, char* argv[]) -> int
             "Volume to use for texturing. Default: Segmentation's associated "
             "volume or the first volume in the volume package.")
         ("start-index", po::value<std::size_t>(),
-            "Starting slice index. Default to highest z-index in path")
+            "Starting slice index. Default to highest z-index in path. "
+            "Required to segment backward.")
         ("end-index", po::value<std::size_t>(),
             "Ending slice index. Mutually exclusive with 'stride'")
         ("stride", po::value<std::size_t>(),
@@ -380,6 +381,15 @@ auto main(int argc, char* argv[]) -> int
                   << " is below starting slice " << startIndex
                   << ". TFF can't segment backward." << std::endl;
         std::exit(1);
+    }
+
+    // The default start is the highest slice, so a backward run from it would
+    // replace nearly every row down to the target and remove the rest
+    if (backwards and not haveStart) {
+        std::cerr << "[error]: Ending slice " << endIndex
+                  << " is below the highest slice, " << startIndex
+                  << ". To segment backward, set --start-index." << std::endl;
+        return EXIT_FAILURE;
     }
 
     // Prepare our clouds

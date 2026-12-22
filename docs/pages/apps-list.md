@@ -176,7 +176,7 @@ Choose the algorithm with `--method`:
 # Forward from the last segmented slice to slice 200
 vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --end-index 200
 
-# Backward from slice 100 to slice 50
+# Backward from slice 100 to slice 50. Backward runs need a start index.
 vc_segment -v my-project.volpkg -s my-segmentation -m LRPS --start-index 100 --end-index 50
 ```
 
