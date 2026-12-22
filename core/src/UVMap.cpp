@@ -66,7 +66,7 @@ auto UVMap::num_faces() const noexcept -> std::size_t
 
 auto UVMap::face_corner_count(std::size_t face) const -> std::size_t
 {
-    return faceCorners_.at(face);
+    return face < faceCorners_.size() ? faceCorners_[face] : 0;
 }
 
 auto UVMap::ratio() const -> UVMap::Ratio { return ratio_; }

@@ -76,10 +76,17 @@ public:
     /** @brief Remove all UVs and wedges */
     void clear() noexcept;
 
-    /** @brief Number of faces with at least one corner slot */
+    /**
+     * @brief Largest mapped face index + 1
+     *
+     * Faces below it that were never mapped are counted, and have no corners.
+     */
     [[nodiscard]] auto num_faces() const noexcept -> std::size_t;
 
-    /** @brief Number of corner slots of a face, mapped or not */
+    /**
+     * @brief Largest mapped corner index + 1 of a face, or 0 if the face has
+     * no mapped corners
+     */
     [[nodiscard]] auto face_corner_count(std::size_t face) const -> std::size_t;
     /**@}*/
 

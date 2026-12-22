@@ -89,6 +89,16 @@ TEST(UVMap, InsertAndMapWedges)
     EXPECT_FALSE(map.has(1, 0));
 }
 
+TEST(UVMap, SparseFacesHaveNoCorners)
+{
+    UVMap map;
+    map.map(2, 1, map.insert(0.5, 0.5));
+    EXPECT_EQ(map.num_faces(), 3);
+    EXPECT_EQ(map.face_corner_count(0), 0);
+    EXPECT_EQ(map.face_corner_count(2), 2);
+    EXPECT_EQ(map.face_corner_count(3), 0);
+}
+
 TEST(UVMap, SeamKeepsDifferentUVsPerFace)
 {
     // Vertex 1 sits on a seam: it has one UV in face 0 and another in face 1
