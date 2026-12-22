@@ -256,6 +256,13 @@ cp pointset.vcps pointset.vcps.orig
 vc_repair_pointsets -i pointset.vcps -o pointset.vcps
 ```
 
+If the point set was segmented with a step size above 1, pass the same value
+with `--step-size`.
+
+The utility stops without saving if the rows don't match the step size, or if
+slices seem to be missing. It can't restore missing slices. Segment those slices
+again instead.
+
 ## vc_visualize_ppm
 This file generates visualizations of the positions and normals saved in PPM 
 files. Files are saved as 32-bit, RGB TIFs:

@@ -169,7 +169,11 @@ list(APPEND utils_install_list vc_visualize_graph)
 
 # vc_fix_pointset_duplicates
 add_executable(vc_repair_pointsets src/RepairPointSets.cpp)
-target_link_libraries(vc_repair_pointsets VC::core Boost::program_options)
+target_link_libraries(vc_repair_pointsets
+    VC::core
+    VC::segmentation
+    Boost::program_options
+)
 list(APPEND utils_install_list vc_repair_pointsets)
 
 # vc_fix_pointset_duplicates
