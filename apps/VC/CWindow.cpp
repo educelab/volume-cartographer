@@ -985,6 +985,8 @@ void CWindow::OpenVolume()
         vc::Logger()->info("Open .volpkg canceled");
         return;
     }
+    // Some Qt versions return directories with a trailing slash
+    aVpkgPath = QDir::cleanPath(aVpkgPath);
 
     // Checks the Folder Path for .volpkg extension
     auto const extension = aVpkgPath.toStdString().substr(
