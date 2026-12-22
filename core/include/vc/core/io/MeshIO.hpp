@@ -28,7 +28,8 @@ struct MeshReaderResult {
  * first texture image named in its MTL is also read.
  *
  * @throws std::invalid_argument if the extension isn't .obj or .ply
- * @throws volcart::IOException if the file can't be read
+ * @throws volcart::IOException if the file can't be read, has no vertices or
+ * has a face that isn't a triangle
  */
 auto ReadMesh(const filesystem::path& path) -> MeshReaderResult;
 
@@ -39,7 +40,7 @@ struct MeshWriterOpts {
 };
 
 /**
- * @brief Write an OBJ or PLY mesh
+ * @brief Write a mesh to a file
  *
  * For an OBJ with a UV map and texture, the texture image and an MTL that
  * refers to it are written beside the OBJ. For a PLY with a UV map and

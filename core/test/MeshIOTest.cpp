@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -161,6 +163,27 @@ TEST(MeshIO, ReadOBJPointCloud)
 TEST(MeshIO, ReadInvalidOBJThrows)
 {
     EXPECT_THROW(ReadMesh("vc_core_OBJReader_Invalid.obj"), IOException);
+}
+
+// Everything downstream assumes triangles
+TEST(MeshIO, NonTriangularFacesThrow)
+{
+    std::ofstream{"MeshIO_Quad.obj"} << "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\n"
+                                        "f 1 2 3 4\n";
+    EXPECT_THROW(ReadMesh("MeshIO_Quad.obj"), IOException);
+
+    std::ofstream{"MeshIO_Quad.ply"}
+        << "ply\nformat ascii 1.0\nelement vertex 4\n"
+           "property float x\nproperty float y\nproperty float z\n"
+           "element face 1\nproperty list uchar int vertex_indices\n"
+           "end_header\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3\n";
+    EXPECT_THROW(ReadMesh("MeshIO_Quad.ply"), IOException);
+}
+
+TEST(MeshIO, NoVerticesThrows)
+{
+    std::ofstream{"MeshIO_Empty.obj"} << "# nothing here\n";
+    EXPECT_THROW(ReadMesh("MeshIO_Empty.obj"), IOException);
 }
 
 TEST(MeshIO, UnsupportedExtensionThrows)
@@ -329,5 +352,37 @@ TEST(MeshIO, TexturedPLYHasVertexColors)
         EXPECT_EQ(values[6], expected);
         EXPECT_EQ(values[7], expected);
         EXPECT_EQ(values[8], expected);
+    }
+}
+
+TEST(MeshIO, TexturedPLYAcceptsAnyTextureType)
+{
+    // Out-of-range UVs use the nearest edge texel
+    const std::vector<cv::Vec2d> uvs{{0, 0}, {1, 0}, {0, 1}, {1.5, 1.5}};
+    const auto uv = UVMap::New(UVMap::FromVertexUVs(uvs, *TwoTriangles()));
+
+    cv::Mat gray(2, 2, CV_8UC1);
+    gray.at<std::uint8_t>(0, 0) = 10;
+    gray.at<std::uint8_t>(0, 1) = 20;
+    gray.at<std::uint8_t>(1, 0) = 30;
+    gray.at<std::uint8_t>(1, 1) = 40;
+    cv::Mat bgr;
+    cv::merge(std::vector<cv::Mat>{gray, gray, gray}, bgr);
+    cv::Mat floating;
+    gray.convertTo(floating, CV_32F, 1. / 255.);
+
+    for (const auto& texture : {gray, bgr, floating}) {
+        SCOPED_TRACE(texture.type());
+        WriteMesh("MeshIO_TextureType.ply", TwoTriangles(), uv, texture);
+        const auto lines = ReadLines("MeshIO_TextureType.ply");
+        const auto header = std::find(lines.begin(), lines.end(), "end_header");
+        const auto body = std::distance(lines.begin(), header) + 1;
+        for (std::size_t v = 0; v < 4; ++v) {
+            const auto expected = " " + std::to_string(10 * (v + 1));
+            const auto rgb = expected + expected + expected;
+            const auto& line = lines.at(body + v);
+            ASSERT_GE(line.size(), rgb.size());
+            EXPECT_EQ(line.substr(line.size() - rgb.size()), rgb);
+        }
     }
 }

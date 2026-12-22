@@ -1,8 +1,8 @@
 #include "vc/core/io/MeshIO.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
-#include <optional>
 #include <stdexcept>
 #include <tuple>
 #include <vector>
@@ -12,6 +12,8 @@
 #include "vc/core/io/FileFilters.hpp"
 #include "vc/core/io/ImageIO.hpp"
 #include "vc/core/types/Exceptions.hpp"
+#include "vc/core/util/ImageConversion.hpp"
+#include "vc/core/util/Iteration.hpp"
 #include "vc/core/util/Logging.hpp"
 
 using namespace volcart;
@@ -24,16 +26,6 @@ struct ColorTraits : educelab::traits::WithNormal<double, 3>,
                      educelab::traits::WithColor {};
 using ColorMesh = educelab::Mesh<double, 3, ColorTraits>;
 
-// Swap top-left and bottom-left UVs. The transform is its own inverse.
-auto FlipV(const UVMap& in) -> UVMap
-{
-    auto out = in;
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        out.at(i)[1] = 1. - out.at(i)[1];
-    }
-    return out;
-}
-
 void CheckExtension(const fs::path& path)
 {
     if (not IsFileType(path, {"obj", "ply"})) {
@@ -42,82 +34,38 @@ void CheckExtension(const fs::path& path)
     }
 }
 
-// Grey vertex colours sampled from a texture at each vertex's first UV
+// Grey vertex colours, sampled from a texture at each vertex's first UV.
+// Vertices without a UV are left uncoloured, which PLY writes as black.
 auto ColorFromTexture(const Mesh& mesh, const UVMap& uv, const cv::Mat& texture)
     -> ColorMesh
 {
-    std::vector<std::optional<std::size_t>> vertexUV(mesh.num_vertices());
-    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
-        const auto& face = mesh.face(f);
-        for (std::size_t c = 0; c < face.size(); ++c) {
-            if (not vertexUV[face[c]] and uv.has(f, c)) {
-                vertexUV[face[c]] = uv.get(f, c);
-            }
-        }
-    }
+    const cv::Mat gray =
+        QuantizeImage(ColorConvertImage(texture, 1), CV_8U, false);
 
     ColorMesh out;
-    for (std::size_t i = 0; i < mesh.num_vertices(); ++i) {
+    for (const auto i : range(mesh.num_vertices())) {
         const auto& v = mesh.vertex(i);
         ColorMesh::Vertex colored{v[0], v[1], v[2]};
         colored.normal = v.normal;
-
-        // Vertices without a UV are black
-        double intensity{0};
-        if (const auto& idx = vertexUV[i]; idx) {
-            const auto& c = uv.at(*idx);
-            const auto x = cvRound(c[0] * (texture.cols - 1));
-            const auto y = cvRound(c[1] * (texture.rows - 1));
-            intensity =
-                cvRound(texture.at<std::uint16_t>(y, x) * 255.0 / 65535.0);
-        }
-        colored.color = educelab::Color(static_cast<std::uint8_t>(intensity));
         std::ignore = out.insert_vertex(colored);
     }
-    for (std::size_t f = 0; f < mesh.num_faces(); ++f) {
-        std::ignore = out.insert_face(mesh.face(f));
+    for (const auto f : range(mesh.num_faces())) {
+        const auto& face = mesh.face(f);
+        std::ignore = out.insert_face(face);
+        for (const auto c : range(face.size())) {
+            auto& color = out.vertex(face[c]).color;
+            if (color.has_value() or not uv.has(f, c)) {
+                continue;
+            }
+            const auto& pt = uv.get_coordinate(f, c);
+            const auto x = cvRound(pt[0] * (gray.cols - 1));
+            const auto y = cvRound(pt[1] * (gray.rows - 1));
+            color = gray.at<std::uint8_t>(
+                std::clamp(y, 0, gray.rows - 1),
+                std::clamp(x, 0, gray.cols - 1));
+        }
     }
     return out;
-}
-
-void WriteOBJ(
-    const fs::path& path,
-    const Mesh& mesh,
-    const UVMap::Pointer& uv,
-    const cv::Mat& texture,
-    const MeshWriterOpts& opts)
-{
-    if (not uv or uv->empty()) {
-        educelab::write_mesh(path, mesh);
-        return;
-    }
-
-    const auto flipped = FlipV(*uv);
-    if (texture.empty()) {
-        educelab::write_mesh(path, mesh, flipped);
-        return;
-    }
-
-    auto texturePath = path;
-    texturePath.replace_extension(opts.imgFmt);
-    educelab::write_mesh(path, mesh, flipped, texturePath.filename());
-    Logger()->debug("Writing texture image: {}", texturePath.string());
-    WriteImage(texturePath, texture);
-}
-
-void WritePLY(
-    const fs::path& path,
-    const Mesh& mesh,
-    const UVMap::Pointer& uv,
-    const cv::Mat& texture)
-{
-    if (not uv or uv->empty()) {
-        educelab::write_mesh(path, mesh);
-    } else if (texture.empty()) {
-        educelab::write_mesh(path, mesh, FlipV(*uv));
-    } else {
-        educelab::write_mesh(path, ColorFromTexture(mesh, *uv, texture));
-    }
 }
 }  // namespace
 
@@ -128,30 +76,40 @@ auto volcart::ReadMesh(const fs::path& path) -> MeshReaderResult
 
     MeshReaderResult result;
     result.mesh = Mesh::New();
-    UVMap uv;
+    auto uv = UVMap::New();
     std::vector<fs::path> texturePaths;
     try {
-        educelab::read_mesh(path, *result.mesh, uv, texturePaths);
+        educelab::read_mesh(path, *result.mesh, *uv, texturePaths);
     } catch (const std::exception& e) {
         throw IOException(e.what());
     }
 
-    if (not uv.empty()) {
-        result.uv = UVMap::New(FlipV(uv));
+    if (result.mesh->num_vertices() == 0) {
+        throw IOException("Mesh has no vertices: " + path.string());
+    }
+    for (const auto f : range(result.mesh->num_faces())) {
+        if (result.mesh->face(f).size() != 3) {
+            throw IOException("Mesh is not triangular: " + path.string());
+        }
     }
 
-    for (const auto& rel : texturePaths) {
-        if (rel.empty()) {
-            continue;
-        }
-        const auto texturePath = path.parent_path() / rel;
+    // Files store UVs relative to the bottom-left
+    if (not uv->empty()) {
+        UVMap::Flip(*uv, UVMap::FlipAxis::Vertical);
+        result.uv = uv;
+    }
+
+    const auto rel = std::find_if(
+        texturePaths.begin(), texturePaths.end(),
+        [](const auto& p) { return not p.empty(); });
+    if (rel != texturePaths.end()) {
+        const auto texturePath = path.parent_path() / *rel;
         if (fs::exists(texturePath)) {
             result.texture = ReadImage(texturePath);
         } else {
             Logger()->warn(
                 "Texture image file not found: {}", texturePath.string());
         }
-        break;
     }
 
     if (result.uv and not result.texture.empty()) {
@@ -173,14 +131,34 @@ void volcart::WriteMesh(
     }
     Logger()->debug("Writing mesh: {}", path.string());
 
+    const auto hasUVs = uv and not uv->empty();
+    if (not hasUVs and not texture.empty()) {
+        Logger()->warn("Mesh has no UV map. Texture will not be written.");
+    }
+
     try {
-        if (IsFileType(path, {"obj"})) {
-            WriteOBJ(path, *mesh, uv, texture, opts);
-        } else {
-            WritePLY(path, *mesh, uv, texture);
+        if (not hasUVs) {
+            educelab::write_mesh(path, *mesh);
+            return;
         }
-    } catch (const IOException&) {
-        throw;
+        if (not texture.empty() and IsFileType(path, {"ply"})) {
+            educelab::write_mesh(path, ColorFromTexture(*mesh, *uv, texture));
+            return;
+        }
+
+        // Files store UVs relative to the bottom-left
+        auto flipped = *uv;
+        UVMap::Flip(flipped, UVMap::FlipAxis::Vertical);
+        if (texture.empty()) {
+            educelab::write_mesh(path, *mesh, flipped);
+            return;
+        }
+
+        auto texturePath = path;
+        texturePath.replace_extension(opts.imgFmt);
+        educelab::write_mesh(path, *mesh, flipped, texturePath.filename());
+        Logger()->debug("Writing texture image: {}", texturePath.string());
+        WriteImage(texturePath, texture);
     } catch (const std::exception& e) {
         throw IOException(e.what());
     }
