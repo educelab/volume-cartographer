@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -17,6 +18,7 @@
 #include "vc/core/util/MemorySizeStringParser.hpp"
 #include "vc/meshing/OrderedPointSetMesher.hpp"
 #include "vc/segmentation/LocalResliceParticleSim.hpp"
+#include "vc/segmentation/OpticalFlowSegmentation.hpp"
 #include "vc/segmentation/ThinnedFloodFillSegmentation.hpp"
 
 namespace fs = volcart::filesystem;
@@ -41,10 +43,16 @@ static const int kDefaultPeakDistanceWeight = 50;
 static const bool kDefaultConsiderPrevious = false;
 static constexpr int kDefaultResliceSize = 32;
 
+// Default values for OFS options
+static constexpr int kDefaultOutsideThreshold = 80;
+static constexpr int kDefaultFlowThreshold = 80;
+static constexpr int kDefaultMaxDisplacement = 10;
+static constexpr int kDefaultSmoothThreshold = 180;
+
 static int SaveInterval{-1};
 static int CurrentIteration{0};
 
-enum class Algorithm { LRPS, TFF };
+enum class Algorithm { LRPS, OFS, TFF };
 
 using PointSet = vs::ThinnedFloodFillSegmentation::PointSet;
 using VoxelMask = vs::ThinnedFloodFillSegmentation::VoxelMask;
@@ -62,15 +70,14 @@ auto main(int argc, char* argv[]) -> int
         ("volpkg,v", po::value<std::string>()->required(), "VolumePkg path")
         ("seg,s", po::value<std::string>()->required(), "Segmentation ID")
         ("method,m", po::value<std::string>()->required(),
-            "Segmentation method: LRPS, TFF")
+            "Segmentation method: LRPS, OFS, TFF")
         ("volume", po::value<std::string>(),
             "Volume to use for texturing. Default: Segmentation's associated "
             "volume or the first volume in the volume package.")
         ("start-index", po::value<std::size_t>(),
             "Starting slice index. Default to highest z-index in path")
         ("end-index", po::value<std::size_t>(),
-            "Ending slice index. LRPS can also segment backward to an index "
-            "below the starting slice. Mutually exclusive with 'stride'")
+            "Ending slice index. Mutually exclusive with 'stride'")
         ("stride", po::value<std::size_t>(),
             "Number of slices to propagate through relative to the starting slice index. "
             "Mutually exclusive with 'end-index'")
@@ -105,6 +112,25 @@ auto main(int argc, char* argv[]) -> int
             "candidate when optimizing each iteration")
         ("visualize", "Display curve visualization as algorithm runs");
 
+    // OFS options
+    po::options_description ofsOptions("Optical Flow Segmentation Options");
+    ofsOptions.add_options()
+        ("ofs-outside-thresh",
+            po::value<int>()->default_value(kDefaultOutsideThreshold),
+            "Smooth points darker than this, which are likely to be outside "
+            "the sheet [0-255]")
+        ("ofs-flow-thresh",
+            po::value<int>()->default_value(kDefaultFlowThreshold),
+            "Ignore pixels darker than this when averaging the optical flow "
+            "of a region [0-255]")
+        ("ofs-max-displacement",
+            po::value<int>()->default_value(kDefaultMaxDisplacement),
+            "If a point moves more than this many pixels in one step, use the "
+            "average optical flow of its region")
+        ("ofs-smooth-thresh",
+            po::value<int>()->default_value(kDefaultSmoothThreshold),
+            "Smooth points brighter than this [0-255]");
+
     // TFF options
     po::options_description tffOptions("Thinned Flood Fill Segmentation Options");
     tffOptions.add_options()
@@ -127,7 +153,11 @@ auto main(int argc, char* argv[]) -> int
         ("save-mask","Save the mask created by the segmentation algorithm.");
     // clang-format on
     po::options_description all("Usage");
-    all.add(GetGeneralOpts()).add(required).add(lrpsOptions).add(tffOptions);
+    all.add(GetGeneralOpts())
+        .add(required)
+        .add(lrpsOptions)
+        .add(ofsOptions)
+        .add(tffOptions);
 
     // Parse and handle options
     po::variables_map parsed;
@@ -165,13 +195,31 @@ auto main(int argc, char* argv[]) -> int
     std::cout << "Segmentation method: " << method << std::endl;
     if (method == "lrps") {
         alg = Algorithm::LRPS;
+    } else if (method == "ofs") {
+        alg = Algorithm::OFS;
     } else if (method == "tff") {
         alg = Algorithm::TFF;
     } else {
-        std::cerr
-            << "[error]: Unknown algorithm type. Must be one of ['LRPS', 'TFF']"
-            << '\n';
+        std::cerr << "[error]: Unknown algorithm type. Must be one of ['LRPS', "
+                     "'OFS', 'TFF']"
+                  << '\n';
         std::exit(1);
+    }
+
+    // Check the OFS thresholds, which are compared to 8-bit intensities
+    for (const std::string opt :
+         {"ofs-outside-thresh", "ofs-flow-thresh", "ofs-smooth-thresh"}) {
+        const auto val = parsed[opt].as<int>();
+        if (val < 0 or val > 255) {
+            std::cerr << "[error]: '" << opt << "' must be between 0 and 255"
+                      << '\n';
+            return EXIT_FAILURE;
+        }
+    }
+    if (parsed["ofs-max-displacement"].as<int>() < 0) {
+        std::cerr << "[error]: 'ofs-max-displacement' can't be negative"
+                  << '\n';
+        return EXIT_FAILURE;
     }
 
     ///// Load the volume package /////
@@ -283,6 +331,13 @@ auto main(int argc, char* argv[]) -> int
 
     // Step size
     auto step = parsed["step-size"].as<double>();
+    if (alg == Algorithm::OFS and not(step >= 1 and std::floor(step) == step)) {
+        std::cerr
+            << "[error]: 'step-size' must be a whole number of at least 1 "
+               "for OFS"
+            << std::endl;
+        return EXIT_FAILURE;
+    }
 
     // Figure out endIndex using either start-index or stride
     std::size_t endIndex{0};
@@ -304,10 +359,10 @@ auto main(int argc, char* argv[]) -> int
         std::exit(1);
     }
     const auto backwards = endIndex < startIndex;
-    if (backwards and alg != Algorithm::LRPS) {
+    if (backwards and alg == Algorithm::TFF) {
         std::cerr << "[error]: Ending slice " << endIndex
                   << " is below starting slice " << startIndex
-                  << ". Only LRPS can segment backward." << std::endl;
+                  << ". TFF can't segment backward." << std::endl;
         std::exit(1);
     }
 
@@ -350,6 +405,7 @@ auto main(int argc, char* argv[]) -> int
 
     // Run the algorithms
     vc::OrderedPointSet<cv::Vec3d> mutableCloud;
+    auto status = vs::ChainSegmentationAlgorithm::Status::Success;
     if (alg == Algorithm::LRPS) {
         // Run segmentation using path as our starting points
         vs::LocalResliceSegmentation segmenter;
@@ -373,6 +429,31 @@ auto main(int argc, char* argv[]) -> int
             vc::ReportProgress(segmenter, "Segmenting", cfg);
         }
         mutableCloud = segmenter.compute();
+        status = segmenter.getStatus();
+    }
+
+    else if (alg == Algorithm::OFS) {
+        vs::OpticalFlowSegmentation segmenter;
+        segmenter.setChain(segPath);
+        segmenter.setVolume(volume);
+        segmenter.setMaterialThickness(vpkg.materialThickness());
+        segmenter.setTargetZIndex(static_cast<int>(endIndex));
+        segmenter.setStepSize(step);
+        segmenter.setOutsideThreshold(
+            static_cast<std::uint8_t>(parsed["ofs-outside-thresh"].as<int>()));
+        segmenter.setOFThreshold(
+            static_cast<std::uint8_t>(parsed["ofs-flow-thresh"].as<int>()));
+        segmenter.setOFDispThreshold(
+            static_cast<std::uint32_t>(
+                parsed["ofs-max-displacement"].as<int>()));
+        segmenter.setSmoothBrightnessThreshold(
+            static_cast<std::uint8_t>(parsed["ofs-smooth-thresh"].as<int>()));
+        segmenter.setDumpVis(parsed.count("dump-vis") > 0);
+        if (enableProgress) {
+            vc::ReportProgress(segmenter, "Segmenting", cfg);
+        }
+        mutableCloud = segmenter.compute();
+        status = segmenter.getStatus();
     }
 
     else if (alg == Algorithm::TFF) {
@@ -416,6 +497,13 @@ auto main(int argc, char* argv[]) -> int
         // Write our point set and exit early
         WritePointset(skeleton);
         return 0;
+    }
+
+    if (status == vs::ChainSegmentationAlgorithm::Status::ReturnedEarly and
+        not mutableCloud.empty()) {
+        const auto lastRow = backwards ? 0 : mutableCloud.height() - 1;
+        std::cerr << "[warning]: Segmentation stopped early at slice "
+                  << mutableCloud.getRow(lastRow)[0][2] << std::endl;
     }
 
     // The result only meets the existing surface at the starting slice, so
