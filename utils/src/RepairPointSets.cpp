@@ -1,7 +1,10 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <optional>
 
 #include <boost/program_options.hpp>
@@ -20,6 +23,9 @@ using vc::range;
 
 using psio = vc::PointSetIO<cv::Vec3d>;
 using PointSet = vc::OrderedPointSet<cv::Vec3d>;
+
+// Null points are marked with z = -1
+static auto IsNull(const cv::Vec3d& p) -> bool { return p[2] == -1; }
 
 auto main(int argc, char* argv[]) -> int
 {
@@ -62,25 +68,35 @@ auto main(int argc, char* argv[]) -> int
     // Report the point set properties
     auto cols = cloud.width();
     auto rows = cloud.height();
-    auto startZ = static_cast<std::size_t>(std::lround(cloud[0][2]));
-    auto endZ =
-        static_cast<std::size_t>(std::lround(cloud.getRow(rows - 1)[0][2]));
+    const auto first = std::find_if_not(cloud.begin(), cloud.end(), IsNull);
+    if (first == cloud.end()) {
+        vc::Logger()->error("Pointset has no valid points");
+        return EXIT_FAILURE;
+    }
+    const auto last = std::find_if_not(
+        std::make_reverse_iterator(cloud.end()),
+        std::make_reverse_iterator(cloud.begin()), IsNull);
+
+    // The first valid point might not be in the first row
+    const auto firstRow =
+        std::distance(cloud.begin(), first) / static_cast<std::ptrdiff_t>(cols);
+    const auto startZ = std::lround((*first)[2]) - firstRow;
     vc::Logger()->info(
         "Original pointset :: Shape: ({}, {}), Z-Range: [{}, {}]", rows, cols,
-        startZ, endZ);
+        std::lround((*first)[2]), std::lround((*last)[2]));
 
     // Remap all the rows
     int repaired{0};
     vc::Logger()->info("Repairing pointset...");
     for (const auto row : range(rows)) {
-        const auto newZ = static_cast<double>(row + startZ);
+        const auto newZ = static_cast<double>(startZ + static_cast<long>(row));
 
-        // Update every point that isn't exactly on the slice. Null points are
-        // marked with z = -1, so leave those alone.
+        // Update every valid point that isn't exactly on the slice
         std::optional<double> oldZ;
         for (const auto col : range(cols)) {
-            auto& z = cloud(row, col)[2];
-            if (z == newZ or z == -1) {
+            auto& pt = cloud(row, col);
+            auto& z = pt[2];
+            if (z == newZ or IsNull(pt)) {
                 continue;
             }
             // Report the first z that was off
@@ -106,11 +122,9 @@ auto main(int argc, char* argv[]) -> int
     // Report the new point set properties
     cols = cloud.width();
     rows = cloud.height();
-    startZ = static_cast<std::size_t>(std::lround(cloud[0][2]));
-    endZ = static_cast<std::size_t>(std::lround(cloud.getRow(rows - 1)[0][2]));
     vc::Logger()->info(
         "New pointset :: Shape: ({}, {}), Z-Range: [{}, {}]", rows, cols,
-        startZ, endZ);
+        std::lround((*first)[2]), std::lround((*last)[2]));
 
     // (optional) Save the new point cloud
     if (args.count("output") > 0) {
