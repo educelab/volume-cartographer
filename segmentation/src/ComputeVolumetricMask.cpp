@@ -1,6 +1,8 @@
 #include "vc/segmentation/ComputeVolumetricMask.hpp"
 
+#include <cmath>
 #include <map>
+
 #include <opencv2/imgproc.hpp>
 
 #include "vc/core/util/Iteration.hpp"
@@ -36,15 +38,15 @@ auto ComputeVolumetricMask::compute() -> VolumetricMask::Pointer
     mask_ = VolumetricMask::New();
 
     // Initialize running points with the provided starting seeds
-    // Converts double-to-int by truncation
+    // Truncates x and y to a pixel, but rounds z to the nearest slice
     auto startSlice = std::numeric_limits<std::size_t>::max();
     std::size_t endSlice{0};
     std::map<std::size_t, VoxelList> seedsBySlice;
     for (const auto& pt : input_) {
-        auto sliceIdx = static_cast<std::size_t>(pt[2]);
+        auto sliceIdx = static_cast<std::size_t>(std::lround(pt[2]));
         startSlice = std::min(startSlice, sliceIdx);
         endSlice = std::max(endSlice, sliceIdx);
-        seedsBySlice[sliceIdx].emplace_back(pt[0], pt[1], pt[2]);
+        seedsBySlice[sliceIdx].emplace_back(pt[0], pt[1], sliceIdx);
     }
 
     // Signal progress has begun
@@ -127,7 +129,7 @@ auto ComputeVolumetricMask::progressIterations() const -> std::size_t
     auto minmax = std::minmax_element(
         input_.begin(), input_.end(),
         [](const auto& a, const auto& b) { return a[2] < b[2]; });
-    auto startSlice = static_cast<std::size_t>((*minmax.first)[2]);
-    auto endSlice = static_cast<std::size_t>((*minmax.second)[2]);
+    auto startSlice = static_cast<std::size_t>(std::lround((*minmax.first)[2]));
+    auto endSlice = static_cast<std::size_t>(std::lround((*minmax.second)[2]));
     return endSlice + 1 - startSlice;
 }
